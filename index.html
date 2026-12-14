@@ -1,12 +1,42 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-    <meta charset="utf-8">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Aha! — Interactive algorithm puzzle games: Chat Noir, Mine Sweeper, and Lava Fountain."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aha!" />
+    <meta property="og:title" content="Aha!" />
+    <meta
+      property="og:description"
+      content="Interactive algorithm puzzle games: Chat Noir, Mine Sweeper, and Lava Fountain."
+    />
+    <meta property="og:image" content="/icons/aha-512.png" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Aha!" />
+    <meta
+      name="twitter:description"
+      content="Interactive algorithm puzzle games: Chat Noir, Mine Sweeper, and Lava Fountain."
+    />
+    <meta name="twitter:image" content="/icons/aha-512.png" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Aha!" />
+    <meta name="theme-color" content="#defbed" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#17171a" media="(prefers-color-scheme: dark)" />
     <title>Aha!</title>
-    <link rel="shortcut icon" href="./static/favicon.ico">
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/aha-192.png" />
+    <link rel="alternate icon" href="/favicon.ico" />
   </head>
-  <body>
-    <div id="app"></div>
-    <!-- built files will be auto injected -->
+  <body class="min-h-screen bg-canvas text-ink antialiased">
+    <div id="root"><!--app-html--></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

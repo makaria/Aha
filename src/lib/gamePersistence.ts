@@ -1,0 +1,132 @@
+import {
+  idbAddHistory,
+  idbClearHistory,
+  idbGetConfig,
+  idbListHistory,
+  idbSetConfig,
+  isIdbAvailable,
+} from "./idb";
+
+export interface PersistenceAdapter<TConfig, THistory, TState> {
+  isAvailable: () => Promise<boolean>;
+  loadConfig: () => Promise<TConfig>;
+  saveConfig: (config: TConfig) => Promise<void>;
+  loadHistory: (limit?: number) => Promise<THistory[]>;
+  recordGame: (state: TState) => Promise<THistory | null>;
+  clearHistory: () => Promise<void>;
+}
+
+export interface GamePersistenceSpec<TConfig extends object, TPayload extends object, TState> {
+  gameId: string;
+  configKey: string;
+  defaultConfig: TConfig;
+  maxHistory?: number;
+  toHistoryPayload: (state: TState) => TPayload | null;
+}
+
+/**
+ * The single history length the UI loads, keeps in memory, and surfaces for stats. Keeping this
+ * one constant in the persistence module removes the drift between the in-memory slice and the
+ * IndexedDB read that previously disagreed (50 vs 100).
+ */
+export const DEFAULT_HISTORY_LIMIT = 50;
+
+/**
+ * Shared "best winning run on this board" reduction. Games express their own board-identity
+ * predicate and metric, but the win-only + minimum logic lives once.
+ */
+export function bestWinValue<T>(
+  history: readonly T[],
+  predicate: (entry: T) => boolean,
+  metric: (entry: T) => number,
+): number | undefined {
+  let best: number | undefined;
+  for (const entry of history) {
+    if (!predicate(entry)) continue;
+    const value = metric(entry);
+    if (best === undefined || value < best) best = value;
+  }
+  return best;
+}
+
+/**
+ * Factory producing a typed IndexedDB PersistenceAdapter for any Aha! game,
+ * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable in tests.
+ */
+export function createGamePersistence<TConfig extends object, TPayload extends object, TState>(
+  spec: GamePersistenceSpec<TConfig, TPayload, TState>,
+): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
+  const { gameId, configKey, defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
+
+  return {
+    isAvailable: isIdbAvailable,
+    async loadConfig(): Promise<TConfig> {
+      const saved = await idbGetConfig<Partial<TConfig>>(configKey);
+      if (!saved) return defaultConfig;
+      return { ...defaultConfig, ...saved };
+    },
+    async saveConfig(config: TConfig): Promise<void> {
+      await idbSetConfig(configKey, config);
+    },
+    async loadHistory(
+      limit = DEFAULT_HISTORY_LIMIT,
+    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
+      const rows = await idbListHistory<TPayload>(gameId, limit);
+      return rows.map((row) => ({
+        id: row.id,
+        playedAt: row.playedAt,
+        ...row.data,
+      }));
+    },
+    async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
+      const payload = toHistoryPayload(state);
+      if (!payload) return null;
+      const id = await idbAddHistory(gameId, payload, maxHistory);
+      if (id === null) return null;
+      return { id, playedAt: Date.now(), ...payload };
+    },
+    async clearHistory(): Promise<void> {
+      await idbClearHistory(gameId);
+    },
+  };
+}
+
+/**
+ * In-memory PersistenceAdapter. The second implementation behind the persistence seam, so
+ * hydration/stats tests run without a browser and the seam is a real abstraction, not a singleton.
+ */
+export function createInMemoryPersistence<TConfig extends object, TPayload extends object, TState>(
+  spec: GamePersistenceSpec<TConfig, TPayload, TState>,
+): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
+  const { defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
+  let config = defaultConfig;
+  let history: Array<TPayload & { id: number; playedAt: number }> = [];
+  let nextId = 1;
+
+  return {
+    async isAvailable(): Promise<boolean> {
+      return true;
+    },
+    async loadConfig(): Promise<TConfig> {
+      return config;
+    },
+    async saveConfig(next: TConfig): Promise<void> {
+      config = next;
+    },
+    async loadHistory(
+      limit = DEFAULT_HISTORY_LIMIT,
+    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
+      return history.slice(0, limit);
+    },
+    async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
+      const payload = toHistoryPayload(state);
+      if (!payload) return null;
+      const entry = { id: nextId++, playedAt: Date.now(), ...payload };
+      history = [entry, ...history].slice(0, maxHistory);
+      return entry;
+    },
+    async clearHistory(): Promise<void> {
+      history = [];
+    },
+  };
+}

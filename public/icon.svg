@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="aha-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ecfdf5" />
+      <stop offset="100%" stop-color="#d1fae5" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#aha-bg)" />
+  <rect
+    x="12"
+    y="12"
+    width="488"
+    height="488"
+    rx="100"
+    fill="none"
+    stroke="#a7f3d0"
+    stroke-width="12"
+  />
+  <path
+    d="M106 200 C118 152 146 134 188 134 L398 134 L398 176 L336 176 L328 296 C326 328 336 342 356 342 C374 342 384 328 388 308 L400 310 C396 356 372 384 334 384 C298 384 282 358 284 310 L292 176 L216 176 C210 248 202 308 188 348 C180 370 166 384 148 384 C130 384 118 372 118 356 C118 342 128 330 142 314 C158 294 170 248 176 176 L162 176 C140 176 126 184 118 204 Z"
+    fill="#1d2129"
+  />
+</svg>
