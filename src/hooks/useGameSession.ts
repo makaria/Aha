@@ -30,6 +30,39 @@ export interface UseGameSessionOptions<TState, TConfig extends object, THistory,
 }
 
 /**
+ * Shallow equality check for flat game config objects so mount-time persistence hydration
+ * does not regenerate a random board when saved preferences match the initial config.
+ */
+export function shallowEqualConfig<TConfig extends object>(a: TConfig, b: TConfig): boolean {
+  if (Object.is(a, b)) return true;
+  const keysA = Object.keys(a) as (keyof TConfig)[];
+  const keysB = Object.keys(b) as (keyof TConfig)[];
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.hasOwn(b, key) || !Object.is(a[key], b[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Returns true only when async mount-time persistence hydration should replace the initial
+ * state with a board built from the merged persisted config.
+ */
+export function shouldHydrateGameFromConfig<TConfig extends object>(options: {
+  hasInitialUrlParams: boolean;
+  userCommittedState: boolean;
+  prevConfig: TConfig;
+  nextConfig: TConfig;
+  canHydrateState: boolean;
+}): boolean {
+  if (options.hasInitialUrlParams || options.userCommittedState) return false;
+  if (shallowEqualConfig(options.prevConfig, options.nextConfig)) return false;
+  return options.canHydrateState;
+}
+
+/**
  * Deep generic game session module owning:
  * - URL-sync echo suppression (own pushSearch vs. browser Back/Forward)
  * - Async IndexedDB hydration merged safely underneath early user config edits
@@ -53,6 +86,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
   const lastPushedSearchRef = useRef<TSearch | null>(null);
   const prevSearchRef = useRef<TSearch>(search);
   const userEditedConfigRef = useRef<Partial<TConfig>>({});
+  const userCommittedStateRef = useRef(false);
 
   const [state, setState] = useState<TState>(() => gameFromSearch(search));
   const [config, setConfig] = useState<TConfig>(defaultConfig);
@@ -86,6 +120,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
 
   const commitState = useCallback(
     (next: TState, syncUrl = true) => {
+      userCommittedStateRef.current = true;
       stateRef.current = next;
       setState(next);
       if (syncUrl) {
@@ -131,6 +166,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       ]);
       if (!active) return;
 
+      const prevConfig = configRef.current;
       const merged: TConfig = {
         ...savedConfig,
         ...userEditedConfigRef.current,
@@ -140,8 +176,13 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       setHistory(savedHistory);
 
       if (
-        !hasInitialUrlParamsRef.current &&
-        callbacksRef.current.canHydrateState(stateRef.current)
+        shouldHydrateGameFromConfig({
+          hasInitialUrlParams: hasInitialUrlParamsRef.current,
+          userCommittedState: userCommittedStateRef.current,
+          prevConfig,
+          nextConfig: merged,
+          canHydrateState: callbacksRef.current.canHydrateState(stateRef.current),
+        })
       ) {
         const next = callbacksRef.current.gameFromConfig(merged);
         stateRef.current = next;
