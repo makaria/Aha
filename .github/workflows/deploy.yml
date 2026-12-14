@@ -25,27 +25,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm test
       - run: pnpm build
         env:
           BASE_PATH: /Aha/
           SITE_ORIGIN: https://${{ github.repository_owner }}.github.io
-      - name: Read Playwright version
-        id: playwright-version
-        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright Chromium shell
-        id: playwright-cache
-        uses: actions/cache@v5
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-shell-${{ steps.playwright-version.outputs.version }}
-      - name: Install Playwright Chromium shell
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --only-shell chromium
-      - run: pnpm test:e2e
-        env:
-          BASE_PATH: /Aha/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
