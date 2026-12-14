@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "@/components";
 import { validateChatNoirSearch } from "@/games/chat-noir/search";
+import { validateMineSweeperSearch } from "@/games/mine-sweeper/search";
 import { Home } from "@/pages/Home";
 
 function PageFallback() {
@@ -55,7 +56,16 @@ export const chatNoirRoute = createRoute({
   component: lazyRouteComponent(() => import("@/games/chat-noir/ChatNoir")),
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, chatNoirRoute]);
+export const mineSweeperRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/Mine-Sweeper",
+  validateSearch: validateMineSweeperSearch,
+  pendingComponent: PageFallback,
+  errorComponent: RouteErrorFallback,
+  component: lazyRouteComponent(() => import("@/games/mine-sweeper/MineSweeper")),
+});
+
+const routeTree = rootRoute.addChildren([homeRoute, chatNoirRoute, mineSweeperRoute]);
 
 export function createAppRouter(options?: { history?: RouterHistory; basepath?: string }) {
   return createRouter({

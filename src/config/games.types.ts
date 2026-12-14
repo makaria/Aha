@@ -1,4 +1,4 @@
-export type GameRoutePath = "/Chat-Noir";
+export type GameRoutePath = "/Chat-Noir" | "/Mine-Sweeper";
 
 export interface GameMeta {
   order?: number;

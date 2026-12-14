@@ -1,0 +1,121 @@
+export type PresetId = "beginner" | "intermediate" | "expert" | "custom";
+
+export type GameStatus = "ready" | "playing" | "win" | "lose";
+
+export type InteractionMode = "reveal" | "flag";
+
+export interface PresetSpec {
+  id: Exclude<PresetId, "custom">;
+  label: string;
+  shortLabel: string;
+  rows: number;
+  cols: number;
+  mines: number;
+}
+
+export interface LossDiagnosis {
+  wasLogicalMiss: boolean;
+  safeCount: number;
+  bestSurvivalPct: number;
+  summary: string;
+}
+
+export interface MineSweeperState {
+  preset: PresetId;
+  rows: number;
+  cols: number;
+  minesCount: number;
+  seed: number;
+  noGuess: boolean;
+  /** Whether mines have been placed (placed lazily on first click for safe 3x3 opening). */
+  generated: boolean;
+  /** First clicked cell index (-1 before first click). */
+  firstClickIdx: number;
+  /** 1 if cell contains a mine, 0 otherwise. */
+  mines: Uint8Array;
+  /** Adjacent mine counts (0..8) for each cell. */
+  counts: Uint8Array;
+  /** 1 if cell is revealed, 0 otherwise. */
+  revealed: Uint8Array;
+  /** 1 if cell is flagged, 0 otherwise. */
+  flagged: Uint8Array;
+  status: GameStatus;
+  /** Detonated mine index on loss (-1 otherwise). */
+  explodedIdx: number;
+  /** Total non-mine cells revealed so far. */
+  revealedCount: number;
+  /** Total flagged cells so far. */
+  flaggedCount: number;
+  /** Effective player actions (reveals + chords + flags) for efficiency calculation. */
+  clicks: number;
+  /** Precomputed 3BV of the generated board (0 before first click). */
+  threeBv: number;
+  /** Elapsed play time in milliseconds (updated by session timer and frozen on win/lose). */
+  elapsedMs: number;
+  /** Compact action log for replay/sharing: positive = reveal, negative - 1 = flag toggle. */
+  moves: number[];
+  /** Post-loss CSP diagnosis (computed once on lose). */
+  lossDiagnosis: LossDiagnosis | null;
+}
+
+export interface MineSweeperConfig {
+  preset: PresetId;
+  rows: number;
+  cols: number;
+  mines: number;
+  noGuess: boolean;
+  showProbabilities: boolean;
+  showDeduced: boolean;
+  showSolverMind: boolean;
+}
+
+export interface MineSweeperHistoryEntry {
+  id: number;
+  playedAt: number;
+  seed: number;
+  preset: PresetId;
+  rows: number;
+  cols: number;
+  mines: number;
+  noGuess: boolean;
+  outcome: "win" | "lose";
+  elapsedMs: number;
+  threeBv: number;
+  clicks: number;
+  firstClickIdx: number;
+}
+
+export type SolverStage = 1 | 2 | 3;
+
+export interface SolverHint {
+  cellIdx: number;
+  action: "reveal" | "flag";
+  probability: number;
+  stage: SolverStage;
+  reason: string;
+}
+
+export interface SolverStep {
+  stage: SolverStage;
+  title: string;
+  detail: string;
+  safeCells: number[];
+  mineCells: number[];
+}
+
+export interface SolverAnalysis {
+  /** Guaranteed safe cells (0% mine probability). */
+  safeCells: Set<number>;
+  /** Guaranteed mine cells (100% mine probability). */
+  mineCells: Set<number>;
+  /** Exact or estimated mine probability (0..1) for unknown frontier cells. */
+  probabilities: Map<number, number>;
+  /** Estimated mine probability for unrevealed non-frontier interior cells, if any. */
+  interiorProbability: number | null;
+  /** Whether the Tank Solver exceeded its component budget and fell back to local estimates. */
+  budgetExceeded: boolean;
+  /** Recommended next move (guaranteed safe > guaranteed mine > lowest-risk guess). */
+  hint: SolverHint | null;
+  /** Structured step-by-step deduction trace for Solver Mind. */
+  steps: SolverStep[];
+}

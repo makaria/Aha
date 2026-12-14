@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="ms-outer">
+      <rect width="512" height="512" rx="112" />
+    </clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#c6cbd1" />
+  <g clip-path="url(#ms-outer)">
+    <polygon points="0,0 512,0 256,256 0,512" fill="#f1f4f8" />
+    <polygon points="512,512 0,512 256,256 512,0" fill="#7c8591" />
+  </g>
+  <rect
+    x="44"
+    y="44"
+    width="424"
+    height="424"
+    rx="74"
+    fill="#d8dce1"
+    stroke="#aeb6c0"
+    stroke-width="8"
+  />
+  <g transform="translate(86, 86) scale(17)">
+    <g fill="#1d2129" stroke="#1d2129">
+      <circle cx="10" cy="10" r="4.6" />
+      <path
+        d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6"
+        stroke-width="1.7"
+        stroke-linecap="round"
+      />
+    </g>
+    <circle cx="8.4" cy="8.4" r="1.2" fill="#ffffff" />
+  </g>
+</svg>

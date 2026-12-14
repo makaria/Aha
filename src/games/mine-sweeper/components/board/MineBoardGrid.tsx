@@ -1,0 +1,376 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
+import { cn } from "@/lib";
+import { vibrate } from "@/lib/haptics";
+import {
+  forEachNeighbor,
+  resolveTapIntent,
+  type InteractionMode,
+  type MineSweeperState,
+  type SolverAnalysis,
+  type SolverHint,
+} from "../../engine";
+
+export interface MineBoardGridProps {
+  state: MineSweeperState;
+  mode: InteractionMode;
+  analysis: SolverAnalysis | null;
+  activeHint: SolverHint | null;
+  showProbabilities: boolean;
+  showDeduced: boolean;
+  onReveal: (idx: number) => void;
+  onFlag: (idx: number) => void;
+  onChord: (idx: number) => void;
+  onPressingChange?: (pressing: boolean) => void;
+}
+
+const NUMBER_COLORS: Record<number, string> = {
+  1: "text-[var(--ms-num-1)]",
+  2: "text-[var(--ms-num-2)]",
+  3: "text-[var(--ms-num-3)]",
+  4: "text-[var(--ms-num-4)]",
+  5: "text-[var(--ms-num-5)]",
+  6: "text-[var(--ms-num-6)]",
+  7: "text-[var(--ms-num-7)]",
+  8: "text-[var(--ms-num-8)]",
+};
+
+function getGridSizeTier(cols: number): "sm" | "md" | "lg" {
+  if (cols <= 10) return "sm";
+  if (cols <= 18) return "md";
+  return "lg";
+}
+
+function FlagIcon({ crossed = false }: { crossed?: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[62%] w-[62%]">
+      <path d="M5 3v14h1.6V3H5z" className="fill-ink-secondary" />
+      <path d="M6.6 3.5L15.5 7l-8.9 3.8V3.5z" className="fill-red-500 dark:fill-red-400" />
+      <path d="M3.5 16.2h7.5v1.5H3.5v-1.5z" className="fill-ink-secondary" />
+      {crossed && (
+        <path
+          d="M3 3l14 14M17 3L3 17"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          className="text-red-600 dark:text-red-400"
+        />
+      )}
+    </svg>
+  );
+}
+
+function MineIcon({ detonated = false }: { detonated?: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[64%] w-[64%]">
+      <g className={detonated ? "fill-white stroke-white" : "fill-ink stroke-ink"}>
+        <circle cx="10" cy="10" r="4.6" />
+        <path
+          d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      </g>
+      <circle cx="8.4" cy="8.4" r="1.2" className={detonated ? "fill-red-200" : "fill-surface"} />
+    </svg>
+  );
+}
+
+export function MineBoardGrid({
+  state,
+  mode,
+  analysis,
+  activeHint,
+  showProbabilities,
+  showDeduced,
+  onReveal,
+  onFlag,
+  onChord,
+  onPressingChange,
+}: MineBoardGridProps) {
+  const { rows, cols, mines, counts, revealed, flagged, status, explodedIdx } = state;
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [focusIdx, setFocusIdx] = useState(
+    () => Math.floor(rows / 2) * cols + Math.floor(cols / 2),
+  );
+  const [pressedCells, setPressedCells] = useState<Set<number>>(() => new Set());
+
+  // Reset horizontal/vertical board scroll whenever dimensions or seed change (e.g. New Game or preset switch).
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollLeft = 0;
+    el.scrollTop = 0;
+  }, [rows, cols, state.seed]);
+
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
+  const chordPendingRef = useRef<number | null>(null);
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearLongPress, [clearLongPress]);
+
+  useEffect(() => {
+    onPressingChange?.(pressedCells.size > 0);
+  }, [pressedCells.size, onPressingChange]);
+
+  // Reset pressed state if pointer is released anywhere outside the board.
+  useEffect(() => {
+    const clear = () => {
+      setPressedCells((prev) => (prev.size > 0 ? new Set() : prev));
+      chordPendingRef.current = null;
+      clearLongPress();
+    };
+    window.addEventListener("pointerup", clear);
+    window.addEventListener("pointercancel", clear);
+    return () => {
+      window.removeEventListener("pointerup", clear);
+      window.removeEventListener("pointercancel", clear);
+    };
+  }, [clearLongPress]);
+
+  const computeChordPreview = useCallback(
+    (idx: number): Set<number> => {
+      const next = new Set<number>();
+      forEachNeighbor(idx, rows, cols, (nIdx) => {
+        if (revealed[nIdx] === 0 && flagged[nIdx] === 0) {
+          next.add(nIdx);
+        }
+      });
+      return next;
+    },
+    [rows, cols, revealed, flagged],
+  );
+
+  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>, idx: number) => {
+    if (status === "win" || status === "lose") return;
+    longPressFiredRef.current = false;
+    clearLongPress();
+
+    // Pro-grade instant right-click flagging on pointerdown (desktop mouse)
+    if (e.button === 2 && e.pointerType === "mouse") {
+      e.preventDefault();
+      if (revealed[idx] === 0) {
+        onFlag(idx);
+      } else if (e.buttons === 3) {
+        // Left+Right simultaneous chord preview
+        chordPendingRef.current = idx;
+        setPressedCells(computeChordPreview(idx));
+      }
+      return;
+    }
+
+    // Middle-click or Left+Right simultaneous chord preview
+    if (e.button === 1 || e.buttons === 3) {
+      e.preventDefault();
+      if (revealed[idx] === 1 && counts[idx] > 0) {
+        chordPendingRef.current = idx;
+        setPressedCells(computeChordPreview(idx));
+      }
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    // Revealed numbered tile: chord preview
+    if (revealed[idx] === 1 && counts[idx] > 0) {
+      chordPendingRef.current = idx;
+      setPressedCells(computeChordPreview(idx));
+      return;
+    }
+
+    // Covered tile press feedback + touch long-press to flag
+    if (revealed[idx] === 0 && flagged[idx] === 0) {
+      setPressedCells(new Set([idx]));
+    }
+
+    if (e.pointerType === "touch" && revealed[idx] === 0) {
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressFiredRef.current = true;
+        setPressedCells(new Set());
+        vibrate(12);
+        onFlag(idx);
+      }, 280);
+    }
+  };
+
+  const handlePointerUp = (e: PointerEvent<HTMLButtonElement>, idx: number) => {
+    clearLongPress();
+    if (status === "win" || status === "lose") return;
+
+    const wasChord = chordPendingRef.current === idx;
+    chordPendingRef.current = null;
+    setPressedCells(new Set());
+
+    if (longPressFiredRef.current) {
+      longPressFiredRef.current = false;
+      return;
+    }
+
+    if (e.button === 2 && e.pointerType === "mouse") {
+      if (wasChord) onChord(idx);
+      return;
+    }
+
+    if (wasChord && revealed[idx] === 1 && counts[idx] > 0) {
+      onChord(idx);
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    const action = resolveTapIntent(state, mode, idx);
+    if (action === "reveal") onReveal(idx);
+    else if (action === "flag") onFlag(idx);
+    else if (action === "chord") onChord(idx);
+  };
+
+  const handleKeyDown = (
+    e: KeyboardEvent<HTMLButtonElement>,
+    x: number,
+    y: number,
+    idx: number,
+  ) => {
+    let nx = x;
+    let ny = y;
+    if (e.key === "ArrowRight") nx = Math.min(cols - 1, x + 1);
+    else if (e.key === "ArrowLeft") nx = Math.max(0, x - 1);
+    else if (e.key === "ArrowDown") ny = Math.min(rows - 1, y + 1);
+    else if (e.key === "ArrowUp") ny = Math.max(0, y - 1);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const action = resolveTapIntent(state, mode, idx);
+      if (action === "reveal") onReveal(idx);
+      else if (action === "flag") onFlag(idx);
+      else if (action === "chord") onChord(idx);
+      return;
+    } else if (e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (revealed[idx] === 0) onFlag(idx);
+      return;
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    const nextIdx = ny * cols + nx;
+    setFocusIdx(nextIdx);
+    gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell-idx="${nextIdx}"]`)?.focus();
+  };
+
+  const gridSizeTier = getGridSizeTier(cols);
+  const rowIndices = useMemo(() => Array.from({ length: rows }, (_, y) => y), [rows]);
+  const colIndices = useMemo(() => Array.from({ length: cols }, (_, x) => x), [cols]);
+  const isGameOver = status === "win" || status === "lose";
+  const isLost = status === "lose";
+
+  return (
+    <div ref={scrollContainerRef} className="ms-well w-full overflow-x-auto">
+      <div
+        ref={gridRef}
+        role="grid"
+        data-size={gridSizeTier}
+        aria-label={`Mine Sweeper ${cols} by ${rows} board`}
+        onContextMenu={(e) => e.preventDefault()}
+        className="ms-grid mx-auto flex w-fit flex-col select-none"
+      >
+        {rowIndices.map((y) => (
+          <div key={y} role="row" className="flex">
+            {colIndices.map((x) => {
+              const idx = y * cols + x;
+              const isRevealed = revealed[idx] === 1;
+              const isFlagged = flagged[idx] === 1;
+              const isMine = mines[idx] === 1;
+              const count = counts[idx];
+              const isDetonated = idx === explodedIdx;
+              const isWrongFlag = isLost && isFlagged && !isMine;
+              const isRevealedMine = isLost && isMine && !isFlagged && !isDetonated;
+              const isPressed = pressedCells.has(idx);
+              const isHint = activeHint?.cellIdx === idx;
+
+              const isDeducedSafe =
+                showDeduced && !isRevealed && !isFlagged && analysis?.safeCells.has(idx);
+              const isDeducedMine =
+                showDeduced && !isRevealed && !isFlagged && analysis?.mineCells.has(idx);
+              const prob =
+                showProbabilities && !isRevealed && !isFlagged
+                  ? analysis?.probabilities.get(idx)
+                  : undefined;
+
+              let ariaLabel = `Row ${y + 1}, Column ${x + 1}, hidden`;
+              if (isDetonated) ariaLabel = `Row ${y + 1}, Column ${x + 1}, detonated mine`;
+              else if (isWrongFlag) ariaLabel = `Row ${y + 1}, Column ${x + 1}, wrong flag`;
+              else if (isRevealedMine) ariaLabel = `Row ${y + 1}, Column ${x + 1}, mine`;
+              else if (isFlagged) ariaLabel = `Row ${y + 1}, Column ${x + 1}, flagged`;
+              else if (isRevealed)
+                ariaLabel = `Row ${y + 1}, Column ${x + 1}, ${count === 0 ? "empty" : `${count} adjacent mines`}`;
+
+              let cellClass = "ms-cell ";
+              if (isDetonated) cellClass += "ms-cell-boom";
+              else if (isRevealed || isRevealedMine) cellClass += "ms-cell-open";
+              else if (isPressed) cellClass += "ms-cell-pressed";
+              else cellClass += "ms-cell-covered";
+              if (isDeducedSafe) cellClass += " ms-cell-safe";
+              else if (isDeducedMine) cellClass += " ms-cell-mine";
+              if (isHint) cellClass += " ms-hint-ring";
+
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  role="gridcell"
+                  data-cell-idx={idx}
+                  disabled={isGameOver}
+                  tabIndex={idx === focusIdx ? 0 : -1}
+                  aria-label={ariaLabel}
+                  onPointerDown={(e) => handlePointerDown(e, idx)}
+                  onPointerUp={(e) => handlePointerUp(e, idx)}
+                  onKeyDown={(e) => handleKeyDown(e, x, y, idx)}
+                  onFocus={() => setFocusIdx(idx)}
+                  className={cellClass}
+                >
+                  {isDetonated && <MineIcon detonated />}
+                  {!isDetonated && isWrongFlag && <FlagIcon crossed />}
+                  {!isDetonated && !isWrongFlag && isFlagged && <FlagIcon />}
+                  {!isDetonated && isRevealedMine && <MineIcon />}
+                  {!isDetonated && isRevealed && !isMine && count > 0 && (
+                    <span className={NUMBER_COLORS[count]}>{count}</span>
+                  )}
+                  {!isRevealed && !isFlagged && !isRevealedMine && prob !== undefined && (
+                    <span
+                      className={cn(
+                        "pointer-events-none text-[9px] font-semibold tracking-tighter",
+                        prob === 0
+                          ? "text-emerald-700 dark:text-emerald-300"
+                          : prob === 1
+                            ? "text-red-700 dark:text-red-300"
+                            : "text-ink-secondary",
+                      )}
+                    >
+                      {Math.round(prob * 100)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

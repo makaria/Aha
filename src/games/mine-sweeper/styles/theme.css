@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Mine Sweeper — Classic Tactile Cabinet Theme
+   Distinct page background + classic 3D beveled chassis in Light & Dark modes.
+   ========================================================================== */
+
+body:has([data-game="mine-sweeper"]) {
+  background-color: light-dark(#dfe3e8, #12151a);
+}
+
+[data-game="mine-sweeper"] {
+  --aha-brand: light-dark(#2563eb, #3b82f6);
+  --aha-brand-hover: light-dark(#1d4ed8, #60a5fa);
+  --aha-brand-soft: light-dark(#eff6ff, #172554);
+  --aha-brand-line: light-dark(#bfdbfe, #1e40af);
+  --aha-brand-ink: light-dark(#1d4ed8, #93c5fd);
+
+  --color-brand: var(--aha-brand);
+  --color-brand-hover: var(--aha-brand-hover);
+  --color-brand-soft: var(--aha-brand-soft);
+  --color-brand-line: var(--aha-brand-line);
+  --color-brand-ink: var(--aha-brand-ink);
+
+  /* Classic cabinet bevels (cool silver-gray in light, dark graphite in dark) */
+  --ms-chassis: light-dark(#c6cbd1, #272c35);
+  --ms-bevel-hi: light-dark(#f1f4f8, #3d4554);
+  --ms-bevel-lo: light-dark(#7c8591, #12151b);
+
+  /* Tile colors */
+  --ms-tile-cover: light-dark(#cfd4da, #333a47);
+  --ms-tile-cover-hover: light-dark(#dde2e7, #3e4756);
+  --ms-tile-cover-hi: light-dark(#f5f7fa, #4b5568);
+  --ms-tile-cover-lo: light-dark(#7d8692, #181c24);
+  --ms-tile-open: light-dark(#d8dce1, #1c2028);
+  --ms-tile-open-line: light-dark(#aeb6c0, #2c3340);
+  --ms-tile-pressed: light-dark(#c5cbd3, #252b36);
+  --ms-tile-safe: light-dark(#bbf7d0, #14532d);
+  --ms-tile-mine: light-dark(#fecaca, #7f1d1d);
+  --ms-tile-boom: light-dark(#ef4444, #dc2626);
+  --ms-tile-hint: light-dark(#7c3aed, #a78bfa);
+
+  /* Classic 1-8 digit palette tuned for light & dark */
+  --ms-num-1: light-dark(#0033cc, #60a5fa);
+  --ms-num-2: light-dark(#007000, #4ade80);
+  --ms-num-3: light-dark(#cc0000, #f87171);
+  --ms-num-4: light-dark(#1a1a80, #818cf8);
+  --ms-num-5: light-dark(#800000, #fca5a5);
+  --ms-num-6: light-dark(#007070, #2dd4bf);
+  --ms-num-7: light-dark(#18181b, #e2e8f0);
+  --ms-num-8: light-dark(#52525b, #94a3b8);
+}

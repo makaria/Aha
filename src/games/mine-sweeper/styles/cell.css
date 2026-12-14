@@ -1,0 +1,126 @@
+.ms-grid[data-size="sm"] {
+  --ms-cell-size: 2rem;
+  --ms-cell-font: 1rem;
+}
+
+@media (min-width: 640px) {
+  .ms-grid[data-size="sm"] {
+    --ms-cell-size: 2.5rem;
+    --ms-cell-font: 1.125rem;
+  }
+}
+
+.ms-grid[data-size="md"] {
+  --ms-cell-size: 1.75rem;
+  --ms-cell-font: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .ms-grid[data-size="md"] {
+    --ms-cell-size: 2rem;
+    --ms-cell-font: 0.875rem;
+  }
+}
+
+.ms-grid[data-size="lg"] {
+  --ms-cell-size: 1.75rem;
+  --ms-cell-font: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .ms-grid[data-size="lg"] {
+    --ms-cell-size: 1.5rem;
+    --ms-cell-font: 0.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .ms-grid[data-size="lg"] {
+    --ms-cell-size: 1.75rem;
+    --ms-cell-font: 0.875rem;
+  }
+}
+
+.ms-cell {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--ms-cell-size);
+  height: var(--ms-cell-size);
+  font-size: var(--ms-cell-font);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-weight: 700;
+  line-height: 1;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.ms-cell:disabled {
+  cursor: default;
+}
+
+.ms-cell:focus-visible {
+  z-index: 10;
+  outline: 2px solid var(--aha-brand);
+  outline-offset: -2px;
+}
+
+.ms-cell-covered {
+  background-color: var(--ms-tile-cover);
+  box-shadow:
+    inset 2px 2px 0 var(--ms-tile-cover-hi),
+    inset -2px -2px 0 var(--ms-tile-cover-lo);
+}
+
+.ms-cell-covered:hover:not(:disabled) {
+  background-color: var(--ms-tile-cover-hover);
+}
+
+.ms-cell-pressed {
+  background-color: var(--ms-tile-pressed);
+  border-color: var(--aha-line);
+  box-shadow: inset 1px 1px 0 var(--ms-tile-open-line);
+}
+
+.ms-cell-open {
+  background-color: var(--ms-tile-open);
+  border-color: var(--ms-tile-open-line);
+}
+
+.ms-cell-boom {
+  background-color: var(--ms-tile-boom);
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.ms-cell-safe {
+  background-color: var(--ms-tile-safe);
+}
+
+.ms-cell-mine {
+  background-color: var(--ms-tile-mine);
+}
+
+@keyframes ms-hint-pulse {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 2.5px var(--ms-tile-hint);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3.5px var(--ms-tile-hint);
+  }
+}
+
+.ms-hint-ring {
+  z-index: 10;
+  animation: ms-hint-pulse 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-hint-ring {
+    animation: none;
+    box-shadow: inset 0 0 0 2.5px var(--ms-tile-hint);
+  }
+}
