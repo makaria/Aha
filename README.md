@@ -2,21 +2,41 @@
 
 > Small games for fun.
 
-* [Chat Noir](https://makaria.github.io/Aha/#/Chat-Noir)
+- [Chat Noir](https://makaria.github.io/Aha/Chat-Noir) — Trap the black cat on a hexagonal board before it reaches the edge.
+- [Mine Sweeper](https://makaria.github.io/Aha/Mine-Sweeper) — Classic minesweeper with safe first-click opening, logical chording, and a CSP Tank Solver.
+- [Lava Fountain](https://makaria.github.io/Aha/Lava-Fountain) — Quell the Shaman's fiery totems with Water magic in this GF(2) Lights Out trial.
 
-* [Mine Sweeper](https://makaria.github.io/Aha/#/Mine-Sweeper)
+## Tech Stack
 
-* [Minimum Spanning Tree](https://makaria.github.io/Aha/#/Minimum-Spanning-Tree)
+- **React 19** + **TypeScript 7** + **TanStack Router** (`@tanstack/react-router`)
+- **Tailwind CSS v4** (automatic system light/dark theme via `light-dark()`)
+- **Vite+** (`vite-plus`) for dev, build, lint, format, typecheck, and unit testing
+- **Playwright** for end-to-end testing across desktop, iPad, mobile, and PWA/offline flows
+- **PWA + Standalone Offline HTML** — installable full suite and per-game PWAs with revisioned offline precaching, plus single-file `dist/offline/*.html` downloads
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, the 5-stage build/PWA pipeline, and game-specific invariants.
 
-## Build Setup
+## Development
 
-``` bash
+```bash
 # install dependencies
-npm install
+pnpm install
 
-# serve with hot reload at localhost:8080
-npm run dev
+# start dev server
+pnpm dev
 
-# build for production with minification
-npm run build
+# format, lint, and typecheck (or `pnpm check:fix` to auto-fix)
+pnpm check
+
+# run unit tests
+pnpm test
+
+# build for production (client + SSR prerender + offline HTMLs + service worker)
+pnpm build
+
+# preview production build
+pnpm preview
+
+# run Playwright E2E tests
+pnpm test:e2e
+```
