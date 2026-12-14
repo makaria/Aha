@@ -1,0 +1,258 @@
+import { useCallback, useMemo, useState } from "react";
+import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
+import { getSoundEnabled } from "@/hooks/useSoundPreference";
+import { vibrate } from "@/lib/haptics";
+import type { PersistenceAdapter } from "@/lib/gamePersistence";
+import {
+  buildMoveAnnouncement,
+  chatNoirPersistence,
+  clampGridSize,
+  computeBoardHint,
+  computeEscapeField,
+  createChatNoirGame,
+  DEFAULT_CHAT_NOIR_CONFIG,
+  DEFAULT_GRID_SIZE,
+  DESKTOP_CANVAS_CELL_THRESHOLD,
+  fromIndex,
+  gameFromSearch,
+  getDailySeed,
+  getShortestPathDagCells,
+  hasSearchParams,
+  isDailyState,
+  playBlockSound,
+  playMeowSound,
+  playWinSound,
+  playTurn,
+  randomSeed,
+  searchEquals,
+  seekStep,
+  stateToSearch,
+  toIndex,
+  traceCatThought,
+  undoTurn,
+  type CatThoughtTrace,
+  type ChatNoirConfig,
+  type ChatNoirHistoryEntry,
+  type ChatNoirSearch,
+  type ChatNoirState,
+  type Difficulty,
+} from "../engine";
+
+export type { UrlSyncAdapter, PersistenceAdapter };
+
+export const NOOP_URL_ADAPTER: UrlSyncAdapter<ChatNoirSearch> =
+  createNoopUrlAdapter<ChatNoirSearch>();
+
+function triggerMoveFeedback(next: ChatNoirState, soundEnabled: boolean) {
+  if (!soundEnabled) return;
+  vibrate(10);
+  if (next.status === "win") {
+    playWinSound();
+    return;
+  }
+  if (next.status === "lose") {
+    playMeowSound();
+    return;
+  }
+  playBlockSound();
+}
+
+export interface UseChatNoirSessionOptions {
+  urlAdapter?: UrlSyncAdapter<ChatNoirSearch>;
+  persistence?: PersistenceAdapter<ChatNoirConfig, ChatNoirHistoryEntry, ChatNoirState>;
+  traceDisabled?: boolean;
+}
+
+export function useChatNoirSession({
+  urlAdapter = NOOP_URL_ADAPTER,
+  persistence = chatNoirPersistence,
+  traceDisabled = false,
+}: UseChatNoirSessionOptions = {}) {
+  const [hintCellIdx, setHintCellIdx] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+
+  const base = useGameSession<ChatNoirState, ChatNoirConfig, ChatNoirHistoryEntry, ChatNoirSearch>({
+    urlAdapter,
+    persistence,
+    defaultConfig: DEFAULT_CHAT_NOIR_CONFIG,
+    hasSearchParams,
+    searchEquals,
+    stateToSearch,
+    gameFromSearch,
+    gameFromConfig: (cfg) =>
+      createChatNoirGame({ rows: cfg.rows, cols: cfg.cols, difficulty: cfg.difficulty }),
+    canHydrateState: (cur) => cur.cursor === 0 && cur.moves.length === 0,
+    onExternalSync: () => {
+      setHintCellIdx(null);
+    },
+  });
+
+  const { state, stateRef, config, commitState, updateConfig, recordCompletedGame } = base;
+
+  const field = useMemo(
+    () => computeEscapeField(state.rows, state.cols, state.blocked),
+    [state.rows, state.cols, state.blocked],
+  );
+
+  const catIdx = toIndex(state.cat.x, state.cat.y, state.cols);
+  const catDist = field.dist[catIdx];
+
+  const dagCells = useMemo(() => {
+    if (!config.showPaths) return new Set<number>();
+    return getShortestPathDagCells(catIdx, field, state.blocked);
+  }, [config.showPaths, catIdx, field, state.blocked]);
+
+  const thoughtTrace = useMemo<CatThoughtTrace | null>(() => {
+    if (
+      traceDisabled ||
+      !config.showMindSteps ||
+      state.status !== "playing" ||
+      state.rows * state.cols > DESKTOP_CANVAS_CELL_THRESHOLD
+    ) {
+      return null;
+    }
+    return traceCatThought(
+      state.cat,
+      state.rows,
+      state.cols,
+      state.blocked,
+      state.difficulty,
+      state.seed,
+      state.cursor,
+      field,
+    );
+  }, [traceDisabled, config.showMindSteps, state, field]);
+
+  const playCell = useCallback(
+    (x: number, y: number) => {
+      const cur = stateRef.current;
+      const next = playTurn(cur, x, y);
+      if (next === cur) return;
+
+      setHintCellIdx(null);
+      commitState(next);
+      triggerMoveFeedback(next, getSoundEnabled());
+      setAnnouncement(buildMoveAnnouncement(next, x, y));
+
+      if (cur.status === "playing" && next.status !== "playing") {
+        recordCompletedGame(next);
+      }
+    },
+    [stateRef, commitState, recordCompletedGame],
+  );
+
+  const requestHint = useCallback(() => {
+    const cur = stateRef.current;
+    const hint = computeBoardHint(cur, field);
+    setHintCellIdx(hint);
+    if (hint !== null) {
+      const coord = fromIndex(hint, cur.cols);
+      setAnnouncement(`Hint: try blocking row ${coord.y + 1} column ${coord.x + 1}.`);
+    }
+  }, [stateRef, field]);
+
+  const startNewGame = useCallback(
+    (overrides?: { difficulty?: Difficulty; rows?: number; cols?: number; seed?: number }) => {
+      const cur = stateRef.current;
+      const nextRows = clampGridSize(overrides?.rows ?? cur.rows);
+      const nextCols = clampGridSize(overrides?.cols ?? cur.cols);
+      const nextDiff = overrides?.difficulty ?? cur.difficulty;
+      const nextSeed = overrides?.seed ?? randomSeed();
+      setHintCellIdx(null);
+      commitState(
+        createChatNoirGame({
+          rows: nextRows,
+          cols: nextCols,
+          difficulty: nextDiff,
+          seed: nextSeed,
+        }),
+      );
+      setAnnouncement(`Started new ${nextDiff} ${nextRows} by ${nextCols} game.`);
+    },
+    [stateRef, commitState],
+  );
+
+  const selectDifficulty = useCallback(
+    (difficulty: Difficulty) => {
+      updateConfig({ difficulty });
+      startNewGame({ difficulty });
+    },
+    [updateConfig, startNewGame],
+  );
+
+  const selectGridSize = useCallback(
+    (size: number) => {
+      updateConfig({ rows: size, cols: size });
+      startNewGame({ rows: size, cols: size });
+    },
+    [updateConfig, startNewGame],
+  );
+
+  const startDaily = useCallback(() => {
+    const dailySeed = getDailySeed();
+    startNewGame({ rows: DEFAULT_GRID_SIZE, cols: DEFAULT_GRID_SIZE, seed: dailySeed });
+    setAnnouncement("Started today's Daily Challenge.");
+  }, [startNewGame]);
+
+  const undo = useCallback(() => {
+    const cur = stateRef.current;
+    if (cur.cursor === 0) return;
+    setHintCellIdx(null);
+    commitState(undoTurn(cur));
+    setAnnouncement("Undid last move.");
+  }, [stateRef, commitState]);
+
+  const seek = useCallback(
+    (step: number) => {
+      const cur = stateRef.current;
+      setHintCellIdx(null);
+      commitState(seekStep(cur, step));
+    },
+    [stateRef, commitState],
+  );
+
+  const loadFromHistory = useCallback(
+    (entry: ChatNoirHistoryEntry) => {
+      setHintCellIdx(null);
+      commitState(
+        createChatNoirGame({
+          rows: entry.rows,
+          cols: entry.cols,
+          difficulty: entry.difficulty,
+          seed: entry.seed,
+          moves: entry.moves,
+          cursor: 0,
+        }),
+      );
+      setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
+    },
+    [commitState],
+  );
+
+  const isDaily = isDailyState(state.seed, state.rows, state.cols);
+
+  return {
+    state,
+    config,
+    history: base.history,
+    storageAvailable: base.storageAvailable,
+    field,
+    catDist,
+    dagCells,
+    thoughtTrace,
+    hintCellIdx,
+    announcement,
+    isDaily,
+    playCell,
+    requestHint,
+    startNewGame,
+    selectDifficulty,
+    selectGridSize,
+    startDaily,
+    undo,
+    seek,
+    loadFromHistory,
+    updateConfig,
+    clearHistory: base.clearHistory,
+  };
+}

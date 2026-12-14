@@ -1,0 +1,174 @@
+import type { ChatNoirSearch } from "../search";
+import { clampGridSize, createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
+import { toIndex } from "./hex";
+import type { ChatNoirState } from "./types";
+
+export { validateChatNoirSearch, type ChatNoirSearch } from "../search";
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(str: string): Uint8Array {
+  const padded = str
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(str.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function encodeMoves(moves: readonly number[], totalCells: number): string {
+  if (moves.length === 0) return "";
+  if (totalCells <= 255) {
+    const bytes = new Uint8Array(moves.length);
+    for (let i = 0; i < moves.length; i++) bytes[i] = moves[i] & 0xff;
+    return bytesToBase64Url(bytes);
+  }
+  const bytes = new Uint8Array(moves.length * 2);
+  for (let i = 0; i < moves.length; i++) {
+    bytes[i * 2] = moves[i] & 0xff;
+    bytes[i * 2 + 1] = (moves[i] >> 8) & 0xff;
+  }
+  return bytesToBase64Url(bytes);
+}
+
+export function decodeMoves(encoded: string, totalCells: number): number[] {
+  if (!encoded) return [];
+  try {
+    const bytes = base64UrlToBytes(encoded);
+    const moves: number[] = [];
+    if (totalCells <= 255) {
+      for (let i = 0; i < bytes.length; i++) {
+        if (bytes[i] < totalCells) moves.push(bytes[i]);
+      }
+      return moves;
+    }
+    for (let i = 0; i + 1 < bytes.length; i += 2) {
+      const idx = bytes[i] | (bytes[i + 1] << 8);
+      if (idx < totalCells) moves.push(idx);
+    }
+    return moves;
+  } catch {
+    return [];
+  }
+}
+
+export function stateToSearch(state: ChatNoirState): ChatNoirSearch {
+  const search: ChatNoirSearch = {
+    d: state.difficulty,
+    s: state.seed,
+  };
+  if (state.rows !== DEFAULT_GRID_SIZE || state.cols !== DEFAULT_GRID_SIZE) {
+    search.r = state.rows;
+    search.c = state.cols;
+  }
+  if (state.moves.length > 0) {
+    search.m = encodeMoves(state.moves, state.rows * state.cols);
+  }
+  if (state.cursor < state.moves.length) {
+    search.t = state.cursor;
+  }
+  return search;
+}
+
+export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
+  const rows = clampGridSize(search.r ?? DEFAULT_GRID_SIZE);
+  const cols = clampGridSize(search.c ?? DEFAULT_GRID_SIZE);
+  const moves = search.m ? decodeMoves(search.m, rows * cols) : [];
+  return createChatNoirGame({
+    rows,
+    cols,
+    difficulty: search.d ?? "normal",
+    seed: search.s,
+    moves,
+    cursor: search.t,
+  });
+}
+
+export function searchEquals(a: ChatNoirSearch, b: ChatNoirSearch): boolean {
+  return a.d === b.d && a.s === b.s && a.r === b.r && a.c === b.c && a.m === b.m && a.t === b.t;
+}
+
+export function hasSearchParams(search: ChatNoirSearch): boolean {
+  return (
+    search.s !== undefined ||
+    search.d !== undefined ||
+    search.r !== undefined ||
+    search.c !== undefined ||
+    search.m !== undefined
+  );
+}
+
+function formatOutcome(state: ChatNoirState): string {
+  if (state.status === "win") {
+    return `Trapped Neko in ${state.cursor} moves`;
+  }
+  if (state.status === "lose") {
+    return `Neko ran free in ${state.cursor} moves`;
+  }
+  if (state.cursor === 0) {
+    return "New Game";
+  }
+  return `In progress · Move ${state.cursor}`;
+}
+
+export function formatChatNoirShareMeta(state: ChatNoirState): {
+  title: string;
+  description: string;
+} {
+  const diffLabel = state.difficulty[0].toUpperCase() + state.difficulty.slice(1);
+  const gridLabel = `${state.rows}×${state.cols}`;
+  const outcome = formatOutcome(state);
+
+  if (state.status === "win" || state.status === "lose") {
+    return {
+      title: `${outcome} · Chat Noir (${diffLabel})`,
+      description: `Chat Noir (${diffLabel} · ${gridLabel} · #${state.seed}) — ${outcome}.`,
+    };
+  }
+  return {
+    title: `Chat Noir (${diffLabel} · ${outcome})`,
+    description: `Chat Noir (${diffLabel} · ${gridLabel} · ${outcome} · #${state.seed}) — Trap the black cat before it reaches the edge.`,
+  };
+}
+
+function buildMiniEmojiGrid(state: ChatNoirState): string {
+  const { rows, cols, cat, blocked, status } = state;
+  const radius = 2;
+  const minY = Math.max(0, Math.min(rows - 5, cat.y - radius));
+  const minX = Math.max(0, Math.min(cols - 5, cat.x - radius));
+  const maxY = Math.min(rows - 1, minY + 4);
+  const maxX = Math.min(cols - 1, minX + 4);
+
+  const lines: string[] = [];
+  for (let y = minY; y <= maxY; y++) {
+    let rowStr = (y & 1) === 1 ? " " : "";
+    for (let x = minX; x <= maxX; x++) {
+      if (x === cat.x && y === cat.y) {
+        rowStr += status === "lose" ? "🐾" : "🐱";
+      } else if (blocked[toIndex(x, y, cols)] === 1) {
+        rowStr += "⬛";
+      } else {
+        rowStr += "🟩";
+      }
+    }
+    lines.push(rowStr);
+  }
+  return lines.join("\n");
+}
+
+export function formatShareSummary(state: ChatNoirState, shareUrl: string): string {
+  const diffLabel = state.difficulty[0].toUpperCase() + state.difficulty.slice(1);
+  const gridLabel = `${state.rows}x${state.cols}`;
+  const miniGrid = buildMiniEmojiGrid(state);
+  return `Chat Noir (${diffLabel} · ${gridLabel} · #${state.seed})\n${formatOutcome(state)}\n${miniGrid}\n${shareUrl}`;
+}
