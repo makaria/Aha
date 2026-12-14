@@ -1,0 +1,117 @@
+export type Topology = "cross" | "diagonal" | "burst";
+
+export type GridPreset = "3x3" | "4x4" | "5x5" | "6x6" | "7x7" | "custom";
+
+export type GameMode = "random" | "daily" | "campaign" | "forge";
+
+export type GameStatus = "ready" | "playing" | "won";
+
+export interface TotemBoardConfig {
+  rows: number;
+  cols: number;
+  topology: Topology;
+  wrap: boolean;
+}
+
+export interface SolveOptions {
+  /** Include unpacked nullspace basis vectors in the returned SolverResult (default true). */
+  includeNullspaceBasis?: boolean;
+}
+
+export interface SolverResult {
+  solvable: boolean;
+  rank: number;
+  nullity: number;
+  optimalMoves: number;
+  optimalSolution: number[] | null;
+  /** All optimal (minimum-move) solutions for Hint 1/N cycling, capped for large nullspaces. */
+  optimalSolutions: number[][];
+  nullspaceBasis: number[][];
+}
+
+export interface CampaignLevel {
+  id: string;
+  name: string;
+  subtitle: string;
+  config: TotemBoardConfig;
+  /** Initial lit (Fire = 1) cells as 0/1 array of length rows * cols. */
+  board: number[];
+}
+
+export interface SavedForgedBoard {
+  id: string;
+  name: string;
+  config: TotemBoardConfig;
+  board: number[];
+  parMoves: number;
+  createdAt: number;
+}
+
+export interface LavaFountainMove {
+  index: number;
+  row: number;
+  col: number;
+}
+
+export interface LavaFountainState {
+  mode: GameMode;
+  preset: GridPreset;
+  config: TotemBoardConfig;
+  seed: number;
+  dailyDate: string | null;
+  campaignId: string | null;
+  /** 1 = Fire (lit), 0 = Water (extinguished). */
+  initialBoard: number[];
+  board: number[];
+  /** Parity (0/1) of player clicks per cell on current board. */
+  clickedParity: number[];
+  moves: LavaFountainMove[];
+  redoStack: LavaFountainMove[];
+  status: GameStatus;
+  parMoves: number | null;
+  startedAt: number | null;
+  finishedAt: number | null;
+  elapsedMs: number;
+}
+
+export interface LavaFountainPreferences {
+  preset: GridPreset;
+  customRows: number;
+  customCols: number;
+  topology: Topology;
+  wrap: boolean;
+  showTotemMind: boolean;
+  showHoverFootprint: boolean;
+  showClickParity: boolean;
+}
+
+export interface LavaFountainHistoryEntry {
+  id: string;
+  timestamp: number;
+  mode: GameMode;
+  preset: GridPreset;
+  rows: number;
+  cols: number;
+  topology: Topology;
+  wrap: boolean;
+  seed: number;
+  dailyDate: string | null;
+  campaignId: string | null;
+  moves: number;
+  parMoves: number | null;
+  elapsedMs: number;
+  won: boolean;
+}
+
+export interface LavaFountainSearchParams {
+  m?: GameMode;
+  p?: GridPreset;
+  r?: number;
+  c?: number;
+  t?: Topology;
+  w?: number;
+  s?: number;
+  d?: string;
+  lvl?: string;
+  b?: string;
+}

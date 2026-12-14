@@ -1,0 +1,259 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+
+function trackRuntimeErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  return errors;
+}
+
+test.describe("Chat Noir E2E smoke", () => {
+  test("renders board, places walls, syncs URL, and supports Undo and New Game", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Chat-Noir");
+
+    const cells = page.locator('svg [role="gridcell"]');
+    await expect(cells).toHaveCount(121);
+
+    const catGroup = page.locator("svg g.cn-cat");
+    await expect(catGroup).toBeVisible();
+    await expect(catGroup.locator("path").first()).toBeVisible();
+    await expect(catGroup.locator(".cn-cat-eye")).toHaveCount(2);
+
+    const firstOpen = page.locator('svg [role="gridcell"][aria-label*=", open,"]').first();
+    const initialLabel = await firstOpen.getAttribute("aria-label");
+    expect(initialLabel).toBeTruthy();
+    const coordPrefix = initialLabel!.split(", open,")[0];
+    const targetCell = page.locator(`svg [role="gridcell"][aria-label^="${coordPrefix},"]`);
+
+    await targetCell.click();
+    await expect(targetCell).toHaveAttribute("aria-label", /blocked wall/);
+    await expect(page).toHaveURL(/[?&]m=/);
+    await expect(catGroup.locator("path").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(targetCell).toHaveAttribute("aria-label", /, open,/);
+
+    const urlBeforeNew = page.url();
+    await page.getByRole("button", { name: "New", exact: true }).click();
+    await expect(page).not.toHaveURL(urlBeforeNew);
+    await expect(cells).toHaveCount(121);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("switches difficulty, grid size (SVG <-> Canvas), and inspector toggles", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Chat-Noir");
+
+    // Verify grid size presets are 7x7, 9x9, 11x11 (no 13x13/15x15/20x20)
+    await expect(page.getByRole("button", { name: "7×7" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "9×9" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "11×11" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "13×13" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "15×15" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "20×20" })).toHaveCount(0);
+
+    // Switch difficulty to Hard and verify wall count updates across 9x9 -> 11x11
+    await page
+      .getByRole("group", { name: "Difficulty" })
+      .getByRole("button", { name: "Hard" })
+      .click();
+    await expect(page).toHaveURL(/[?&]d=hard/);
+    await expect(page.getByText("2-Ply Minimax + Alpha-Beta Pruning")).toBeVisible();
+    await page.getByRole("button", { name: "9×9" }).click();
+    await expect(page.getByText("5 walls")).toBeVisible();
+    await page.getByRole("button", { name: "11×11" }).click();
+    await expect(page.getByText("8 walls")).toBeVisible();
+
+    // Switch to 25x25 via custom grid size -> Canvas renderer
+    await page.getByLabel("Custom grid size").fill("25");
+    await page.getByRole("button", { name: "Set Custom" }).click();
+    const canvas = page.locator("canvas");
+    await expect(canvas).toBeVisible();
+    const box = await canvas.boundingBox();
+    expect(box && box.width > 200 && box.height > 200).toBe(true);
+
+    // Switch back to 11x11 -> SVG renderer
+    await page.getByRole("button", { name: "11×11" }).click();
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+    // Toggle Cat's Mind & test direct Hint button
+    await page.getByRole("switch", { name: /Cat's Mind/ }).click();
+    await expect(page.getByRole("tab", { name: /1\. Reverse BFS/ })).toBeVisible();
+
+    const hintBtn = page.getByRole("button", { name: "Hint", exact: true });
+    await expect(hintBtn).toBeVisible();
+    await hintBtn.click();
+    await expect(page.locator("svg .animate-hint-pulse")).toHaveCount(1);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("opens and dismisses native modal dialog and popover menus", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Chat-Noir");
+
+    // Native modal <dialog> for Guide
+    await page.getByRole("button", { name: /Guide/i }).click();
+    const modal = page.locator("dialog:modal");
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveAttribute("closedby", "any");
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+
+    // Native [popover="auto"] for Offline and Share menus
+    await page.locator("header").getByRole("button", { name: "Offline" }).click();
+    const offlinePopover = page.locator("header [popover]:popover-open");
+    await expect(offlinePopover).toBeVisible();
+    await expect(offlinePopover.getByText("Install Chat Noir App")).toBeVisible();
+    await expect(offlinePopover.getByText("Save Local HTML File")).toBeVisible();
+
+    await page.getByRole("button", { name: "Share" }).click();
+    await expect(offlinePopover).toHaveCount(0);
+    await expect(page.locator("[popover]:popover-open")).toHaveCount(1);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("serves per-game PWA manifest and runs standalone offline HTML over file://", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+
+    // Per-game PWA manifest check
+    const manifestRes = await request.get(`${baseURL}manifests/chat-noir.webmanifest`);
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as {
+      id: string;
+      name: string;
+      icons: Array<{ sizes: string; purpose?: string }>;
+    };
+    expect(manifest.id).toBe("../Chat-Noir");
+    expect(manifest.name).toBe("Chat Noir");
+    expect(manifest.icons.map((i) => i.sizes)).toEqual(["192x192", "512x512", "any", "512x512"]);
+    expect(manifest.icons.every((i) => i.purpose !== "any maskable")).toBe(true);
+
+    // Standalone file:// offline HTML check
+    const offlineUrl = pathToFileURL(path.resolve("dist/offline/chat-noir.html")).href;
+    await page.goto(offlineUrl);
+
+    const cells = page.locator('svg [role="gridcell"]');
+    await expect(cells).toHaveCount(121);
+
+    const firstOpen = page.locator('svg [role="gridcell"][aria-label*=", open,"]').first();
+    const initialLabel = await firstOpen.getAttribute("aria-label");
+    expect(initialLabel).toBeTruthy();
+    const coordPrefix = initialLabel!.split(", open,")[0];
+    const targetCell = page.locator(`svg [role="gridcell"][aria-label^="${coordPrefix},"]`);
+
+    await targetCell.click();
+    await expect(targetCell).toHaveAttribute("aria-label", /blocked wall/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("adapts automatically to system dark color scheme", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("Chat-Noir");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+    const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(bodyBg).toBe("rgb(19, 25, 21)");
+
+    const openHexFill = await page
+      .locator('svg [role="gridcell"][aria-label*=", open,"] polygon')
+      .first()
+      .getAttribute("fill");
+    expect(openHexFill).toBe("#3f6212");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("fits cleanly with zero horizontal overflow on Mobile (375px) and iPad (768px)", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+
+    for (const vp of [
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
+      await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+      // Play 2 moves so the ReplayBar timeline scrubber renders
+      await page.locator('svg [role="gridcell"][aria-label*=", open,"]').first().click();
+      await page.locator('svg [role="gridcell"][aria-label*=", open,"]').nth(5).click();
+      await expect(page.getByRole("slider", { name: "Replay step scrubber" })).toBeVisible();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("keeps Canvas clickable and resizes backing store on browser zoom out (DPR 2 -> 1)", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: 2,
+    });
+    const page = await context.newPage();
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Chat-Noir?s=12345&d=normal&r=25&c=25");
+
+    const canvas = page.locator("canvas");
+    await expect(canvas).toBeVisible();
+
+    const zoomLabel = page.locator("span.font-mono", { hasText: /^\d+%$/ });
+    const initialZoom = await zoomLabel.textContent();
+
+    const cdp = await context.newCDPSession(page);
+    // Simulate browser zoom out (CSS viewport grows while deviceScaleFactor drops).
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: 1600,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const c = document.querySelector("canvas");
+          if (!c) return -1;
+          const r = c.getBoundingClientRect();
+          return Math.abs(c.width - Math.round(r.width * window.devicePixelRatio));
+        }),
+      )
+      .toBeLessThanOrEqual(2);
+
+    const box = await canvas.boundingBox();
+    expect(box).toBeTruthy();
+    await page.mouse.click(box!.x + box!.width / 2 + 24, box!.y + box!.height / 2);
+
+    await expect(page).toHaveURL(/[?&]m=/);
+    expect(await zoomLabel.textContent()).toBe(initialZoom);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+});

@@ -1,0 +1,239 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components";
+import { cn } from "@/lib";
+import {
+  clampDim,
+  clampMines,
+  MAX_DIM,
+  maxMinesForBoard,
+  MIN_DIM,
+  PRESET_LIST,
+  type MineSweeperConfig,
+  type MineSweeperState,
+  type PresetId,
+} from "../../engine";
+
+interface InspectorOption {
+  key: "showProbabilities" | "showDeduced" | "showSolverMind";
+  label: string;
+  description: string;
+}
+
+const INSPECTOR_OPTIONS: InspectorOption[] = [
+  {
+    key: "showProbabilities",
+    label: "Mine Probabilities",
+    description: "Overlay exact CSP mine % on frontier tiles.",
+  },
+  {
+    key: "showDeduced",
+    label: "Deduced Moves",
+    description: "Highlight guaranteed safe (green) and mine (red) tiles.",
+  },
+  {
+    key: "showSolverMind",
+    label: "Solver Mind",
+    description: "Step-by-step CSP deduction trace below the board.",
+  },
+];
+
+export interface SettingsPanelProps {
+  state: MineSweeperState;
+  config: MineSweeperConfig;
+  onSelectPreset: (preset: Exclude<PresetId, "custom">) => void;
+  onSelectCustomBoard: (rows: number, cols: number, mines: number) => void;
+  onToggleNoGuess: () => void;
+  onUpdateConfig: (patch: Partial<MineSweeperConfig>) => void;
+}
+
+export function SettingsPanel({
+  state,
+  config,
+  onSelectPreset,
+  onSelectCustomBoard,
+  onToggleNoGuess,
+  onUpdateConfig,
+}: SettingsPanelProps) {
+  const [colsInput, setColsInput] = useState(String(state.cols));
+  const [rowsInput, setRowsInput] = useState(String(state.rows));
+  const [minesInput, setMinesInput] = useState(String(state.minesCount));
+
+  useEffect(() => {
+    setColsInput(String(state.cols));
+    setRowsInput(String(state.rows));
+    setMinesInput(String(state.minesCount));
+  }, [state.cols, state.rows, state.minesCount]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Presets */}
+      <div>
+        <div className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+          Board Preset
+        </div>
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Difficulty preset">
+          {PRESET_LIST.map((spec) => (
+            <button
+              key={spec.id}
+              type="button"
+              aria-pressed={state.preset === spec.id}
+              onClick={() => onSelectPreset(spec.id)}
+              className={cn(
+                "flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-0",
+                state.preset === spec.id
+                  ? "bg-brand text-white"
+                  : "bg-subtle text-ink-secondary hover:bg-hover",
+              )}
+            >
+              <span>{spec.label}</span>
+              <span
+                className={cn(
+                  "font-mono text-[10px] font-normal",
+                  state.preset === spec.id ? "text-white/80" : "text-ink-muted",
+                )}
+              >
+                {spec.cols}×{spec.rows} · {spec.mines}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Custom dimensions */}
+        <form
+          className="mt-2.5 flex flex-wrap items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const c = clampDim(Number(colsInput) || state.cols);
+            const r = clampDim(Number(rowsInput) || state.rows);
+            const m = clampMines(Number(minesInput) || state.minesCount, r, c);
+            setColsInput(String(c));
+            setRowsInput(String(r));
+            setMinesInput(String(m));
+            onSelectCustomBoard(r, c, m);
+          }}
+        >
+          <input
+            aria-label="Custom columns"
+            type="number"
+            min={MIN_DIM}
+            max={MAX_DIM}
+            value={colsInput}
+            onChange={(e) => setColsInput(e.target.value)}
+            className="w-14 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+            placeholder="Cols"
+          />
+          <span className="text-xs text-ink-muted">×</span>
+          <input
+            aria-label="Custom rows"
+            type="number"
+            min={MIN_DIM}
+            max={MAX_DIM}
+            value={rowsInput}
+            onChange={(e) => setRowsInput(e.target.value)}
+            className="w-14 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+            placeholder="Rows"
+          />
+          <input
+            aria-label="Custom mines"
+            type="number"
+            min={1}
+            max={maxMinesForBoard(Number(rowsInput) || state.rows, Number(colsInput) || state.cols)}
+            value={minesInput}
+            onChange={(e) => setMinesInput(e.target.value)}
+            className="w-16 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+            placeholder="Mines"
+          />
+          <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
+            Apply
+          </Button>
+        </form>
+      </div>
+
+      {/* No-Guess Mode */}
+      <div className="border-t border-line pt-3">
+        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+          Board Generation
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={config.noGuess}
+          onClick={onToggleNoGuess}
+          className={cn(
+            "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+            config.noGuess
+              ? "border-brand-line bg-brand-soft/60"
+              : "border-line bg-surface hover:bg-subtle",
+          )}
+        >
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-ink">No-Guess Mode</div>
+            <div className="text-[11px] leading-snug text-ink-muted">
+              Guarantee logically solvable boards without 50/50 luck.
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+              config.noGuess ? "bg-brand" : "bg-line-strong",
+            )}
+          >
+            <span
+              className={cn(
+                "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform",
+                config.noGuess ? "translate-x-4.5" : "translate-x-0.5",
+              )}
+            />
+          </span>
+        </button>
+      </div>
+
+      {/* CSP Solver Inspector */}
+      <div className="border-t border-line pt-3">
+        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+          Solver Inspector
+        </div>
+        <div className="flex flex-col gap-1.5">
+          {INSPECTOR_OPTIONS.map((opt) => {
+            const enabled = config[opt.key];
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                role="switch"
+                aria-checked={enabled}
+                onClick={() => onUpdateConfig({ [opt.key]: !enabled })}
+                className={cn(
+                  "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                  enabled
+                    ? "border-brand-line bg-brand-soft/60"
+                    : "border-line bg-surface hover:bg-subtle",
+                )}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-ink">{opt.label}</div>
+                  <div className="text-[11px] leading-snug text-ink-muted">{opt.description}</div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                    enabled ? "bg-brand" : "bg-line-strong",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform",
+                      enabled ? "translate-x-4.5" : "translate-x-0.5",
+                    )}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

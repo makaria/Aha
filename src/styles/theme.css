@@ -1,0 +1,121 @@
+/*
+ * Aha! 2-Tier Semantic Color System (Arco-inspired neutral surfaces + game-overridable brand)
+ * - Tier 1: CSS custom properties on :root using `light-dark()` with media-query fallback.
+ * - Tier 2: Tailwind v4 `@theme` tokens (`bg-surface`, `text-ink`, `border-line`, `bg-brand`, etc.)
+ *   so components stay free of scattered `dark:` prefixes and new games inherit dark mode automatically.
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces (4-step elevation hierarchy) */
+  --aha-canvas: #f7f8fa;
+  --aha-surface: #ffffff;
+  --aha-surface-subtle: #f2f3f5;
+  --aha-surface-hover: #e5e6eb;
+  --aha-surface-popover: #ffffff;
+
+  /* Borders */
+  --aha-line: #e5e6eb;
+  --aha-line-strong: #c9cdd4;
+
+  /* Typography (WCAG AA >= 4.5:1 against canvas & surface) */
+  --aha-ink: #1d2129;
+  --aha-ink-secondary: #4e5969;
+  --aha-ink-muted: #6b7785;
+
+  /* Brand accent (overridable per game via CSS variables) */
+  --aha-brand: #059669;
+  --aha-brand-hover: #047857;
+  --aha-brand-soft: #d1fae5;
+  --aha-brand-ink: #065f46;
+  --aha-brand-line: #6ee7b7;
+
+  /* Semantic status */
+  --aha-warn-soft: #fffbeb;
+  --aha-warn-ink: #92400e;
+  --aha-warn-line: #fcd34d;
+
+  /* Native chrome & overlays */
+  --aha-backdrop: rgb(15 23 42 / 0.42);
+
+  @media (prefers-color-scheme: dark) {
+    --aha-canvas: #17171a;
+    --aha-surface: #232324;
+    --aha-surface-subtle: #2e2e30;
+    --aha-surface-hover: #373739;
+    --aha-surface-popover: #2a2a2c;
+
+    --aha-line: #333335;
+    --aha-line-strong: #484849;
+
+    --aha-ink: #f2f3f5;
+    --aha-ink-secondary: #c9cdd4;
+    --aha-ink-muted: #9ca3af;
+
+    --aha-brand: #10b981;
+    --aha-brand-hover: #34d399;
+    --aha-brand-soft: #064e3b;
+    --aha-brand-ink: #a7f3d0;
+    --aha-brand-line: #059669;
+
+    --aha-warn-soft: #36250b;
+    --aha-warn-ink: #fde68a;
+    --aha-warn-line: #92400e;
+
+    --aha-backdrop: rgb(0 0 0 / 0.68);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --aha-canvas: light-dark(#f7f8fa, #17171a);
+    --aha-surface: light-dark(#ffffff, #232324);
+    --aha-surface-subtle: light-dark(#f2f3f5, #2e2e30);
+    --aha-surface-hover: light-dark(#e5e6eb, #373739);
+    --aha-surface-popover: light-dark(#ffffff, #2a2a2c);
+
+    --aha-line: light-dark(#e5e6eb, #333335);
+    --aha-line-strong: light-dark(#c9cdd4, #484849);
+
+    --aha-ink: light-dark(#1d2129, #f2f3f5);
+    --aha-ink-secondary: light-dark(#4e5969, #c9cdd4);
+    --aha-ink-muted: light-dark(#6b7785, #9ca3af);
+
+    --aha-brand: light-dark(#059669, #10b981);
+    --aha-brand-hover: light-dark(#047857, #34d399);
+    --aha-brand-soft: light-dark(#ecfdf5, #0b3b2c);
+    --aha-brand-ink: light-dark(#047857, #34d399);
+    --aha-brand-line: light-dark(#a7f3d0, #065f46);
+
+    --aha-warn-soft: light-dark(#fffbeb, #36250b);
+    --aha-warn-ink: light-dark(#92400e, #fde68a);
+    --aha-warn-line: light-dark(#fcd34d, #92400e);
+
+    --aha-backdrop: light-dark(rgb(15 23 42 / 0.42), rgb(0 0 0 / 0.68));
+  }
+
+  accent-color: var(--aha-brand);
+}
+
+@theme {
+  --color-canvas: var(--aha-canvas);
+  --color-surface: var(--aha-surface);
+  --color-subtle: var(--aha-surface-subtle);
+  --color-hover: var(--aha-surface-hover);
+  --color-popover: var(--aha-surface-popover);
+
+  --color-line: var(--aha-line);
+  --color-line-strong: var(--aha-line-strong);
+
+  --color-ink: var(--aha-ink);
+  --color-ink-secondary: var(--aha-ink-secondary);
+  --color-ink-muted: var(--aha-ink-muted);
+
+  --color-brand: var(--aha-brand);
+  --color-brand-hover: var(--aha-brand-hover);
+  --color-brand-soft: var(--aha-brand-soft);
+  --color-brand-ink: var(--aha-brand-ink);
+  --color-brand-line: var(--aha-brand-line);
+
+  --color-warn-soft: var(--aha-warn-soft);
+  --color-warn-ink: var(--aha-warn-ink);
+  --color-warn-line: var(--aha-warn-line);
+}

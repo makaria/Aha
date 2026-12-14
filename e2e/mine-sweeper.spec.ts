@@ -1,0 +1,229 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+
+function trackRuntimeErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  return errors;
+}
+
+test.describe("Mine Sweeper E2E smoke", () => {
+  test("reveals safe opening, flags tiles, highlights CSP hint, and starts New Game", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    const cells = page.locator('[role="grid"] [role="gridcell"]');
+    await expect(cells).toHaveCount(81);
+
+    // First click in center -> guaranteed safe opening + URL syncs first click
+    const center = page.locator('[role="grid"] [data-cell-idx="40"]');
+    await center.click();
+    await expect(center).toHaveAttribute("aria-label", /empty/);
+    await expect(page).toHaveURL(/[?&]f=40/);
+
+    // Switch to Flag mode and flag a hidden tile
+    await page.getByRole("button", { name: "Flag", exact: true }).click();
+    const hiddenCell = page
+      .locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]')
+      .first();
+    const hiddenIdx = await hiddenCell.getAttribute("data-cell-idx");
+    await hiddenCell.click();
+    await expect(page.locator(`[role="grid"] [data-cell-idx="${hiddenIdx}"]`)).toHaveAttribute(
+      "aria-label",
+      /flagged/,
+    );
+
+    // Unflag and switch back to Reveal
+    await page.locator(`[role="grid"] [data-cell-idx="${hiddenIdx}"]`).click();
+    await page.getByRole("button", { name: "Reveal", exact: true }).click();
+
+    // 1-click Hint highlights a tile with .ms-hint-ring
+    await page.getByRole("button", { name: "Hint", exact: true }).click();
+    await expect(page.locator('[role="grid"] .ms-hint-ring')).toHaveCount(1);
+
+    // Smiley button starts a new game with a fresh seed
+    const urlBefore = page.url();
+    await page.getByRole("button", { name: "Start new game" }).click();
+    await expect(page).not.toHaveURL(urlBefore);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("switches presets (Beginner -> Intermediate -> Expert) and Inspector toggles", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+    await expect(page.getByRole("heading", { level: 1, name: "Mine Sweeper" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page
+      .getByRole("group", { name: "Difficulty preset" })
+      .getByRole("button", { name: /Intermediate/ })
+      .click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(256);
+
+    // Settings stays open so user can switch presets or adjust toggles without reopening
+    await page
+      .getByRole("group", { name: "Difficulty preset" })
+      .getByRole("button", { name: /Expert/ })
+      .click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+    await page.keyboard.press("Escape");
+
+    // Open center and enable Solver Mind + Mine Probabilities via Settings sheet
+    await page.locator('[role="grid"] [data-cell-idx="255"]').click();
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Solver Mind/ }).click();
+    await page.getByRole("switch", { name: /Mine Probabilities/ }).click();
+    await expect(page.getByRole("switch", { name: /Mine Probabilities/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("CSP Solver Mind · 3-Stage Deduction")).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("serves per-game PWA manifest and runs standalone offline HTML over file://", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+
+    const manifestRes = await request.get(`${baseURL}manifests/mine-sweeper.webmanifest`);
+    expect(manifestRes.status()).toBe(200);
+    const manifest = (await manifestRes.json()) as { id: string; name: string };
+    expect(manifest.id).toBe("../Mine-Sweeper");
+    expect(manifest.name).toBe("Mine Sweeper");
+
+    const offlineUrl = pathToFileURL(path.resolve("dist/offline/mine-sweeper.html")).href;
+    await page.goto(offlineUrl);
+    await expect(page.getByRole("heading", { level: 1, name: "Mine Sweeper" })).toHaveCount(0);
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(81);
+    await page.locator('[role="grid"] [data-cell-idx="40"]').click();
+    await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
+      "aria-label",
+      /empty/,
+    );
+
+    expect(errors).toEqual([]);
+  });
+
+  test("adapts to dark mode and has zero overflow on Mobile (375px) and iPad (768px) including Expert", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.emulateMedia({ colorScheme: "dark" });
+
+    for (const vp of [
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto("Mine-Sweeper?p=expert&s=123456");
+      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+
+      const bodyBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      expect(bodyBg).toBe("rgb(18, 21, 26)");
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("fits Expert without scrollbar on iPad (768px) and resets board scroll on Mobile (375px)", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+
+    // iPad portrait (768px): Expert (30x24px = 720px) should fit cleanly with zero horizontal scrollbar
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("Mine-Sweeper?p=expert&s=123456");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+
+    const well = page.locator(".ms-well").last();
+    const ipadExpert = await well.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
+    }));
+    expect(ipadExpert.scrollWidth).toBeLessThanOrEqual(ipadExpert.clientWidth);
+    expect(ipadExpert.pageOverflow).toBeLessThanOrEqual(0);
+
+    // Mobile (375px): Expert scrolls; switching to Beginner / Intermediate / New Game resets scrollLeft to 0
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileExpert = await well.evaluate((el) => {
+      el.scrollLeft = 240;
+      return {
+        scrollLeft: el.scrollLeft,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      };
+    });
+    expect(mobileExpert.scrollWidth).toBeGreaterThan(mobileExpert.clientWidth);
+    expect(mobileExpert.scrollLeft).toBeGreaterThan(0);
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page
+      .getByRole("group", { name: "Difficulty preset" })
+      .getByRole("button", { name: /Beginner/ })
+      .click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(81);
+    await page.keyboard.press("Escape");
+
+    const beginnerMetrics = await well.evaluate((el) => {
+      const wellRect = el.getBoundingClientRect();
+      const firstCell = el.querySelector('[data-cell-idx="0"]')?.getBoundingClientRect();
+      const lastColCell = el.querySelector('[data-cell-idx="8"]')?.getBoundingClientRect();
+      return {
+        scrollLeft: el.scrollLeft,
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+        wellLeft: wellRect.left,
+        wellRight: wellRect.right,
+        firstCellLeft: firstCell?.left ?? -1,
+        lastColRight: lastColCell?.right ?? -1,
+        focusableCount: el.querySelectorAll('[role="gridcell"][tabindex="0"]').length,
+      };
+    });
+
+    expect(beginnerMetrics.scrollLeft).toBe(0);
+    expect(beginnerMetrics.scrollWidth).toBeLessThanOrEqual(beginnerMetrics.clientWidth);
+    expect(beginnerMetrics.firstCellLeft).toBeGreaterThanOrEqual(beginnerMetrics.wellLeft);
+    expect(beginnerMetrics.lastColRight).toBeLessThanOrEqual(beginnerMetrics.wellRight);
+    expect(beginnerMetrics.focusableCount).toBe(1);
+
+    // Starting a New Game on a scrolled Expert board also resets scrollLeft to 0
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page
+      .getByRole("group", { name: "Difficulty preset" })
+      .getByRole("button", { name: /Expert/ })
+      .click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+    await page.keyboard.press("Escape");
+
+    await well.evaluate((el) => {
+      el.scrollLeft = 240;
+    });
+    expect(await well.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+
+    await page.getByRole("button", { name: "Start new game" }).click();
+    expect(await well.evaluate((el) => el.scrollLeft)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+});

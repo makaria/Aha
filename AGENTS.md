@@ -1,0 +1,39 @@
+# Aha! Project Guidelines
+
+## Architecture & Boundaries
+
+See `docs/ARCHITECTURE.md` for the module map, 5-stage build/PWA pipeline, and game-specific invariants.
+
+- **Router-free game views**: Keep each game's UI in `<Game>View.tsx` accepting `UrlSyncAdapter` and `PersistenceAdapter` so the web app, PWA, and standalone single-file offline HTML (`offline-main.tsx`) share 100% of gameplay code.
+- **Auto-discovered game registry**: Expose each game's metadata in `src/games/<slug>/game.config.ts` (`export const gameConfig: GameMeta`, typed from `src/config/games.types.ts` via relative import—no `@/` alias so Node scripts can import it). `src/config/games.ts` (Vite `import.meta.glob`) and `src/config/games.node.ts` (Node build scripts: `vite.config.ts`, `vite.offline.config.ts`, `scripts/prerender.mjs`, `scripts/build-offline.mjs`, `scripts/build-sw.mjs`) auto-discover real games—never hardcode `GAMES` or add unmigrated placeholder games.
+- **PWA & versioned public assets**: Generate root and per-game manifests from `src/config/manifest.ts` + `game.config.ts` (keep `themeColor` aligned with the light-mode icon palette). Version `public/` asset URLs via `publicAssetVersioningPlugin` (`vite.config.ts`) and `versionedPublicAsset` (`src/config/publicAssets.ts`); generate the revisioned offline precache service worker via `scripts/build-sw.mjs` (`dist/sw.js`). Never commit hand-maintained `public/manifest.webmanifest` or `public/sw.js`; keep PWA lifecycle UI (`OfflineMenu`, `PWAUpdatePrompt`, `usePWA`, `usePWAInstall`) and single-game standalone lock in the shared shell (`Layout` / `Navbar`).
+- **Dedicated type files**: Always define exported TypeScript types and interfaces in a dedicated `*.types.ts` (or `types.ts`) file rather than mixing exported type definitions into runtime/implementation modules.
+- **Global vs. game-local UI**: Keep app-wide controls (sound toggle, Offline/PWA menu) in the shared shell (`Navbar` / `offline-main.tsx`), never duplicated inside a game's `SettingsPanel`.
+- **Shared sound preference & pure state updaters**: Read/write sound via `src/hooks/useSoundPreference.ts` (`useSyncExternalStore` + IndexedDB, default `false` / muted). Never trigger side effects (sound, haptics, persistence) inside React `setState` updaters (StrictMode runs updaters twice).
+- **Reuse shared primitives**: Import shared libs (`src/lib/prng.ts`, `src/lib/audio.ts`, `src/lib/haptics.ts`, `src/lib/idb.ts`, `src/lib/kvStore.ts`, `src/lib/gamePersistence.ts`), shared hooks (`src/hooks/useGameSession.ts`, `src/hooks/useRouteUrlAdapter.ts`, `src/hooks/useGamePageLayout.ts`, `src/hooks/useDevicePixelRatio.ts`, `src/hooks/useGameShortcuts.ts`, `src/hooks/useClipboardShare.ts`, `src/hooks/useShareMeta.ts`), and shell UI (`SheetDialog`, `DesktopSidebar`, `MobileBottomBar`, `OfflineGameShell`, `GameHistoryPanel`) from `@/components` — never duplicate them in `src/games/<slug>/`.
+
+## Styling, Dark Mode & Browser Quirks
+
+- **2-tier semantic color system**: Use global semantic tokens in `src/styles/theme.css` (imported by `src/index.css`; `@theme` + `light-dark()`: `bg-canvas`, `bg-surface`, `bg-subtle`, `text-ink`, `border-line`, `bg-brand`, etc.) and scope game-specific palettes under `[data-game="<slug>"]` in `src/games/<game>/<game>.css` (override both `--aha-brand*` and `--color-brand*` for Tailwind v4 `@theme` utilities). Do not scatter inline `dark:` color utilities.
+- **Per-game page theme, Light/Dark board & H1**: Give each page a distinct background via `body:has([data-game="<slug>"])` + `light-dark()`, ensure custom tactile board themes are genuinely bright/readable in Light Mode as well as rich in Dark Mode, and keep `TopBar` (`text-2xl` `<h1>` hidden on `< sm`, standalone PWA via `display-mode: standalone`, and offline HTML via `standalone` prop), `DesktopSidebar`, and `MobileBottomBar` consistent across puzzle games (non-puzzle algorithm visualizers may tailor their layout).
+- **TanStack `<Link>` active states**: Split idle and active styles via `inactiveProps` and `activeProps` (never put idle color classes in `className` alongside `activeProps`).
+- **TanStack search-param scroll guard**: Always pass `resetScroll: false` when syncing in-game state via `navigate({ search, replace: true, resetScroll: false })` (handled by `useRouteUrlAdapter`), or every move will reset page scroll to `(0, 0)` when zoomed or scrolled.
+- **SVG child transform origin**: Pair CSS `transform` animations on SVG `<g>` elements with `transform-box: fill-box; transform-origin: center;` so transforms pivot around the group instead of the SVG `(0, 0)` origin.
+- **Follow-system dark mode only**: Rely on `color-scheme: light dark`; do not add a manual theme toggle in the navbar or settings.
+- **Safari/WebKit scrollbar guard**: Never set `scrollbar-color` on `:root` (triggers WebKit layout overlap inside `<dialog>` flex lists). Use `color-scheme: light dark` plus `scrollbar-gutter: stable` and right padding on scrollable lists.
+- **Modern native primitives**: Prefer `<dialog closedby="any">` (with Safari backdrop-click fallback and `overscroll-behavior: contain`), `popover="auto"` / `popover="manual"` (for non-intrusive persistent toasts like `PWAUpdatePrompt` / `.aha-update-toast` in `src/styles/overlays.css`), and `useSyncExternalStore` for `matchMedia` / shared stores.
+
+## Gameplay UX & Performance
+
+- **Calm defaults**: Keep algorithm inspectors, hover previews, and sound off by default; make advanced overlays opt-in.
+- **Clear action labels & states**: Use unambiguous, spelled-out labels (`New Game` for fresh seed, `No-Guess`, `Retry` for same-seed reset shown only when appropriate); map each button 1-to-1 to its dialog; derive displayed board stats (e.g., wall counts) from actual generated state rather than target heuristics; keep quick-select grid presets human-playable (relegating stress-test sizes to custom inputs); disable board cell hover/clicks on game over; fix inline confirmation row heights (`h-8`) so dialogs never jump.
+- **Scalable rendering**: Switch large/dense grids from SVG to Canvas, track `window.devicePixelRatio` via `useDevicePixelRatio` for backing-store sizing and normalized pointer hit-testing under browser zoom (avoiding per-frame bitmap reallocation on pan/zoom), omit hover handlers when hover preview is disabled, and respect `prefers-reduced-motion`.
+- **Shared vector sprites & forward-only animations**: Store multi-frame vector sprites as SVG path data (styled via `light-dark()` inline in SVG and drawn on Canvas with lazily cached `Path2D` inside browser-only effects so SSR prerendering stays safe). Gate step animations on derived `(boardKey, cursor)` state (not render-time refs or post-paint `useEffect`) so forward moves animate with zero 1-frame flash while URL hydration, Undo, Retry, and Replay jumps stay static.
+- **Accessibility**: Provide ARIA grid roles (`role="grid"`, `<g role="row">`, `role="gridcell"`), keyboard navigation, and `aria-live="polite"` announcements.
+
+## Tooling & Supply Chain
+
+- **Vite+**: Run `pnpm check:fix` (`./node_modules/.bin/vp check --fix && ./node_modules/.bin/tsc --noEmit`), `pnpm test` (`./node_modules/.bin/vp test run`), `pnpm build`, and `pnpm test:e2e` (`./node_modules/.bin/playwright test`).
+- **Supply-chain policy**: Preserve `minimumReleaseAge: 4320` and `trustPolicy: no-downgrade` in `pnpm-workspace.yaml`.
+- **Client vendor code-splitting**: Preserve Rolldown `codeSplitting.groups` (`vendor-react`, `vendor-router`) on client builds in `vite.config.ts` (skip on SSR builds).
+- **Verification**: Any UI, routing, PWA, or offline change must pass `vp check --fix`, `tsc --noEmit`, `vp test run`, full build (`client` + `SSR` + `scripts/prerender.mjs` + `node scripts/build-offline.mjs` + `node scripts/build-sw.mjs`, i.e. `pnpm build`), and Playwright E2E (`playwright test`, including zero-overflow checks at `375×812` Mobile and `768×1024` iPad).

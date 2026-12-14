@@ -1,0 +1,43 @@
+.ms-cabinet {
+  background-color: var(--ms-chassis);
+  border-top: 3px solid var(--ms-bevel-hi);
+  border-left: 3px solid var(--ms-bevel-hi);
+  border-right: 3px solid var(--ms-bevel-lo);
+  border-bottom: 3px solid var(--ms-bevel-lo);
+}
+
+.ms-well {
+  border-top: 2.5px solid var(--ms-bevel-lo);
+  border-left: 2.5px solid var(--ms-bevel-lo);
+  border-right: 2.5px solid var(--ms-bevel-hi);
+  border-bottom: 2.5px solid var(--ms-bevel-hi);
+}
+
+.ms-lcd {
+  background-color: #120607;
+  color: #ff3b30;
+  text-shadow: 0 0 8px rgba(255, 59, 48, 0.45);
+  border-top: 2px solid var(--ms-bevel-lo);
+  border-left: 2px solid var(--ms-bevel-lo);
+  border-right: 2px solid var(--ms-bevel-hi);
+  border-bottom: 2px solid var(--ms-bevel-hi);
+}
+
+.ms-face-btn {
+  background-color: var(--ms-tile-cover);
+  border-top: 2.5px solid var(--ms-tile-cover-hi);
+  border-left: 2.5px solid var(--ms-tile-cover-hi);
+  border-right: 2.5px solid var(--ms-tile-cover-lo);
+  border-bottom: 2.5px solid var(--ms-tile-cover-lo);
+}
+
+.ms-face-btn:hover {
+  background-color: var(--ms-tile-cover-hover);
+}
+
+.ms-face-btn:active {
+  border-top: 2px solid var(--ms-tile-cover-lo);
+  border-left: 2px solid var(--ms-tile-cover-lo);
+  border-right: 2px solid var(--ms-tile-cover-hi);
+  border-bottom: 2px solid var(--ms-tile-cover-hi);
+}

@@ -1,0 +1,172 @@
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { expect, test, type Page } from "@playwright/test";
+
+function trackRuntimeErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      errors.push(`console.error: ${msg.text()}`);
+    }
+  });
+  return errors;
+}
+
+test.describe("Lava Fountain E2E smoke", () => {
+  test("plays board, supports Undo/Redo/Retry/New Game, and Hints", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Lava-Fountain");
+
+    const cells = page.locator('[role="grid"] [role="gridcell"]');
+    await expect(cells).toHaveCount(25);
+
+    const centerCell = page.getByTestId("totem-2-2");
+    const initialState = await centerCell.getAttribute("data-state");
+    await centerCell.click();
+    await expect(page).toHaveURL(/m=random/);
+    await expect(centerCell).toHaveAttribute(
+      "data-state",
+      initialState === "fire" ? "water" : "fire",
+    );
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(centerCell).toHaveAttribute("data-state", initialState!);
+
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(centerCell).toHaveAttribute(
+      "data-state",
+      initialState === "fire" ? "water" : "fire",
+    );
+
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(centerCell).toHaveAttribute("data-state", initialState!);
+
+    // Optimal GF(2) Hint
+    await page.getByRole("button", { name: /^Hint/ }).click();
+    await expect(page.getByRole("button", { name: /^Hint \d+\/\d+/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "New Game" }).click();
+    await expect(cells).toHaveCount(25);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("switches presets, Canvas mode, Totem Mind, Campaign, and Forge mode", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Lava-Fountain");
+
+    // On desktop (>= 1024px), Settings is open in the right DesktopSidebar
+    const sidebar = page.locator("aside").filter({ hasText: "Board Size" });
+    await expect(sidebar).toBeVisible();
+
+    // Enable Totem Mind
+    await sidebar.getByLabel(/Totem Mind/).check();
+    await expect(
+      page.getByRole("complementary", { name: "Totem Mind GF(2) Inspector" }),
+    ).toBeVisible();
+
+    // Switch to Custom 14x14
+    await sidebar.getByRole("button", { name: "Custom" }).click();
+    await sidebar.getByLabel("Rows").fill("14");
+    await sidebar.getByLabel("Cols").fill("14");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(196);
+
+    // Switch back to 3x3 and start Campaign Trial via Boards dialog
+    await sidebar.getByRole("button", { name: "3×3", exact: true }).click();
+    await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
+    const boardsDialog = page.getByRole("dialog", { name: "Trials & Forged Boards" });
+    await expect(boardsDialog).toBeVisible();
+    await boardsDialog.getByRole("button", { name: "Play I. Ember Spark" }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+    // Solve I. Ember Spark in 1 optimal click (center cell 1,1)!
+    await page.getByTestId("totem-1-1").click();
+    await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
+
+    // Forge IV. Molten Core, save it, then load & delete from Forged Boards tab
+    await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
+    await boardsDialog.getByRole("button", { name: "Forge IV. Molten Core" }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+    await expect(page.getByText(/Solvable \(\d+m\)/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByLabel("Forged board name").fill("My Molten Core");
+    await page.getByRole("button", { name: "Save Board" }).click();
+
+    await expect(
+      page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }),
+    ).toHaveText("Boards (1)");
+    await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
+    await boardsDialog.getByRole("tab", { name: /Forged Boards \(1\)/ }).click();
+    await expect(boardsDialog.getByText("My Molten Core")).toBeVisible();
+    await boardsDialog.getByRole("button", { name: "Play My Molten Core" }).click();
+    await expect(page.getByTestId("totem-2-2")).toHaveAttribute("data-state", "fire");
+
+    await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
+    await boardsDialog.getByRole("tab", { name: /Forged Boards \(1\)/ }).click();
+    await boardsDialog.getByRole("button", { name: "Delete My Molten Core" }).click();
+    await boardsDialog.getByRole("button", { name: "Confirm" }).click();
+    await expect(boardsDialog.getByText("My Molten Core")).toHaveCount(0);
+    await boardsDialog.getByRole("button", { name: "Close" }).click();
+
+    // Save directly from Play mode without opening Boards dialog first
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByLabel("Forged board name").fill("Quick Play Save");
+    await page.getByRole("button", { name: "Save Board" }).click();
+    await expect(
+      page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }),
+    ).toHaveText("Boards (1)");
+
+    // Test Forge mode live solvability check and size change preserving Forge mode
+    await page.getByRole("button", { name: "Forge", exact: true }).click();
+    await page.getByRole("button", { name: "Clear All" }).click();
+    await page.getByTestId("totem-0-0").click();
+    await expect(page.getByText(/Solvable \(\d+m\)|Unsolvable/).first()).toBeVisible();
+    await sidebar.getByRole("button", { name: "4×4", exact: true }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(16);
+    await expect(page.getByRole("button", { name: "Play Board" })).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("serves per-game PWA manifest and runs standalone offline HTML", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Lava-Fountain");
+
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+      "href",
+      /manifests\/lava-fountain\.webmanifest/,
+    );
+
+    const offlinePath = path.resolve("dist/offline/lava-fountain.html");
+    await page.goto(pathToFileURL(offlinePath).href);
+    await expect(page.getByRole("heading", { level: 1, name: "Lava Fountain" })).toHaveCount(0);
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+    await page.getByTestId("totem-0-0").click();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("fits Mobile (375x812) and iPad (768x1024) in dark mode with zero horizontal overflow", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.emulateMedia({ colorScheme: "dark" });
+
+    for (const vp of [
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto("Lava-Fountain");
+      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+
+    expect(errors).toEqual([]);
+  });
+});

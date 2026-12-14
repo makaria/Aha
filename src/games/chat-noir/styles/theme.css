@@ -1,0 +1,38 @@
+/*
+ * Chat Noir game-scoped theme tokens.
+ * Each game owns its own visual identity under `[data-game="<slug>"]`, overriding
+ * global `--aha-*` shell tokens or defining game-specific board/surface tokens freely.
+ */
+body:has([data-game="chat-noir"]) {
+  background-color: light-dark(#f2f7f0, #131915);
+}
+
+[data-game="chat-noir"] {
+  --aha-brand: light-dark(#059669, #10b981);
+  --aha-brand-hover: light-dark(#047857, #34d399);
+  --aha-brand-soft: light-dark(#ecfdf5, #0b3b2c);
+  --aha-brand-ink: light-dark(#047857, #34d399);
+  --aha-brand-line: light-dark(#a7f3d0, #065f46);
+}
+
+[data-game="chat-noir"] .cn-cat-halo {
+  fill: light-dark(rgba(255, 255, 255, 0.6), rgba(226, 232, 240, 0.5));
+  stroke: light-dark(rgba(255, 255, 255, 0.6), rgba(226, 232, 240, 0.5));
+}
+
+[data-game="chat-noir"] .cn-cat-ink {
+  fill: light-dark(#111827, #05070c);
+  stroke: light-dark(#111827, #05070c);
+}
+
+[data-game="chat-noir"] .cn-cat-eye {
+  fill: light-dark(#facc15, #fde047);
+}
+
+[data-game="chat-noir"] .cn-cat-pupil {
+  fill: light-dark(#111827, #05070c);
+}
+
+[data-game="chat-noir"] .cn-cat-shadow {
+  fill: light-dark(#0f172a, #020617);
+}

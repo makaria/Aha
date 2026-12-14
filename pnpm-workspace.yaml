@@ -1,0 +1,6 @@
+# Supply-chain security settings for pnpm (see https://pnpm.io/supply-chain-security)
+# Require newly published package versions to age at least 3 days (4320 min) before resolution.
+minimumReleaseAge: 4320
+
+# Block package versions whose publisher trust level downgraded compared to previous releases.
+trustPolicy: no-downgrade

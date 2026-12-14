@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  createForgeGame,
+  decodeBoardHex,
+  encodeBoardHex,
+  gameFromConfig,
+  gameFromSearch,
+  hasSearchParams,
+  searchEquals,
+  stateToSearch,
+} from "../index";
+
+describe("Lava Fountain serialization & URL codec", () => {
+  it("round-trips board hex serialization", () => {
+    const board = [1, 0, 1, 1, 0, 0, 1, 0, 1];
+    const hex = encodeBoardHex(board);
+    expect(decodeBoardHex(hex, board.length)).toEqual(board);
+    expect(decodeBoardHex("zzz", board.length)).toBeNull();
+  });
+
+  it("round-trips every mode through stateToSearch → gameFromSearch", () => {
+    const random = gameFromSearch({ m: "random", p: "6x6", t: "diagonal", s: 4242 });
+    const randomRt = gameFromSearch(stateToSearch(random));
+    expect(randomRt.mode).toBe("random");
+    expect(randomRt.seed).toBe(4242);
+    expect(randomRt.initialBoard).toEqual(random.initialBoard);
+
+    const daily = gameFromSearch({ m: "daily", d: "2026-12-10" });
+    const dailyRt = gameFromSearch(stateToSearch(daily));
+    expect(dailyRt.mode).toBe("daily");
+    expect(dailyRt.dailyDate).toBe("2026-12-10");
+    expect(dailyRt.initialBoard).toEqual(daily.initialBoard);
+
+    const campaign = gameFromSearch({ m: "campaign", lvl: "spark-3x3" });
+    const campaignRt = gameFromSearch(stateToSearch(campaign));
+    expect(campaignRt.mode).toBe("campaign");
+    expect(campaignRt.campaignId).toBe("spark-3x3");
+    expect(campaignRt.initialBoard).toEqual(campaign.initialBoard);
+
+    const forge = createForgeGame(
+      { rows: 4, cols: 4, topology: "cross", wrap: false },
+      [1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0],
+    );
+    const forgeRt = gameFromSearch(stateToSearch(forge));
+    expect(forgeRt.mode).toBe("forge");
+    expect(forgeRt.board).toEqual(forge.board);
+  });
+
+  it("keeps a lone ?t=&w= override instead of falling back to saved prefs", () => {
+    expect(hasSearchParams({ t: "burst", w: 1 })).toBe(true);
+    const state = gameFromSearch({ t: "burst", w: 1 });
+    expect(state.config.topology).toBe("burst");
+    expect(state.config.wrap).toBe(true);
+  });
+
+  it("builds a fresh game from saved prefs via gameFromConfig", () => {
+    const state = gameFromConfig({
+      preset: "custom",
+      customRows: 4,
+      customCols: 6,
+      topology: "diagonal",
+      wrap: true,
+      showTotemMind: true,
+      showHoverFootprint: false,
+      showClickParity: false,
+    });
+    expect(state.mode).toBe("random");
+    expect(state.config.rows).toBe(4);
+    expect(state.config.cols).toBe(6);
+    expect(state.config.topology).toBe("diagonal");
+    expect(state.config.wrap).toBe(true);
+  });
+
+  it("compares search params field-wise", () => {
+    expect(searchEquals({ t: "burst", w: 1 }, { t: "burst", w: 1 })).toBe(true);
+    expect(searchEquals({ t: "burst", w: 1 }, { t: "burst", w: 0 })).toBe(false);
+    expect(searchEquals({ s: 7 }, { s: 7, d: undefined })).toBe(true);
+  });
+});

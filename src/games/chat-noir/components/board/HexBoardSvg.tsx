@@ -1,0 +1,499 @@
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import {
+  SQRT3,
+  hexBoardSize,
+  hexPolygonPoints,
+  hexToPixel,
+  pixelToHex,
+  toIndex,
+  type CatThoughtTrace,
+  type ChatNoirState,
+  type Difficulty,
+  type EscapeField,
+  type GameStatus,
+  type HexCoord,
+  type WhatIfPreview,
+} from "../../engine";
+import { getHeatmapMaxDist, resolveCellStyle } from "./boardModel";
+import {
+  escapeDirFor,
+  hopDirFromDelta,
+  isLeftward,
+  type GridPitch,
+  type HopDir,
+} from "./catAnimation";
+import { CatMindOverlay } from "./CatMindOverlay";
+import type { MindPhase } from "../panels/CatMindPanel";
+import { CatSprite, type CatHop } from "./CatSprite";
+
+export interface HexBoardSvgProps {
+  state: ChatNoirState;
+  isDark: boolean;
+  field: EscapeField;
+  dagCells: Set<number>;
+  whatIfPreview: WhatIfPreview | null;
+  thoughtTrace: CatThoughtTrace | null;
+  mindPhase: MindPhase;
+  hintCellIdx: number | null;
+  showHeatmap: boolean;
+  showPaths: boolean;
+  showCoords: boolean;
+  onCellClick: (x: number, y: number) => void;
+  onCellHover?: (x: number, y: number) => void;
+  onCellLeave?: () => void;
+}
+
+const DIFFICULTY_ALGO_TAG: Record<Difficulty, string> = {
+  easy: "Greedy BFS",
+  normal: "DAG Routes",
+  hard: "2-Ply Minimax",
+};
+
+function getHexRadius(cols: number): number {
+  if (cols <= 12) return 22;
+  if (cols <= 16) return 17;
+  return 14;
+}
+
+function getCellAriaLabel(params: {
+  x: number;
+  y: number;
+  isCat: boolean;
+  isBlocked: boolean;
+  status: GameStatus;
+  dist: number;
+}): string {
+  const pos = `Row ${params.y + 1}, Column ${params.x + 1}`;
+  const distLabel = Number.isFinite(params.dist) ? `${params.dist} steps from edge` : "enclosed";
+
+  if (params.isCat) {
+    if (params.status === "lose") {
+      return `${pos}, Neko's paw print — escaped to freedom`;
+    }
+    return `${pos}, Black Cat, ${distLabel}`;
+  }
+  if (params.isBlocked) {
+    return `${pos}, blocked wall`;
+  }
+  return `${pos}, open, ${distLabel}`;
+}
+
+function getWhatIfLabel(preview: WhatIfPreview, difficulty: Difficulty): string {
+  if (preview.trapsCat) return "Winning block — 0 escape routes! Neko is trapped!";
+  if (preview.catEscapes) return "Danger — Neko escapes on the very next hop!";
+  const algo = DIFFICULTY_ALGO_TAG[difficulty];
+  const hops = preview.mindSteps.length;
+  return `What-If (${algo}): ${hops} steps out · ${preview.nextRoutes} shortest routes`;
+}
+
+function getStrokeWidth(isFocused: boolean, isHighlighted: boolean): number {
+  if (isFocused) return 2.6;
+  if (isHighlighted) return 2.3;
+  return 1.25;
+}
+
+export function HexBoardSvg({
+  state,
+  isDark,
+  field,
+  dagCells,
+  whatIfPreview,
+  thoughtTrace,
+  mindPhase,
+  hintCellIdx,
+  showHeatmap,
+  showPaths,
+  showCoords,
+  onCellClick,
+  onCellHover,
+  onCellLeave,
+}: HexBoardSvgProps) {
+  const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
+  const radius = getHexRadius(cols);
+  const gap = 2.2;
+
+  const { width, height } = useMemo(
+    () => hexBoardSize(rows, cols, radius, gap),
+    [rows, cols, radius],
+  );
+  const outerPoints = useMemo(() => hexPolygonPoints(radius), [radius]);
+  const innerPoints = useMemo(() => hexPolygonPoints(radius * 0.62), [radius]);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [focusCell, setFocusCell] = useState<HexCoord>(cat);
+  const [showKeyboardFocus, setShowKeyboardFocus] = useState(false);
+  const [touchTarget, setTouchTarget] = useState<HexCoord | null>(null);
+  const touchHandledRef = useRef(false);
+  const touchTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (touchTimerRef.current !== null) {
+        window.clearTimeout(touchTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Reset roving focus cleanly when a new board starts so no cell stays highlighted across games.
+  useEffect(() => {
+    setFocusCell({ x: Math.floor(cols / 2), y: Math.floor(rows / 2) });
+    setShowKeyboardFocus(false);
+  }, [state.seed, rows, cols]);
+
+  const catIdx = toIndex(cat.x, cat.y, cols);
+  const catPx = useMemo(() => hexToPixel(cat.x, cat.y, radius, gap), [cat.x, cat.y, radius]);
+  const lastEntry = cursor > 0 ? history[cursor - 1] : undefined;
+  const lastBlockedIdx = lastEntry ? lastEntry.blockedCell : -1;
+  const maxDist = getHeatmapMaxDist(rows, cols);
+
+  const pitch: GridPitch = useMemo(
+    () => ({ col: SQRT3 * radius + gap, row: 1.5 * radius + gap * (SQRT3 / 2) }),
+    [radius],
+  );
+
+  const { lastHopDir, facingLeft } = useMemo(() => {
+    let dir: HopDir | null = null;
+    for (let i = Math.min(cursor, history.length) - 1; i >= 0; i--) {
+      const entry = history[i];
+      if (entry?.catAfter) {
+        const prevPx = hexToPixel(entry.catBefore.x, entry.catBefore.y, radius, gap);
+        const nextPx = hexToPixel(entry.catAfter.x, entry.catAfter.y, radius, gap);
+        dir = hopDirFromDelta(nextPx.cx - prevPx.cx, nextPx.cy - prevPx.cy);
+        break;
+      }
+    }
+    return {
+      lastHopDir: dir,
+      facingLeft: dir ? isLeftward(dir) : true,
+    };
+  }, [cursor, history, radius]);
+
+  const escapeDir = useMemo(
+    () => escapeDirFor(cat, rows, cols, lastHopDir, facingLeft),
+    [cat, rows, cols, lastHopDir, facingLeft],
+  );
+
+  const boardKey = `${state.seed}:${difficulty}:${rows}x${cols}`;
+  const [moveTrack, setMoveTrack] = useState<{
+    boardKey: string;
+    cursor: number;
+    hop: CatHop | null;
+  }>(() => ({ boardKey, cursor, hop: null }));
+
+  let activeHop = moveTrack.boardKey === boardKey ? moveTrack.hop : null;
+  if (moveTrack.boardKey !== boardKey || moveTrack.cursor !== cursor) {
+    let nextHop: CatHop | null = null;
+    if (moveTrack.boardKey === boardKey && cursor === moveTrack.cursor + 1 && lastEntry?.catAfter) {
+      const fromPx = hexToPixel(lastEntry.catBefore.x, lastEntry.catBefore.y, radius, gap);
+      const toPx = hexToPixel(lastEntry.catAfter.x, lastEntry.catAfter.y, radius, gap);
+      nextHop = {
+        key: `${boardKey}-${cursor}-${lastEntry.blockedCell}`,
+        dir: hopDirFromDelta(toPx.cx - fromPx.cx, toPx.cy - fromPx.cy),
+        fromCx: fromPx.cx,
+        fromCy: fromPx.cy,
+      };
+    }
+    activeHop = nextHop;
+    setMoveTrack({ boardKey, cursor, hop: nextHop });
+  }
+
+  const resolveTouchHex = (e: PointerEvent<SVGSVGElement>): HexCoord | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const local = pt.matrixTransform(ctm.inverse());
+    const coord = pixelToHex(local.x, local.y, rows, cols, radius, gap);
+    if (!coord) return null;
+    const idx = toIndex(coord.x, coord.y, cols);
+    if (blocked[idx] === 1 || idx === catIdx) return null;
+    return coord;
+  };
+
+  const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== "touch" || status !== "playing") return;
+    if (touchTimerRef.current !== null) {
+      window.clearTimeout(touchTimerRef.current);
+      touchTimerRef.current = null;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    touchHandledRef.current = true;
+    const coord = resolveTouchHex(e);
+    setTouchTarget(coord);
+    if (coord) onCellHover?.(coord.x, coord.y);
+  };
+
+  const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== "touch" || !touchHandledRef.current || status !== "playing") return;
+    const coord = resolveTouchHex(e);
+    setTouchTarget(coord);
+    if (coord) onCellHover?.(coord.x, coord.y);
+    else onCellLeave?.();
+  };
+
+  const handlePointerUp = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType !== "touch" || !touchHandledRef.current) return;
+    const coord = resolveTouchHex(e);
+    setTouchTarget(null);
+    onCellLeave?.();
+    if (coord && status === "playing") {
+      onCellClick(coord.x, coord.y);
+    }
+    touchTimerRef.current = window.setTimeout(() => {
+      touchHandledRef.current = false;
+      touchTimerRef.current = null;
+    }, 60);
+  };
+
+  const handlePointerCancel = () => {
+    if (touchTimerRef.current !== null) {
+      window.clearTimeout(touchTimerRef.current);
+      touchTimerRef.current = null;
+    }
+    setTouchTarget(null);
+    touchHandledRef.current = false;
+    onCellLeave?.();
+  };
+
+  const moveFocus = (nx: number, ny: number) => {
+    const cx = Math.max(0, Math.min(cols - 1, nx));
+    const cy = Math.max(0, Math.min(rows - 1, ny));
+    setShowKeyboardFocus(true);
+    setFocusCell({ x: cx, y: cy });
+    const target = svgRef.current?.querySelector<SVGGElement>(
+      `[data-cell-idx="${toIndex(cx, cy, cols)}"]`,
+    );
+    target?.focus();
+  };
+
+  const hideCellLabelsForMindPhase1 = Boolean(thoughtTrace && mindPhase === 1);
+
+  return (
+    <div className="relative flex h-full w-full flex-col items-center justify-center">
+      {touchTarget && (
+        <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-medium text-white shadow-md">
+          R{touchTarget.y + 1} · C{touchTarget.x + 1}
+          {whatIfPreview
+            ? ` · ${getWhatIfLabel(whatIfPreview, difficulty)}`
+            : " — release to place"}
+        </div>
+      )}
+
+      {!touchTarget && whatIfPreview && (
+        <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/85 px-3 py-1 text-xs font-medium text-white shadow-md">
+          {getWhatIfLabel(whatIfPreview, difficulty)}
+        </div>
+      )}
+
+      <svg
+        ref={svgRef}
+        role="grid"
+        aria-label={`Chat Noir ${rows} by ${cols} hexagonal board`}
+        viewBox={`-12 -26 ${width + 24} ${height + 36}`}
+        className="max-h-[calc(100dvh-16rem)] w-full max-w-[min(100%,calc((100dvh-16rem)*1.12))] overflow-visible touch-none select-none sm:max-h-[calc(100dvh-14.5rem)] sm:max-w-[min(100%,calc((100dvh-14.5rem)*1.12))]"
+        onMouseLeave={onCellLeave}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+      >
+        <defs>
+          <pattern
+            id="blocked-hatch"
+            width="6"
+            height="6"
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+          >
+            <line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="6"
+              stroke={isDark ? "#334155" : "#475569"}
+              strokeWidth="1.5"
+            />
+          </pattern>
+        </defs>
+
+        {Array.from({ length: rows }, (_, y) => (
+          <g key={y} role="row">
+            {Array.from({ length: cols }, (_, x) => {
+              const idx = y * cols + x;
+              const { cx, cy } = hexToPixel(x, y, radius, gap);
+              const isCat = idx === catIdx;
+              const isBlocked = blocked[idx] === 1;
+              const isLastMove = idx === lastBlockedIdx;
+              const isHint = idx === hintCellIdx && !isBlocked && !isCat;
+              const isTouchTarget =
+                touchTarget !== null && touchTarget.x === x && touchTarget.y === y;
+              const isWhatIfNext = whatIfPreview !== null && idx === whatIfPreview.nextCatIdx;
+              const isPath = showPaths && dagCells.has(idx);
+              const isFocused = focusCell.x === x && focusCell.y === y;
+              const isFocusRingVisible = showKeyboardFocus && isFocused;
+              const dist = field.dist[idx];
+
+              const { fill, stroke } = resolveCellStyle({
+                idx,
+                isBlocked,
+                isCat,
+                isLastMove,
+                isHint,
+                isTouchTarget,
+                isPath,
+                whatIfPreview,
+                showHeatmap,
+                status,
+                dist,
+                maxDist,
+                isDark,
+              });
+
+              const ariaLabel = getCellAriaLabel({ x, y, isCat, isBlocked, status, dist });
+              const clickable = status === "playing" && !isBlocked && !isCat;
+
+              return (
+                <g
+                  key={idx}
+                  data-cell-idx={idx}
+                  role="gridcell"
+                  tabIndex={isFocused ? 0 : -1}
+                  aria-label={ariaLabel}
+                  aria-disabled={!clickable}
+                  transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)})`}
+                  className="cn-cell"
+                  onClick={() => {
+                    if (touchHandledRef.current) return;
+                    setShowKeyboardFocus(false);
+                    if (clickable) onCellClick(x, y);
+                  }}
+                  onMouseEnter={
+                    onCellHover ? () => (clickable ? onCellHover(x, y) : undefined) : undefined
+                  }
+                  onFocus={(e) => {
+                    setFocusCell({ x, y });
+                    setShowKeyboardFocus(e.currentTarget.matches(":focus-visible"));
+                    if (clickable) onCellHover?.(x, y);
+                  }}
+                  onBlur={() => {
+                    setShowKeyboardFocus(false);
+                    onCellLeave?.();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowRight") {
+                      e.preventDefault();
+                      moveFocus(x + 1, y);
+                    } else if (e.key === "ArrowLeft") {
+                      e.preventDefault();
+                      moveFocus(x - 1, y);
+                    } else if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      moveFocus(x, y + 1);
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      moveFocus(x, y - 1);
+                    } else if ((e.key === "Enter" || e.key === " ") && clickable) {
+                      e.preventDefault();
+                      onCellClick(x, y);
+                    }
+                  }}
+                >
+                  <g className={isLastMove ? "animate-wall-pop" : undefined}>
+                    <polygon
+                      points={outerPoints}
+                      fill={fill}
+                      stroke={isFocusRingVisible ? (isDark ? "#60a5fa" : "#2563eb") : stroke}
+                      strokeWidth={getStrokeWidth(
+                        isFocusRingVisible,
+                        isCat || isLastMove || isHint || isTouchTarget || isWhatIfNext,
+                      )}
+                      className="cn-hex"
+                    />
+                    {isBlocked && (
+                      <>
+                        <polygon points={outerPoints} fill="url(#blocked-hatch)" opacity={0.55} />
+                        <polygon
+                          points={innerPoints}
+                          fill="none"
+                          stroke="#64748b"
+                          strokeWidth={1.1}
+                          opacity={0.75}
+                        />
+                      </>
+                    )}
+                  </g>
+
+                  {isHint && (
+                    <polygon
+                      points={innerPoints}
+                      fill="none"
+                      stroke="#7c3aed"
+                      strokeWidth={2}
+                      className="animate-hint-pulse pointer-events-none"
+                    />
+                  )}
+
+                  {!hideCellLabelsForMindPhase1 && !isCat && showCoords && (
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize={radius * 0.42}
+                      fill={isBlocked || isDark ? "#cbd5e1" : "#334155"}
+                      className="cn-cell-label"
+                    >
+                      {x},{y}
+                    </text>
+                  )}
+                  {!hideCellLabelsForMindPhase1 &&
+                    !isCat &&
+                    !isBlocked &&
+                    !showCoords &&
+                    showHeatmap &&
+                    Number.isFinite(dist) && (
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={radius * 0.48}
+                        fill={isDark ? "#f8fafc" : "#1e293b"}
+                        className="cn-cell-label cn-cell-dist"
+                      >
+                        {dist}
+                      </text>
+                    )}
+                </g>
+              );
+            })}
+          </g>
+        ))}
+
+        {thoughtTrace && (
+          <CatMindOverlay
+            trace={thoughtTrace}
+            phase={mindPhase}
+            catIdx={catIdx}
+            catPx={catPx}
+            cols={cols}
+            radius={radius}
+            gap={gap}
+            outerPoints={outerPoints}
+            isDark={isDark}
+          />
+        )}
+
+        <CatSprite
+          cx={catPx.cx}
+          cy={catPx.cy}
+          pitch={pitch}
+          uiScale={radius / 22}
+          status={status}
+          facingLeft={facingLeft}
+          hop={activeHop}
+          escapeDir={escapeDir}
+        />
+      </svg>
+    </div>
+  );
+}
