@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { Layout } from "@/components";
 import { validateChatNoirSearch } from "@/games/chat-noir/search";
+import { validateLavaFountainSearch } from "@/games/lava-fountain/search";
 import { validateMineSweeperSearch } from "@/games/mine-sweeper/search";
 import { Home } from "@/pages/Home";
 
@@ -65,7 +66,21 @@ export const mineSweeperRoute = createRoute({
   component: lazyRouteComponent(() => import("@/games/mine-sweeper/MineSweeper")),
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, chatNoirRoute, mineSweeperRoute]);
+export const lavaFountainRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/Lava-Fountain",
+  validateSearch: validateLavaFountainSearch,
+  pendingComponent: PageFallback,
+  errorComponent: RouteErrorFallback,
+  component: lazyRouteComponent(() => import("@/games/lava-fountain/LavaFountain")),
+});
+
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  chatNoirRoute,
+  mineSweeperRoute,
+  lavaFountainRoute,
+]);
 
 export function createAppRouter(options?: { history?: RouterHistory; basepath?: string }) {
   return createRouter({
