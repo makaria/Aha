@@ -1,5 +1,7 @@
 # Aha!
 
+[![CI](https://github.com/makaria/Aha/actions/workflows/ci.yml/badge.svg)](https://github.com/makaria/Aha/actions/workflows/ci.yml)
+
 > Small games for fun.
 
 - [Chat Noir](https://makaria.github.io/Aha/Chat-Noir) — Trap the black cat on a hexagonal board before it reaches the edge.
