@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
@@ -17,6 +18,12 @@ import {
   type SolverAnalysis,
   type SolverHint,
 } from "../../engine";
+import {
+  computeBoardStepTransition,
+  createBoardStepSnapshot,
+  createInitialBoardStepTransition,
+  getAnimationBoardKey,
+} from "./boardAnimation";
 
 export interface MineBoardGridProps {
   state: MineSweeperState;
@@ -25,6 +32,7 @@ export interface MineBoardGridProps {
   activeHint: SolverHint | null;
   showProbabilities: boolean;
   showDeduced: boolean;
+  showReplayAction?: boolean;
   onReveal: (idx: number) => void;
   onFlag: (idx: number) => void;
   onChord: (idx: number) => void;
@@ -48,9 +56,9 @@ function getGridSizeTier(cols: number): "sm" | "md" | "lg" {
   return "lg";
 }
 
-function FlagIcon({ crossed = false }: { crossed?: boolean }) {
+function FlagIcon({ crossed = false, className }: { crossed?: boolean; className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[62%] w-[62%]">
+    <svg aria-hidden="true" viewBox="0 0 20 20" className={cn("h-[62%] w-[62%]", className)}>
       <path d="M5 3v14h1.6V3H5z" className="fill-ink-secondary" />
       <path d="M6.6 3.5L15.5 7l-8.9 3.8V3.5z" className="fill-red-500 dark:fill-red-400" />
       <path d="M3.5 16.2h7.5v1.5H3.5v-1.5z" className="fill-ink-secondary" />
@@ -90,6 +98,7 @@ export function MineBoardGrid({
   activeHint,
   showProbabilities,
   showDeduced,
+  showReplayAction = false,
   onReveal,
   onFlag,
   onChord,
@@ -107,6 +116,48 @@ export function MineBoardGrid({
     setPrevSeed(state.seed);
     if (pressedCells.size > 0) setPressedCells(new Set());
   }
+
+  const animBoardKey = getAnimationBoardKey(state);
+  const [stepTrack, setStepTrack] = useState(() => ({
+    snapshot: createBoardStepSnapshot(state),
+    transition: createInitialBoardStepTransition(state),
+  }));
+
+  let transition = stepTrack.transition;
+  if (
+    animBoardKey !== stepTrack.snapshot.boardKey ||
+    state.cursor !== stepTrack.snapshot.cursor ||
+    state.moves !== stepTrack.snapshot.movesRef
+  ) {
+    transition = computeBoardStepTransition(
+      stepTrack.snapshot,
+      state,
+      stepTrack.transition.seq + 1,
+    );
+    setStepTrack({
+      snapshot: createBoardStepSnapshot(state),
+      transition,
+    });
+  }
+
+  // Gently keep the replayed action cell visible inside horizontally scrollable wells (e.g. Expert on mobile).
+  useEffect(() => {
+    if (!showReplayAction || transition.actionIdx < 0) return;
+    const container = scrollContainerRef.current;
+    const grid = gridRef.current;
+    if (!container || !grid || container.scrollWidth <= container.clientWidth) return;
+    const cellEl = grid.querySelector<HTMLElement>(`[data-cell-idx="${transition.actionIdx}"]`);
+    if (!cellEl) return;
+    const cellLeft = cellEl.offsetLeft;
+    const cellRight = cellLeft + cellEl.offsetWidth;
+    const viewLeft = container.scrollLeft;
+    const viewRight = viewLeft + container.clientWidth;
+    if (cellLeft < viewLeft) {
+      container.scrollLeft = Math.max(0, cellLeft - 12);
+    } else if (cellRight > viewRight) {
+      container.scrollLeft = cellRight - container.clientWidth + 12;
+    }
+  }, [showReplayAction, transition.actionIdx, transition.seq]);
 
   // Reset horizontal/vertical board scroll whenever dimensions or seed change (e.g. New Game or preset switch).
   useEffect(() => {
@@ -350,6 +401,15 @@ export function MineBoardGrid({
               const isRevealedMine = isLost && isMine && !isFlagged && !isDetonated;
               const isPressed = pressedCells.has(idx);
               const isHint = activeHint?.cellIdx === idx;
+              const revealDelay =
+                isRevealed && !isDetonated ? transition.revealedDelays.get(idx) : undefined;
+              const isNewlyFlagged = isFlagged && transition.newlyFlagged.has(idx);
+              const isNewlyUnflagged =
+                !isFlagged && !isRevealed && transition.newlyUnflagged.has(idx);
+              const isBoomPop = isDetonated && transition.justExplodedIdx === idx;
+              const isChordOrigin = isRevealed && transition.chordOriginIdx === idx;
+              const isReplayAction =
+                showReplayAction && transition.actionIdx === idx && transition.actionKind !== null;
 
               const isDeducedSafe =
                 showDeduced && !isRevealed && !isFlagged && analysis?.safeCells.has(idx);
@@ -373,9 +433,17 @@ export function MineBoardGrid({
               else if (isRevealed || isRevealedMine) cellClass += "ms-cell-open";
               else if (isPressed) cellClass += "ms-cell-pressed";
               else cellClass += "ms-cell-covered";
+              if (revealDelay !== undefined) cellClass += " ms-cell-just-revealed";
+              if (isBoomPop) cellClass += " ms-cell-boom-pop";
+              if (isChordOrigin) cellClass += " ms-cell-chord-origin";
               if (isDeducedSafe) cellClass += " ms-cell-safe";
               else if (isDeducedMine) cellClass += " ms-cell-mine";
               if (isHint) cellClass += " ms-hint-ring";
+
+              const cellStyle: CSSProperties | undefined =
+                revealDelay !== undefined && revealDelay > 0
+                  ? ({ "--ms-reveal-delay": `${revealDelay}ms` } as CSSProperties)
+                  : undefined;
 
               return (
                 <button
@@ -383,9 +451,11 @@ export function MineBoardGrid({
                   type="button"
                   role="gridcell"
                   data-cell-idx={idx}
+                  data-replay-action={isReplayAction ? transition.actionKind : undefined}
                   disabled={isGameOver}
                   tabIndex={idx === focusIdx ? 0 : -1}
                   aria-label={ariaLabel}
+                  style={cellStyle}
                   onPointerDown={(e) => handlePointerDown(e, idx)}
                   onPointerMove={handlePointerMove}
                   onPointerLeave={clearLongPress}
@@ -396,10 +466,31 @@ export function MineBoardGrid({
                 >
                   {isDetonated && <MineIcon detonated />}
                   {!isDetonated && isWrongFlag && <FlagIcon crossed />}
-                  {!isDetonated && !isWrongFlag && isFlagged && <FlagIcon />}
+                  {!isDetonated && !isWrongFlag && isFlagged && (
+                    <FlagIcon className={isNewlyFlagged ? "ms-flag-enter" : undefined} />
+                  )}
+                  {!isDetonated && isNewlyUnflagged && (
+                    <FlagIcon key={`unflag-${transition.seq}`} className="ms-flag-exit" />
+                  )}
                   {!isDetonated && isRevealedMine && <MineIcon />}
                   {!isDetonated && isRevealed && !isMine && count > 0 && (
-                    <span className={NUMBER_COLORS[count]}>{count}</span>
+                    <span className={cn("ms-cell-num", NUMBER_COLORS[count])}>{count}</span>
+                  )}
+                  {isReplayAction && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "ms-action-ring",
+                          transition.actionKind === "unflag" && "ms-action-ring-unflag",
+                        )}
+                      />
+                      <span
+                        key={`pulse-${transition.seq}`}
+                        aria-hidden="true"
+                        className="ms-action-pulse"
+                      />
+                    </>
                   )}
                   {!isRevealed && !isFlagged && !isRevealedMine && prob !== undefined && (
                     <span

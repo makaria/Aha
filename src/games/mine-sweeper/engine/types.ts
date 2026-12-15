@@ -4,6 +4,17 @@ export type GameStatus = "ready" | "playing" | "win" | "lose";
 
 export type InteractionMode = "reveal" | "flag";
 
+export type MineSweeperActionKind = "reveal" | "chord" | "flag" | "unflag";
+
+export interface MineSweeperAction {
+  /** Cell index acted upon by the player at `cursor`. */
+  idx: number;
+  /** Kind of action performed at `cursor`. */
+  kind: MineSweeperActionKind;
+  /** Number of newly revealed cells (0 for flag/unflag, >=1 for reveal/chord). */
+  revealedDelta: number;
+}
+
 export interface PresetSpec {
   id: Exclude<PresetId, "custom">;
   label: string;
@@ -56,6 +67,8 @@ export interface MineSweeperState {
   moves: number[];
   /** Current viewed step index (0..moves.length) for step-by-step replay scrubbing. */
   cursor: number;
+  /** Player action performed at `cursor` (null at step 0). */
+  lastAction: MineSweeperAction | null;
   /** Post-loss CSP diagnosis (computed once on lose). */
   lossDiagnosis: LossDiagnosis | null;
 }

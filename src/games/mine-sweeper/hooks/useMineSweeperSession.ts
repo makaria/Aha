@@ -56,6 +56,7 @@ export function useMineSweeperSession({
 }: UseMineSweeperSessionOptions = {}) {
   const [mode, setMode] = useState<InteractionMode>("reveal");
   const [activeHint, setActiveHint] = useState<SolverHint | null>(null);
+  const [replayMode, setReplayMode] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const cachedBoardRef = useRef<{ key: string; board: CachedMineBoard } | null>(null);
   const resetTimerRef = useRef<() => void>(() => {});
@@ -84,6 +85,7 @@ export function useMineSweeperSession({
     canHydrateState: (cur) => cur.status === "ready" && cur.clicks === 0,
     onExternalSync: () => {
       setActiveHint(null);
+      setReplayMode(false);
       resetTimerRef.current();
     },
   });
@@ -109,6 +111,7 @@ export function useMineSweeperSession({
   }
 
   const isReviewing = state.cursor < state.moves.length;
+  const showReplayAction = isReviewing || replayMode;
   const { getElapsedMs: getCurrentElapsedMs, reset: resetTimer } = useGameTimer({
     running: state.status === "playing" && !isReviewing,
   });
@@ -140,6 +143,7 @@ export function useMineSweeperSession({
       if (rawNext === cur) return;
 
       setActiveHint(null);
+      setReplayMode(false);
       const next = finalizeIfEnded(cur, rawNext);
       const syncUrl =
         wasReviewing ||
@@ -187,6 +191,7 @@ export function useMineSweeperSession({
       if (next === cur) return;
 
       setActiveHint(null);
+      setReplayMode(false);
       commitState(next, wasReviewing);
       if (getSoundEnabled()) {
         playFlagSound(next.flagged[idx] === 1);
@@ -219,6 +224,7 @@ export function useMineSweeperSession({
       const nextNoGuess = overrides?.noGuess ?? cur.noGuess;
 
       setActiveHint(null);
+      setReplayMode(false);
       resetTimer();
       const next = createMineSweeperGame({
         preset: nextPreset,
@@ -243,6 +249,7 @@ export function useMineSweeperSession({
   const handleRetry = useCallback(() => {
     const cur = stateRef.current;
     setActiveHint(null);
+    setReplayMode(false);
     const next = retrySameBoard(cur);
     resetTimer(next.status === "playing");
     commitState(next, true);
@@ -284,6 +291,7 @@ export function useMineSweeperSession({
       const next = seekStep(cur, step, cached);
       if (next === cur) return;
       setActiveHint(null);
+      setReplayMode(true);
       commitState(next, true);
     },
     [stateRef, commitState],
@@ -294,6 +302,7 @@ export function useMineSweeperSession({
       setActiveHint(null);
       resetTimer();
       if (entry.moves && entry.moves.length > 0) {
+        setReplayMode(true);
         const next = createMineSweeperGame({
           preset: entry.preset,
           rows: entry.rows,
@@ -309,6 +318,7 @@ export function useMineSweeperSession({
         setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
         return;
       }
+      setReplayMode(false);
       let next = createMineSweeperGame({
         preset: entry.preset,
         rows: entry.rows,
@@ -373,6 +383,7 @@ export function useMineSweeperSession({
     getCurrentElapsedMs,
     isDaily,
     isReviewing,
+    showReplayAction,
     reveal: handleReveal,
     flag: handleFlag,
     chord: handleChord,

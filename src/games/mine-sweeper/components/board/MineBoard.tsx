@@ -16,6 +16,7 @@ export interface MineBoardProps {
   activeHint: SolverHint | null;
   showProbabilities: boolean;
   showDeduced: boolean;
+  showReplayAction?: boolean;
   onReveal: (idx: number) => void;
   onFlag: (idx: number) => void;
   onChord: (idx: number) => void;

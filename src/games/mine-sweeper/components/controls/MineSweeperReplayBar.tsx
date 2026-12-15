@@ -16,7 +16,7 @@ export function MineSweeperReplayBar({
   replayKey,
   onSeekStep,
 }: MineSweeperReplayBarProps) {
-  const stepIntervalMs = totalMoves > 60 ? 140 : 280;
+  const stepIntervalMs = totalMoves > 120 ? 200 : totalMoves > 60 ? 260 : 340;
 
   return (
     <ReplayBar
