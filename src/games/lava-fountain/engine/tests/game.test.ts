@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  applyMoveIndices,
   CAMPAIGN_LEVELS,
   createCampaignGame,
   createDailyGame,
@@ -9,6 +10,7 @@ import {
   redoMove,
   resetSamePuzzle,
   resizeForgeBoard,
+  seekStep,
   solveLightsOutGF2,
   toggleTotem,
   undoMove,
@@ -27,7 +29,8 @@ describe("Lava Fountain game lifecycle", () => {
 
     const undone = undoMove(afterMove);
     expect(undone.board).toEqual(dailyA.board);
-    expect(undone.moves).toHaveLength(0);
+    expect(undone.cursor).toBe(0);
+    expect(undone.moves).toHaveLength(1);
 
     const redone = redoMove(undone);
     expect(redone.board).toEqual(afterMove.board);
@@ -78,10 +81,33 @@ describe("Lava Fountain game lifecycle", () => {
     expect(loadedSaved.parMoves).toBe(1);
     expect(loadedSaved.initialBoard).toEqual(played.initialBoard);
 
-    // undoMove must be blocked once the puzzle is won
+    // undoMove must be blocked once the puzzle is won, while seekStep can scrub freely
     const ember = createCampaignGame("spark-3x3");
-    const wonEmber = toggleTotem(ember, 4);
+    const wonEmber = toggleTotem(ember, 4, 1000);
     expect(wonEmber.status).toBe("won");
     expect(undoMove(wonEmber)).toBe(wonEmber);
+
+    const scrubbedZero = seekStep(wonEmber, 0);
+    expect(scrubbedZero.cursor).toBe(0);
+    expect(scrubbedZero.status).toBe("ready");
+    expect(scrubbedZero.board).toEqual(ember.initialBoard);
+    expect(scrubbedZero.elapsedMs).toBe(wonEmber.elapsedMs);
+
+    const scrubbedBack = seekStep(scrubbedZero, 1);
+    expect(scrubbedBack.cursor).toBe(1);
+    expect(scrubbedBack.status).toBe("won");
+    expect(scrubbedBack.elapsedMs).toBe(wonEmber.elapsedMs);
+
+    // Branching via toggleTotem when cursor < moves.length truncates future moves
+    const branched = toggleTotem(scrubbedZero, 0);
+    expect(branched.cursor).toBe(1);
+    expect(branched.moves.map((m) => m.index)).toEqual([0]);
+
+    // applyMoveIndices replays moves and sets elapsedMs if solved
+    const replayed = applyMoveIndices(ember, [4], { cursor: 0, elapsedMs: 2500 });
+    expect(replayed.cursor).toBe(0);
+    expect(replayed.moves).toHaveLength(1);
+    expect(replayed.elapsedMs).toBe(2500);
+    expect(seekStep(replayed, 1).status).toBe("won");
   });
 });

@@ -40,6 +40,7 @@ body:has([data-game="lava-fountain"]) {
   --lf-water-border: light-dark(#38bdf8, #0369a1);
   --lf-hint-ring: light-dark(#0284c7, #38bdf8);
   --lf-footprint-ring: light-dark(#d9480f, #fb923c);
+  --lf-replay-ring: light-dark(#d97706, #fbbf24);
 }
 
 .lf-altar {

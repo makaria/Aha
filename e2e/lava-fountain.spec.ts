@@ -212,4 +212,57 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("scrubs replay timeline, highlights active cell, auto-plays, and restores replay URL", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+    // Disabled 0/0 ReplayBar is visible before move 1 and first click causes zero vertical jump
+    const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
+    await expect(scrubber).toBeVisible();
+    await expect(scrubber).toBeDisabled();
+    await expect(page.getByText("0/0")).toBeVisible();
+
+    const altarTopBefore = await page
+      .locator(".lf-altar")
+      .evaluate((el) => el.getBoundingClientRect().top);
+
+    await page.getByTestId("totem-1-1").click();
+    await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
+
+    const altarTopAfter = await page
+      .locator(".lf-altar")
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(altarTopAfter - altarTopBefore)).toBeLessThanOrEqual(0.5);
+
+    await expect(scrubber).toBeEnabled();
+    await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/[?&]mv=/);
+
+    // Scrub back to step 0 -> board resets to Fire and URL includes step=0
+    await page.getByRole("button", { name: "Previous step" }).click();
+    await expect(page.getByText("0/1", { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/[?&]step=0/);
+    await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-state", "fire");
+
+    // Step forward -> highlights replay cell and restores Water win state
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-replay-step", "true");
+    await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-state", "water");
+
+    // Reloading the ?step=0 URL restores replay at 0/1 and Play advances to 1/1
+    const replayUrl = new URL(page.url());
+    replayUrl.searchParams.set("step", "0");
+    await page.goto(replayUrl.toString());
+    await expect(page.getByText("0/1", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Play replay" }).click();
+    await expect(page.getByText("1/1", { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-replay-step", "true");
+
+    expect(errors).toEqual([]);
+  });
 });

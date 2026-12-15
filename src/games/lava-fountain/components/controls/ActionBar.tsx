@@ -96,7 +96,7 @@ export function ActionBar({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-3 py-2 text-xs shadow-xs">
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Left: Play/Forge controls & Undo/Redo/Retry */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -187,7 +187,7 @@ export function ActionBar({
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={state.moves.length === 0 || state.status === "won"}
+                disabled={state.cursor === 0 || state.status === "won"}
                 onClick={onUndo}
                 title="Undo last move (Shortcut: Z)"
               >
@@ -196,7 +196,7 @@ export function ActionBar({
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={state.redoStack.length === 0}
+                disabled={state.cursor >= state.moves.length}
                 onClick={onRedo}
                 title="Redo move (Shortcut: Y)"
               >

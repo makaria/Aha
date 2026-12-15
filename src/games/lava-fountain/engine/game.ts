@@ -94,6 +94,33 @@ export function generateSolvableBoard(config: TotemBoardConfig, seed: number): n
   return board;
 }
 
+function buildBoardAtCursor(
+  initialBoard: readonly number[],
+  config: TotemBoardConfig,
+  moves: readonly LavaFountainMove[],
+  cursor: number,
+): {
+  board: number[];
+  clickedParity: number[];
+  cursor: number;
+  status: LavaFountainState["status"];
+} {
+  const clampedCursor = Math.max(0, Math.min(Math.round(cursor), moves.length));
+  const board = initialBoard.slice();
+  const clickedParity = Array.from<number>({ length: initialBoard.length }).fill(0);
+  for (let i = 0; i < clampedCursor; i++) {
+    const idx = moves[i].index;
+    applyToggleInPlace(board, idx, config);
+    clickedParity[idx] ^= 1;
+  }
+  const status: LavaFountainState["status"] = isBoardSolved(board)
+    ? "won"
+    : clampedCursor === 0
+      ? "ready"
+      : "playing";
+  return { board, clickedParity, cursor: clampedCursor, status };
+}
+
 function computeParIfFast(board: readonly number[], config: TotemBoardConfig): number | null {
   if (config.rows * config.cols > 256) return null;
   const res = solveLightsOutGF2(board, config, { includeNullspaceBasis: false });
@@ -130,7 +157,7 @@ export function createRandomGame(options: {
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: "ready",
     parMoves: computeParIfFast(initialBoard, config),
     startedAt: null,
@@ -154,7 +181,7 @@ export function createDailyGame(dateStr = getDailyDateString()): LavaFountainSta
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: "ready",
     parMoves: computeParIfFast(initialBoard, config),
     startedAt: null,
@@ -182,7 +209,7 @@ export function createCampaignGame(campaignId: string): LavaFountainState {
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: "ready",
     parMoves: computeParIfFast(initialBoard, level.config),
     startedAt: null,
@@ -212,7 +239,7 @@ export function createForgeGame(config: TotemBoardConfig, seedBoard?: number[]):
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: total }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: "ready",
     parMoves: null,
     startedAt: null,
@@ -254,6 +281,8 @@ export function toggleTotem(
     col: index % state.config.cols,
   };
 
+  const baseMoves = state.moves.slice(0, state.cursor);
+  const nextMoves = [...baseMoves, move];
   const startedAt = state.startedAt ?? now;
   const won = isBoardSolved(nextBoard);
   const finishedAt = won ? now : null;
@@ -263,8 +292,8 @@ export function toggleTotem(
     ...state,
     board: nextBoard,
     clickedParity: nextParity,
-    moves: [...state.moves, move],
-    redoStack: [],
+    moves: nextMoves,
+    cursor: nextMoves.length,
     status: won ? "won" : "playing",
     startedAt,
     finishedAt,
@@ -284,7 +313,7 @@ export function playFromForge(state: LavaFountainState): LavaFountainState {
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: isBoardSolved(initialBoard) ? "won" : "ready",
     parMoves,
     startedAt: null,
@@ -328,7 +357,7 @@ export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainS
     board: initialBoard.slice(),
     clickedParity: Array.from<number>({ length: initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: isBoardSolved(initialBoard) ? "won" : "ready",
     parMoves: saved.parMoves,
     startedAt: null,
@@ -338,47 +367,116 @@ export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainS
 }
 
 export function undoMove(state: LavaFountainState): LavaFountainState {
-  if (state.mode === "forge" || state.status === "won" || state.moves.length === 0) return state;
-  const lastMove = state.moves[state.moves.length - 1];
+  if (state.mode === "forge" || state.status === "won" || state.cursor === 0) return state;
+  const nextCursor = state.cursor - 1;
+  const lastMove = state.moves[nextCursor];
   const nextBoard = state.board.slice();
   applyToggleInPlace(nextBoard, lastMove.index, state.config);
 
   const nextParity = state.clickedParity.slice();
   nextParity[lastMove.index] ^= 1;
 
-  const remainingMoves = state.moves.slice(0, -1);
   return {
     ...state,
     board: nextBoard,
     clickedParity: nextParity,
-    moves: remainingMoves,
-    redoStack: [...state.redoStack, lastMove],
-    status: remainingMoves.length === 0 ? "ready" : "playing",
+    cursor: nextCursor,
+    status: nextCursor === 0 ? "ready" : "playing",
     finishedAt: null,
   };
 }
 
 export function redoMove(state: LavaFountainState, now = Date.now()): LavaFountainState {
-  if (state.mode === "forge" || state.redoStack.length === 0) return state;
-  const nextMove = state.redoStack[state.redoStack.length - 1];
+  if (state.mode === "forge" || state.cursor >= state.moves.length) return state;
+  const nextMove = state.moves[state.cursor];
   const nextBoard = state.board.slice();
   applyToggleInPlace(nextBoard, nextMove.index, state.config);
 
   const nextParity = state.clickedParity.slice();
   nextParity[nextMove.index] ^= 1;
 
+  const nextCursor = state.cursor + 1;
   const startedAt = state.startedAt ?? now;
   const won = isBoardSolved(nextBoard);
+  const finishedAt = won ? (state.finishedAt ?? now) : null;
+  const elapsedMs = won
+    ? state.finishedAt !== null
+      ? state.elapsedMs
+      : Math.max(0, now - startedAt)
+    : state.elapsedMs;
+
   return {
     ...state,
     board: nextBoard,
     clickedParity: nextParity,
-    moves: [...state.moves, nextMove],
-    redoStack: state.redoStack.slice(0, -1),
+    cursor: nextCursor,
     status: won ? "won" : "playing",
     startedAt,
-    finishedAt: won ? now : null,
-    elapsedMs: won ? Math.max(0, now - startedAt) : state.elapsedMs,
+    finishedAt,
+    elapsedMs,
+  };
+}
+
+/**
+ * Scrubs to any step `0..state.moves.length` from `state.initialBoard`.
+ */
+export function seekStep(state: LavaFountainState, step: number): LavaFountainState {
+  if (state.mode === "forge") return state;
+  const target = Math.max(0, Math.min(Math.round(step), state.moves.length));
+  if (target === state.cursor) return state;
+  const applied = buildBoardAtCursor(state.initialBoard, state.config, state.moves, target);
+  return {
+    ...state,
+    board: applied.board,
+    clickedParity: applied.clickedParity,
+    cursor: applied.cursor,
+    status: applied.status,
+  };
+}
+
+/**
+ * Replays a sequence of cell indices onto a fresh puzzle state (used for URL & history replay).
+ */
+export function applyMoveIndices(
+  state: LavaFountainState,
+  moveIndices: readonly number[],
+  options?: { cursor?: number; elapsedMs?: number },
+): LavaFountainState {
+  if (state.mode === "forge" || moveIndices.length === 0) return state;
+  const total = state.config.rows * state.config.cols;
+  const simBoard = state.initialBoard.slice();
+  const validMoves: LavaFountainMove[] = [];
+
+  for (const idx of moveIndices) {
+    if (!Number.isInteger(idx) || idx < 0 || idx >= total) break;
+    if (isBoardSolved(simBoard)) break;
+    applyToggleInPlace(simBoard, idx, state.config);
+    validMoves.push({
+      index: idx,
+      row: Math.floor(idx / state.config.cols),
+      col: idx % state.config.cols,
+    });
+  }
+
+  if (validMoves.length === 0) return state;
+
+  const solvedAtEnd = isBoardSolved(simBoard);
+  const applied = buildBoardAtCursor(
+    state.initialBoard,
+    state.config,
+    validMoves,
+    options?.cursor ?? validMoves.length,
+  );
+
+  return {
+    ...state,
+    board: applied.board,
+    clickedParity: applied.clickedParity,
+    moves: validMoves,
+    cursor: applied.cursor,
+    status: applied.status,
+    finishedAt: solvedAtEnd ? 1 : null,
+    elapsedMs: solvedAtEnd ? (options?.elapsedMs ?? 0) : 0,
   };
 }
 
@@ -397,7 +495,7 @@ export function resetSamePuzzle(state: LavaFountainState): LavaFountainState {
     board: state.initialBoard.slice(),
     clickedParity: Array.from<number>({ length: state.initialBoard.length }).fill(0),
     moves: [],
-    redoStack: [],
+    cursor: 0,
     status: "ready",
     startedAt: null,
     finishedAt: null,
