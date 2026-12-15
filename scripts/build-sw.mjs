@@ -11,7 +11,7 @@ function shouldExclude(relPosix) {
   if (relPosix === "sw.js" || relPosix === "pwa-version.json" || relPosix === "404.html") {
     return true;
   }
-  if (relPosix.startsWith("offline/")) return true;
+  if (relPosix.startsWith("offline/") || relPosix.startsWith(".vite/")) return true;
   if (relPosix.endsWith(".map")) return true;
   if (path.posix.basename(relPosix) === ".DS_Store") return true;
   return false;

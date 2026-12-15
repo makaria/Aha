@@ -41,15 +41,8 @@ function registerServiceWorker() {
   }
 }
 
-const normalizedPath = window.location.pathname.endsWith("/")
-  ? window.location.pathname
-  : `${window.location.pathname}/`;
-const normalizedBase = base.endsWith("/") ? base : `${base}/`;
-const isPrerenderedHome =
-  container.dataset.prerendered === "home" && normalizedPath === normalizedBase;
-
-if (isPrerenderedHome && container.firstElementChild !== null) {
-  void router.load().then(() => {
+if (container.firstElementChild !== null) {
+  void router.load().finally(() => {
     createRoot(container).render(app);
     registerServiceWorker();
   });

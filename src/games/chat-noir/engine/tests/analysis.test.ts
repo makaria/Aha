@@ -5,6 +5,9 @@ import {
   computeWhatIfPreview,
   createChatNoirGame,
   fromIndex,
+  hexDistance,
+  playTurn,
+  toIndex,
 } from "../index";
 
 describe("chat-noir analysis", () => {
@@ -20,5 +23,97 @@ describe("chat-noir analysis", () => {
     const preview = computeWhatIfPreview(state, fromIndex(hint!, state.cols));
     expect(preview).not.toBeNull();
     expect(preview?.hoverIdx).toBe(hint);
+  });
+
+  it("picks the immediate 1-move winning block when one gap remains", () => {
+    const rows = 7;
+    const cols = 7;
+    const blocked = new Uint8Array(rows * cols);
+    const cat = { x: 3, y: 3 };
+    let gapIdx = -1;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (hexDistance(cat, { x, y }) === 2) {
+          const idx = toIndex(x, y, cols);
+          if (gapIdx === -1) gapIdx = idx;
+          else blocked[idx] = 1;
+        }
+      }
+    }
+
+    const base = createChatNoirGame({ rows, cols, difficulty: "hard", seed: 100 });
+    const state = { ...base, cat, initialBlocked: blocked.slice(), blocked: blocked.slice() };
+    const field = computeEscapeField(rows, cols, state.blocked);
+
+    expect(computeBoardHint(state, field)).toBe(gapIdx);
+  });
+
+  it("blocks an immediate single-exit border escape", () => {
+    const rows = 7;
+    const cols = 7;
+    const blocked = new Uint8Array(rows * cols);
+    // Cat at (1, 1): only open border neighbor is (0, 1) — all other neighbors are blocked or non-border.
+    // On odd row y=1, neighbors of (1,1) are: (2,0), (2,1), (2,2), (1,2), (0,1), (1,0).
+    // Block (1,0) and (2,0) so (0,1) is the sole border exit.
+    blocked[toIndex(1, 0, cols)] = 1;
+    blocked[toIndex(2, 0, cols)] = 1;
+
+    const base = createChatNoirGame({ rows, cols, difficulty: "normal", seed: 101 });
+    const state = {
+      ...base,
+      cat: { x: 1, y: 1 },
+      initialBlocked: blocked.slice(),
+      blocked: blocked.slice(),
+    };
+    const field = computeEscapeField(rows, cols, state.blocked);
+    const hint = computeBoardHint(state, field);
+
+    expect(hint).toBe(toIndex(0, 1, cols));
+  });
+
+  it("blocks a 2-exit border fork before the cat steps into it", () => {
+    const rows = 7;
+    const cols = 7;
+    const blocked = new Uint8Array(rows * cols);
+    const cat = { x: 2, y: 2 };
+    // Surround cat except toward (1,1) (which has 2 open border exits: (1,0) and (0,1)) and (3,2).
+    // Even row y=2 neighbors of (2,2): (2,1), (3,2), (2,3), (1,3), (1,2), (1,1).
+    blocked[toIndex(2, 1, cols)] = 1;
+    blocked[toIndex(3, 2, cols)] = 1;
+    blocked[toIndex(2, 3, cols)] = 1;
+    blocked[toIndex(1, 3, cols)] = 1;
+    blocked[toIndex(1, 2, cols)] = 1;
+    // Also block (2,0) so (1,1)'s open border exits are (1,0) and (0,1).
+    blocked[toIndex(2, 0, cols)] = 1;
+
+    const base = createChatNoirGame({ rows, cols, difficulty: "normal", seed: 102 });
+    const state = { ...base, cat, initialBlocked: blocked.slice(), blocked: blocked.slice() };
+    const field = computeEscapeField(rows, cols, state.blocked);
+    const hint = computeBoardHint(state, field);
+
+    expect(hint).toBe(toIndex(1, 1, cols));
+  });
+
+  it("wins >= 80% of 11x11 Normal boards when following Hint every turn", () => {
+    let wins = 0;
+    let totalHints = 0;
+    const startMs = performance.now();
+
+    for (let seed = 100; seed < 120; seed++) {
+      let state = createChatNoirGame({ rows: 11, cols: 11, difficulty: "normal", seed });
+      while (state.status === "playing") {
+        const field = computeEscapeField(state.rows, state.cols, state.blocked);
+        const hint = computeBoardHint(state, field);
+        expect(hint).not.toBeNull();
+        const coord = fromIndex(hint!, state.cols);
+        totalHints++;
+        state = playTurn(state, coord.x, coord.y);
+      }
+      if (state.status === "win") wins++;
+    }
+
+    const avgMs = (performance.now() - startMs) / totalHints;
+    expect(wins).toBeGreaterThanOrEqual(16);
+    expect(avgMs).toBeLessThan(25);
   });
 });

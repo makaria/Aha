@@ -11,6 +11,7 @@ import {
   hopCorrection,
   hopDirFromDelta,
   hopFrames,
+  isAwayDir,
   phaseAt,
   spriteScale,
   totalFrames,
@@ -55,15 +56,31 @@ describe("chat-noir catAnimation", () => {
     expect(frameTravel(5)).toBe(1);
     expect(frameTravel(6)).toBe(1);
 
+    expect(isAwayDir("NW")).toBe(true);
+    expect(isAwayDir("NE")).toBe(true);
+    for (const dir of ["W", "E", "SW", "SE"] as const) {
+      expect(isAwayDir(dir)).toBe(false);
+    }
+
     for (const dir of HOP_DIRS) {
       const start = hopCorrection(dir, 0, SAMPLE_PITCH);
       expect(start.dx).toBeCloseTo(0, 6);
       expect(start.dy).toBeCloseTo(0, 6);
       const land = hopCorrection(dir, 5, SAMPLE_PITCH);
       const target = dirOffset(dir, SAMPLE_PITCH);
-      const unitY = dir === "E" || dir === "W" ? 0 : dir.startsWith("N") ? -1 : 1;
-      expect(land.dx).toBeCloseTo(0, 6);
-      expect(land.dy).toBeCloseTo(target.dy - unitY * SWF_ROW_PITCH * k, 6);
+
+      if (isAwayDir(dir)) {
+        const swfX = dir === "NW" ? -13 : 13;
+        expect(land.dx).toBeCloseTo(target.dx - swfX * k, 6);
+        expect(land.dy).toBeCloseTo(target.dy - -31 * k, 6);
+        expect(land.dy).toBeGreaterThan(0);
+        expect(hopCorrection(dir, 1, SAMPLE_PITCH).dy).toBeGreaterThan(0);
+        expect(hopCorrection(dir, 3, SAMPLE_PITCH).dy).toBeLessThan(land.dy * frameTravel(3));
+      } else {
+        const unitY = dir === "E" || dir === "W" ? 0 : 1;
+        expect(land.dx).toBeCloseTo(0, 6);
+        expect(land.dy).toBeCloseTo(target.dy - unitY * SWF_ROW_PITCH * k, 6);
+      }
     }
   });
 

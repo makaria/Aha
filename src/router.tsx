@@ -88,6 +88,7 @@ export function createAppRouter(options?: { history?: RouterHistory; basepath?: 
     history: options?.history,
     basepath: options?.basepath,
     defaultPreload: "intent",
+    defaultPendingMs: 150,
   });
 }
 

@@ -104,14 +104,24 @@ export interface LavaFountainHistoryEntry {
 }
 
 export interface LavaFountainSearchParams {
+  /** Game mode ("random" | "daily" | "campaign" | "forge"). */
   m?: GameMode;
+  /** Grid size preset ("3x3" | "4x4" | "5x5" | "6x6" | "7x7" | "custom"). */
   p?: GridPreset;
+  /** Custom board row count (2..16); only emitted when `p` is "custom". */
   r?: number;
+  /** Custom board column count (2..16); only emitted when `p` is "custom". */
   c?: number;
+  /** Neighborhood topology ("cross" | "diagonal" | "burst"). */
   t?: Topology;
+  /** Torus wrap-around flag (`1` = enabled, `0` = disabled). */
   w?: number;
+  /** PRNG seed for deterministic random board generation (`m === "random"`). */
   s?: number;
+  /** Calendar date string (`YYYY-MM-DD`) for Daily mode (`m === "daily"`). */
   d?: string;
+  /** Campaign level ID for Shaman Trials (`m === "campaign"`). */
   lvl?: string;
+  /** Hex-encoded bitmask of initial/forged board state (used by Forge mode or custom forged boards played in random mode). */
   b?: string;
 }

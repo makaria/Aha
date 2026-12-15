@@ -8,6 +8,7 @@ export interface ClassicCabinetHeaderProps {
   getCurrentElapsedMs: () => number;
   timerKey: string;
   status: GameStatus;
+  paused?: boolean;
   onReset: () => void;
 }
 
@@ -110,26 +111,28 @@ function CabinetTimer({
   elapsedMs,
   getCurrentElapsedMs,
   timerKey,
+  paused = false,
 }: {
   status: GameStatus;
   elapsedMs: number;
   getCurrentElapsedMs: () => number;
   timerKey: string;
+  paused?: boolean;
 }) {
   const [liveSec, setLiveSec] = useState(() => Math.floor(getCurrentElapsedMs() / 1000));
 
   useEffect(() => {
-    if (status !== "playing") return;
+    if (status !== "playing" || paused) return;
     setLiveSec(Math.floor(getCurrentElapsedMs() / 1000));
     const id = window.setInterval(() => {
       setLiveSec(Math.floor(getCurrentElapsedMs() / 1000));
     }, 250);
     return () => window.clearInterval(id);
-  }, [status, timerKey, getCurrentElapsedMs]);
+  }, [status, paused, timerKey, getCurrentElapsedMs]);
 
   const timeText =
     status === "playing"
-      ? formatCounterTime(liveSec * 1000)
+      ? formatCounterTime(paused ? getCurrentElapsedMs() : liveSec * 1000)
       : formatCounterTime(status === "ready" ? 0 : elapsedMs);
 
   return (
@@ -153,6 +156,7 @@ export function ClassicCabinetHeader({
   getCurrentElapsedMs,
   timerKey,
   status,
+  paused = false,
   onReset,
 }: ClassicCabinetHeaderProps) {
   const minesText = formatLedNumber(minesLeft);
@@ -174,6 +178,7 @@ export function ClassicCabinetHeader({
         elapsedMs={elapsedMs}
         getCurrentElapsedMs={getCurrentElapsedMs}
         timerKey={timerKey}
+        paused={paused}
       />
     </div>
   );

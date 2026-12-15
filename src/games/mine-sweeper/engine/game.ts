@@ -11,7 +11,7 @@ import {
 } from "./board";
 import { randomSeed } from "@/lib/prng";
 import { diagnoseLoss, generateNoGuessMines } from "./solver";
-import type { MineSweeperState, PresetId } from "./types";
+import type { CachedMineBoard, MineSweeperState, PresetId } from "./types";
 
 export interface CreateMineSweeperOptions {
   preset?: PresetId;
@@ -20,6 +20,8 @@ export interface CreateMineSweeperOptions {
   mines?: number;
   seed?: number;
   noGuess?: boolean;
+  moves?: readonly number[];
+  cursor?: number;
 }
 
 export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): MineSweeperState {
@@ -37,7 +39,7 @@ export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): M
   const noGuess = options.noGuess ?? true;
   const total = rows * cols;
 
-  return {
+  const fresh: MineSweeperState = {
     preset,
     rows,
     cols,
@@ -58,8 +60,18 @@ export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): M
     threeBv: 0,
     elapsedMs: 0,
     moves: [],
+    cursor: 0,
     lossDiagnosis: null,
   };
+
+  if (options.moves && options.moves.length > 0) {
+    return replayMineSweeperMoves(fresh, options.moves, options.cursor);
+  }
+  return fresh;
+}
+
+function getBaseMoves(state: MineSweeperState): number[] {
+  return state.cursor < state.moves.length ? state.moves.slice(0, state.cursor) : state.moves;
 }
 
 function finalizeWin(
@@ -110,6 +122,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
     const lossDiagnosis = diagnoseLoss(state);
     const revealed = state.revealed.slice();
     revealed[idx] = 1;
+    const nextMoves = [...getBaseMoves(state), idx];
     return {
       ...state,
       generated,
@@ -121,7 +134,8 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
       status: "lose",
       explodedIdx: idx,
       clicks: state.clicks + 1,
-      moves: [...state.moves, idx],
+      moves: nextMoves,
+      cursor: nextMoves.length,
       lossDiagnosis,
     };
   }
@@ -142,6 +156,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
     nextFlaggedCount = fin.flaggedCount;
   }
 
+  const nextMoves = [...getBaseMoves(state), idx];
   return {
     ...state,
     generated,
@@ -155,7 +170,8 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
     revealedCount,
     status: isWin ? "win" : "playing",
     clicks: state.clicks + 1,
-    moves: [...state.moves, idx],
+    moves: nextMoves,
+    cursor: nextMoves.length,
   };
 }
 
@@ -172,12 +188,14 @@ export function toggleFlag(state: MineSweeperState, idx: number): MineSweeperSta
   const wasFlagged = flagged[idx] === 1;
   flagged[idx] = wasFlagged ? 0 : 1;
 
+  const nextMoves = [...getBaseMoves(state), -(idx + 1)];
   return {
     ...state,
     flagged,
     flaggedCount: state.flaggedCount + (wasFlagged ? -1 : 1),
     clicks: state.clicks + 1,
-    moves: [...state.moves, -(idx + 1)],
+    moves: nextMoves,
+    cursor: nextMoves.length,
   };
 }
 
@@ -221,13 +239,15 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
     const lossDiagnosis = diagnoseLoss(state);
     const revealed = state.revealed.slice();
     revealed[hitMineIdx] = 1;
+    const nextMoves = [...getBaseMoves(state), idx];
     return {
       ...state,
       revealed,
       status: "lose",
       explodedIdx: hitMineIdx,
       clicks: state.clicks + 1,
-      moves: [...state.moves, hitMineIdx],
+      moves: nextMoves,
+      cursor: nextMoves.length,
       lossDiagnosis,
     };
   }
@@ -259,6 +279,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
     nextFlaggedCount = fin.flaggedCount;
   }
 
+  const nextMoves = [...getBaseMoves(state), idx];
   return {
     ...state,
     revealed,
@@ -267,8 +288,97 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
     revealedCount,
     status: isWin ? "win" : "playing",
     clicks: state.clicks + 1,
-    moves: [...state.moves, ...hiddenNeighbors],
+    moves: nextMoves,
+    cursor: nextMoves.length,
   };
+}
+
+/**
+ * Applies a single encoded move to `state`:
+ * - `move < 0`: toggle flag on `-(move + 1)`
+ * - `move >= 0` & already revealed: chord `move`
+ * - `move >= 0` & unrevealed: reveal `move`
+ */
+export function applyMove(state: MineSweeperState, move: number): MineSweeperState {
+  if (move < 0) {
+    return toggleFlag(state, -(move + 1));
+  }
+  if (move >= 0 && move < state.revealed.length && state.revealed[move] === 1) {
+    return chordCell(state, move);
+  }
+  return revealCell(state, move);
+}
+
+/**
+ * Replays `moves` up to `cursor` (defaulting to `moves.length`) on a clean board matching `base`.
+ * When `cachedBoard` matches the first reveal index, skips regenerating mines/counts/3BV.
+ */
+export function replayMineSweeperMoves(
+  base: MineSweeperState,
+  moves: readonly number[],
+  cursor: number = moves.length,
+  cachedBoard?: CachedMineBoard,
+): MineSweeperState {
+  const target = Math.max(0, Math.min(cursor, moves.length));
+  let cur = createMineSweeperGame({
+    preset: base.preset,
+    rows: base.rows,
+    cols: base.cols,
+    mines: base.minesCount,
+    seed: base.seed,
+    noGuess: base.noGuess,
+  });
+
+  for (let i = 0; i < target; i++) {
+    const move = moves[i];
+    if (!cur.generated && move >= 0 && cachedBoard && cachedBoard.firstClickIdx === move) {
+      cur = {
+        ...cur,
+        generated: true,
+        firstClickIdx: move,
+        mines: cachedBoard.mines,
+        counts: cachedBoard.counts,
+        threeBv: cachedBoard.threeBv,
+      };
+    }
+    cur = applyMove(cur, move);
+    if (cur.status === "win" || cur.status === "lose") {
+      break;
+    }
+  }
+
+  return {
+    ...cur,
+    moves: moves.slice(),
+    cursor: target,
+    elapsedMs:
+      target === moves.length && (cur.status === "win" || cur.status === "lose")
+        ? base.elapsedMs
+        : 0,
+  };
+}
+
+/**
+ * Scrubs `state` to any step `0..state.moves.length` without regenerating mines.
+ */
+export function seekStep(
+  state: MineSweeperState,
+  step: number,
+  cachedBoard?: CachedMineBoard,
+): MineSweeperState {
+  const target = Math.max(0, Math.min(step, state.moves.length));
+  if (target === state.cursor) return state;
+  const board =
+    cachedBoard ??
+    (state.generated
+      ? {
+          firstClickIdx: state.firstClickIdx,
+          mines: state.mines,
+          counts: state.counts,
+          threeBv: state.threeBv,
+        }
+      : undefined);
+  return replayMineSweeperMoves(state, state.moves, target, board);
 }
 
 /**

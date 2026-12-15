@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useClipboardShare } from "@/hooks/useClipboardShare";
+import { useShare } from "@/hooks/useShare";
 import { useGamePageLayout } from "@/hooks/useGamePageLayout";
 import { DesktopSidebar } from "./DesktopSidebar";
 import type { GamePageFrameProps } from "./GamePageFrame.types";
@@ -30,7 +30,7 @@ export function GamePageFrame({
     setSidebarTab,
     toggleSidebarTab,
   } = useGamePageLayout();
-  const share = useClipboardShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
 
   const effectiveSidebarTab =
@@ -62,8 +62,8 @@ export function GamePageFrame({
       <MobileBottomBar
         storageAvailable={storageAvailable}
         historyCount={historyCount}
-        copied={Boolean(share.copiedMode)}
-        onShare={() => void share.copyShare("summary")}
+        copied={Boolean(shareState.copiedMode)}
+        onShare={() => void shareState.share("summary")}
         onOpenHistory={() => setActiveSheet("history")}
         onOpenSettings={() => setActiveSheet("settings")}
       />

@@ -52,10 +52,19 @@ export interface MineSweeperState {
   threeBv: number;
   /** Elapsed play time in milliseconds (updated by session timer and frozen on win/lose). */
   elapsedMs: number;
-  /** Compact action log for replay/sharing: positive = reveal, negative - 1 = flag toggle. */
+  /** Compact action log for replay/sharing: m >= 0 = revealCell(m) if unrevealed or chordCell(m) if revealed; m < 0 = toggleFlag(-(m + 1)). */
   moves: number[];
+  /** Current viewed step index (0..moves.length) for step-by-step replay scrubbing. */
+  cursor: number;
   /** Post-loss CSP diagnosis (computed once on lose). */
   lossDiagnosis: LossDiagnosis | null;
+}
+
+export interface CachedMineBoard {
+  firstClickIdx: number;
+  mines: Uint8Array;
+  counts: Uint8Array;
+  threeBv: number;
 }
 
 export interface MineSweeperConfig {
@@ -83,6 +92,8 @@ export interface MineSweeperHistoryEntry {
   threeBv: number;
   clicks: number;
   firstClickIdx: number;
+  /** Recorded move sequence for full step-by-step replay (optional for legacy entries). */
+  moves?: number[];
 }
 
 export type SolverStage = 1 | 2 | 3;

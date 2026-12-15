@@ -1,4 +1,10 @@
-export { getAudioContext, playTone } from "./audio";
+export {
+  getAudioContext,
+  playAudioClip,
+  playTone,
+  preloadAudioClip,
+  unlockAudioContext,
+} from "./audio";
 export { cn } from "./cn";
 export { angleAt, distance, distanceSquared, fermatPoint, type Point } from "./geometry";
 export {

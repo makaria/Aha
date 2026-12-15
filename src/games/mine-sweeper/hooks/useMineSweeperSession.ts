@@ -25,8 +25,10 @@ import {
   retrySameBoard,
   revealCell,
   searchEquals,
+  seekStep,
   stateToSearch,
   toggleFlag,
+  type CachedMineBoard,
   type InteractionMode,
   type MineSweeperConfig,
   type MineSweeperHistoryEntry,
@@ -57,6 +59,7 @@ export function useMineSweeperSession({
 
   const timerAccumMsRef = useRef(0);
   const timerStartRef = useRef<number | null>(null);
+  const cachedBoardRef = useRef<{ key: string; board: CachedMineBoard } | null>(null);
 
   const resetTimer = useCallback(() => {
     timerAccumMsRef.current = 0;
@@ -99,14 +102,34 @@ export function useMineSweeperSession({
   const { state, stateRef, config, configRef, commitState, updateConfig, recordCompletedGame } =
     base;
 
+  const boardKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}`;
+  if (state.generated) {
+    if (
+      cachedBoardRef.current?.key !== boardKey ||
+      cachedBoardRef.current.board.firstClickIdx !== state.firstClickIdx
+    ) {
+      cachedBoardRef.current = {
+        key: boardKey,
+        board: {
+          firstClickIdx: state.firstClickIdx,
+          mines: state.mines,
+          counts: state.counts,
+          threeBv: state.threeBv,
+        },
+      };
+    }
+  }
+
+  const isReviewing = state.cursor < state.moves.length;
+
   // Manage play timer refs + visibilitychange auto-pause without polling React state on every tick.
   useEffect(() => {
-    if (state.status !== "playing") {
+    if (state.status !== "playing" || isReviewing) {
       if (timerStartRef.current !== null) {
         timerAccumMsRef.current += performance.now() - timerStartRef.current;
         timerStartRef.current = null;
       }
-      if (state.status === "ready") {
+      if (state.status === "ready" && state.moves.length === 0) {
         timerAccumMsRef.current = 0;
       }
       return;
@@ -122,7 +145,10 @@ export function useMineSweeperSession({
           timerAccumMsRef.current += performance.now() - timerStartRef.current;
           timerStartRef.current = null;
         }
-      } else if (stateRef.current.status === "playing") {
+      } else if (
+        stateRef.current.status === "playing" &&
+        stateRef.current.cursor === stateRef.current.moves.length
+      ) {
         timerStartRef.current = performance.now();
       }
     };
@@ -131,7 +157,7 @@ export function useMineSweeperSession({
     return () => {
       document.removeEventListener("visibilitychange", onVisChange);
     };
-  }, [state.status, stateRef]);
+  }, [state.status, state.moves.length, isReviewing, stateRef]);
 
   const finalizeIfEnded = useCallback(
     (prev: MineSweeperState, next: MineSweeperState): MineSweeperState => {
@@ -284,10 +310,38 @@ export function useMineSweeperSession({
     startNewGame({ noGuess: nextNoGuess });
   }, [configRef, updateConfig, startNewGame]);
 
+  const seek = useCallback(
+    (step: number) => {
+      const cur = stateRef.current;
+      const key = `${cur.seed}:${cur.rows}:${cur.cols}:${cur.minesCount}:${cur.noGuess}`;
+      const cached = cachedBoardRef.current?.key === key ? cachedBoardRef.current.board : undefined;
+      const next = seekStep(cur, step, cached);
+      if (next === cur) return;
+      setActiveHint(null);
+      commitState(next, true);
+    },
+    [stateRef, commitState],
+  );
+
   const loadFromHistory = useCallback(
     (entry: MineSweeperHistoryEntry) => {
       setActiveHint(null);
       resetTimer();
+      if (entry.moves && entry.moves.length > 0) {
+        const next = createMineSweeperGame({
+          preset: entry.preset,
+          rows: entry.rows,
+          cols: entry.cols,
+          mines: entry.mines,
+          seed: entry.seed,
+          noGuess: entry.noGuess,
+          moves: entry.moves,
+          cursor: 0,
+        });
+        commitState(next, true);
+        setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
+        return;
+      }
       let next = createMineSweeperGame({
         preset: entry.preset,
         rows: entry.rows,
@@ -350,9 +404,11 @@ export function useMineSweeperSession({
     announcement,
     getCurrentElapsedMs,
     isDaily,
+    isReviewing,
     reveal: handleReveal,
     flag: handleFlag,
     chord: handleChord,
+    seek,
     startNewGame,
     startDaily,
     retry: handleRetry,

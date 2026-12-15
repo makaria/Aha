@@ -1,9 +1,16 @@
 import type { MineSweeperSearch } from "../search";
 import { clampDim, clampMines, detectPreset, PRESETS } from "./board";
 import { createMineSweeperGame, revealCell } from "./game";
+import {
+  decodeMineSweeperReplay,
+  encodeMineSweeperReplay,
+  MAX_REPLAY_URL_CHARS,
+} from "./replayCodec";
 import type { MineSweeperState } from "./types";
 
 export type { MineSweeperSearch };
+
+const SEARCH_PARAM_KEYS = ["p", "r", "c", "m", "s", "ng", "f", "g", "t"] as const;
 
 export function hasSearchParams(search: MineSweeperSearch): boolean {
   return (
@@ -13,7 +20,8 @@ export function hasSearchParams(search: MineSweeperSearch): boolean {
     search.m !== undefined ||
     search.s !== undefined ||
     search.ng !== undefined ||
-    search.f !== undefined
+    search.f !== undefined ||
+    search.g !== undefined
   );
 }
 
@@ -25,11 +33,34 @@ export function searchEquals(a: MineSweeperSearch, b: MineSweeperSearch): boolea
     a.m === b.m &&
     a.s === b.s &&
     a.ng === b.ng &&
-    a.f === b.f
+    a.f === b.f &&
+    a.g === b.g &&
+    a.t === b.t
   );
 }
 
-export function stateToSearch(state: MineSweeperState): MineSweeperSearch {
+export function stateToSearch(
+  state: MineSweeperState,
+  options?: { includeReplay?: boolean },
+): MineSweeperSearch {
+  const shouldEncodeReplay =
+    state.moves.length > 0 &&
+    (options?.includeReplay === true ||
+      state.status === "win" ||
+      state.status === "lose" ||
+      state.cursor < state.moves.length);
+
+  if (shouldEncodeReplay) {
+    const encoded = encodeMineSweeperReplay(state);
+    if (encoded.length > 0 && encoded.length <= MAX_REPLAY_URL_CHARS) {
+      const out: MineSweeperSearch = { g: encoded };
+      if (state.cursor < state.moves.length) {
+        out.t = state.cursor;
+      }
+      return out;
+    }
+  }
+
   const out: MineSweeperSearch = {
     s: state.seed,
   };
@@ -50,6 +81,11 @@ export function stateToSearch(state: MineSweeperState): MineSweeperSearch {
 }
 
 export function gameFromSearch(search: MineSweeperSearch): MineSweeperState {
+  if (search.g) {
+    const decoded = decodeMineSweeperReplay(search.g, search.t);
+    if (decoded) return decoded;
+  }
+
   const presetSpec = search.p && search.p !== "custom" ? PRESETS[search.p] : undefined;
   const rows = clampDim(search.r ?? presetSpec?.rows ?? PRESETS.beginner.rows);
   const cols = clampDim(search.c ?? presetSpec?.cols ?? PRESETS.beginner.cols);
@@ -101,14 +137,46 @@ export function formatMineSweeperShareMeta(state: MineSweeperState): {
       description: `Mine Sweeper (${presetLabel} · ${mode} · #${state.seed}) — Mine detonated at ${timeStr}.`,
     };
   }
-  const statusLabel =
-    state.status === "ready"
+  const isReviewing = state.cursor < state.moves.length;
+  const statusLabel = isReviewing
+    ? `Step ${state.cursor}/${state.moves.length}`
+    : state.status === "ready"
       ? "New Game"
       : `In progress · ${state.minesCount - state.flaggedCount} mines left`;
   return {
     title: `Mine Sweeper (${presetLabel} · ${statusLabel})`,
     description: `Mine Sweeper (${presetLabel} · ${mode} · ${statusLabel} · #${state.seed}) — Classic minesweeper with CSP solver.`,
   };
+}
+
+/**
+ * Lazily builds a compact shareable URL (encoding in-progress, completed, or scrubbed replays).
+ */
+export function buildMineSweeperShareUrl(state: MineSweeperState, currentHref: string): string {
+  const search = stateToSearch(state, { includeReplay: true });
+  try {
+    const url = new URL(currentHref);
+    for (const key of SEARCH_PARAM_KEYS) {
+      url.searchParams.delete(key);
+    }
+    for (const key of SEARCH_PARAM_KEYS) {
+      const val = search[key];
+      if (val !== undefined) {
+        url.searchParams.set(key, String(val));
+      }
+    }
+    return url.toString();
+  } catch {
+    const params = new URLSearchParams();
+    for (const key of SEARCH_PARAM_KEYS) {
+      const val = search[key];
+      if (val !== undefined) {
+        params.set(key, String(val));
+      }
+    }
+    const qs = params.toString();
+    return qs ? `${currentHref}?${qs}` : currentHref;
+  }
 }
 
 export function buildMineSweeperSummaryText(state: MineSweeperState): string {

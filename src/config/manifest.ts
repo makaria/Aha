@@ -62,7 +62,7 @@ export function buildRootManifest(
       name: game.title,
       short_name: game.shortTitle,
       description: game.description,
-      url: `.${game.to}?launch=suite`,
+      url: `.${game.to}/?launch=suite`,
       icons: [
         {
           src: versionedAssetPath(`./${game.png192Path}`, assetVersions),
@@ -90,7 +90,7 @@ export function buildGameManifest(
     lang: "en",
     dir: "ltr",
     orientation: "any",
-    start_url: routeRel,
+    start_url: `${routeRel}/`,
     scope: routeRel,
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],

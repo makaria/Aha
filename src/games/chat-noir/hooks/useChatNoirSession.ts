@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import { vibrate } from "@/lib/haptics";
@@ -22,6 +22,7 @@ import {
   playBlockSound,
   playMeowSound,
   playWinSound,
+  preloadChatNoirSounds,
   playTurn,
   randomSeed,
   searchEquals,
@@ -70,6 +71,10 @@ export function useChatNoirSession({
 }: UseChatNoirSessionOptions = {}) {
   const [hintCellIdx, setHintCellIdx] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
+
+  useEffect(() => {
+    preloadChatNoirSounds();
+  }, []);
 
   const base = useGameSession<ChatNoirState, ChatNoirConfig, ChatNoirHistoryEntry, ChatNoirSearch>({
     urlAdapter,

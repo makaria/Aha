@@ -36,14 +36,14 @@ describe("game registry and PWA manifest builder", () => {
       "512x512:maskable",
     ]);
     expect(root.shortcuts).toHaveLength(GAMES.length);
-    expect(root.shortcuts?.map((s) => s.url)).toEqual(GAMES.map((g) => `.${g.to}?launch=suite`));
+    expect(root.shortcuts?.map((s) => s.url)).toEqual(GAMES.map((g) => `.${g.to}/?launch=suite`));
   });
 
   it("builds valid standalone manifests with separate any/maskable icons for every game", () => {
     for (const game of GAMES) {
       const manifest = buildGameManifest(game);
       expect(manifest.id).toBe(`..${game.to}`);
-      expect(manifest.start_url).toBe(`..${game.to}`);
+      expect(manifest.start_url).toBe(`..${game.to}/`);
       expect(manifest.scope).toBe(`..${game.to}`);
       expect(manifest.display).toBe("standalone");
       expect(manifest.display_override).toEqual(["standalone", "minimal-ui"]);

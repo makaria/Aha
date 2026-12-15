@@ -86,6 +86,8 @@ function getWhatIfLabel(preview: WhatIfPreview, difficulty: Difficulty): string 
   return `What-If (${algo}): ${hops} steps out · ${preview.nextRoutes} shortest routes`;
 }
 
+const TOUCH_LONG_PRESS_MS = 250;
+
 function getStrokeWidth(isFocused: boolean, isHighlighted: boolean): number {
   if (isFocused) return 2.6;
   if (isHighlighted) return 2.3;
@@ -123,13 +125,21 @@ export function HexBoardSvg({
   const [focusCell, setFocusCell] = useState<HexCoord>(cat);
   const [showKeyboardFocus, setShowKeyboardFocus] = useState(false);
   const [touchTarget, setTouchTarget] = useState<HexCoord | null>(null);
+  const [touchTipVisible, setTouchTipVisible] = useState(false);
   const touchHandledRef = useRef(false);
   const touchTimerRef = useRef<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const touchTargetRef = useRef<HexCoord | null>(null);
+  const touchStartCoordRef = useRef<HexCoord | null>(null);
+  const touchTipVisibleRef = useRef(false);
 
   useEffect(() => {
     return () => {
       if (touchTimerRef.current !== null) {
         window.clearTimeout(touchTimerRef.current);
+      }
+      if (longPressTimerRef.current !== null) {
+        window.clearTimeout(longPressTimerRef.current);
       }
     };
   }, []);
@@ -213,31 +223,69 @@ export function HexBoardSvg({
     return coord;
   };
 
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== "touch" || status !== "playing") return;
     if (touchTimerRef.current !== null) {
       window.clearTimeout(touchTimerRef.current);
       touchTimerRef.current = null;
     }
+    clearLongPressTimer();
     e.currentTarget.setPointerCapture(e.pointerId);
     touchHandledRef.current = true;
     const coord = resolveTouchHex(e);
+    touchStartCoordRef.current = coord;
+    touchTargetRef.current = coord;
+    touchTipVisibleRef.current = false;
     setTouchTarget(coord);
-    if (coord) onCellHover?.(coord.x, coord.y);
+    setTouchTipVisible(false);
+
+    if (coord) {
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTimerRef.current = null;
+        touchTipVisibleRef.current = true;
+        setTouchTipVisible(true);
+        const cur = touchTargetRef.current;
+        if (cur) onCellHover?.(cur.x, cur.y);
+      }, TOUCH_LONG_PRESS_MS);
+    }
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== "touch" || !touchHandledRef.current || status !== "playing") return;
     const coord = resolveTouchHex(e);
+    touchTargetRef.current = coord;
     setTouchTarget(coord);
-    if (coord) onCellHover?.(coord.x, coord.y);
-    else onCellLeave?.();
+
+    const start = touchStartCoordRef.current;
+    const movedToAnotherHex = !coord || !start || coord.x !== start.x || coord.y !== start.y;
+    if (!touchTipVisibleRef.current && movedToAnotherHex) {
+      clearLongPressTimer();
+      touchTipVisibleRef.current = true;
+      setTouchTipVisible(true);
+    }
+
+    if (touchTipVisibleRef.current) {
+      if (coord) onCellHover?.(coord.x, coord.y);
+      else onCellLeave?.();
+    }
   };
 
   const handlePointerUp = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== "touch" || !touchHandledRef.current) return;
+    clearLongPressTimer();
     const coord = resolveTouchHex(e);
+    touchStartCoordRef.current = null;
+    touchTargetRef.current = null;
+    touchTipVisibleRef.current = false;
     setTouchTarget(null);
+    setTouchTipVisible(false);
     onCellLeave?.();
     if (coord && status === "playing") {
       onCellClick(coord.x, coord.y);
@@ -253,7 +301,12 @@ export function HexBoardSvg({
       window.clearTimeout(touchTimerRef.current);
       touchTimerRef.current = null;
     }
+    clearLongPressTimer();
+    touchStartCoordRef.current = null;
+    touchTargetRef.current = null;
+    touchTipVisibleRef.current = false;
     setTouchTarget(null);
+    setTouchTipVisible(false);
     touchHandledRef.current = false;
     onCellLeave?.();
   };
@@ -273,7 +326,7 @@ export function HexBoardSvg({
 
   return (
     <div className="relative flex h-full w-full flex-col items-center justify-center">
-      {touchTarget && (
+      {touchTipVisible && touchTarget && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-medium text-white shadow-md">
           R{touchTarget.y + 1} · C{touchTarget.x + 1}
           {whatIfPreview
@@ -282,7 +335,7 @@ export function HexBoardSvg({
         </div>
       )}
 
-      {!touchTarget && whatIfPreview && (
+      {!(touchTipVisible && touchTarget) && whatIfPreview && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/85 px-3 py-1 text-xs font-medium text-white shadow-md">
           {getWhatIfLabel(whatIfPreview, difficulty)}
         </div>
@@ -299,6 +352,7 @@ export function HexBoardSvg({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handlePointerCancel}
       >
         <defs>
           <pattern
@@ -329,7 +383,10 @@ export function HexBoardSvg({
               const isLastMove = idx === lastBlockedIdx;
               const isHint = idx === hintCellIdx && !isBlocked && !isCat;
               const isTouchTarget =
-                touchTarget !== null && touchTarget.x === x && touchTarget.y === y;
+                touchTipVisible &&
+                touchTarget !== null &&
+                touchTarget.x === x &&
+                touchTarget.y === y;
               const isWhatIfNext = whatIfPreview !== null && idx === whatIfPreview.nextCatIdx;
               const isPath = showPaths && dagCells.has(idx);
               const isFocused = focusCell.x === x && focusCell.y === y;

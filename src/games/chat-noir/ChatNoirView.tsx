@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { GamePageFrame } from "@/components";
-import type { ShareMode } from "@/hooks/useClipboardShare";
+import type { ShareMode } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";

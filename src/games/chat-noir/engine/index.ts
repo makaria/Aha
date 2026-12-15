@@ -3,6 +3,7 @@ export {
   AI_STRATEGY_LIST,
   canOptimalPlayerCatchCat,
   chooseCatMove,
+  computeBestHintCell,
   computeEscapeField,
   computeHintCell,
   computeMinVertexCut,
@@ -15,6 +16,7 @@ export {
   type CatMoveEvaluation,
   type CatStrategy,
   type CatThoughtTrace,
+  type ComputeBestHintParams,
   type MinimaxMoveReport,
   type MinVertexCut,
   type StrategyContext,
@@ -70,7 +72,7 @@ export {
   validateChatNoirSearch,
   type ChatNoirSearch,
 } from "./serialization";
-export { playBlockSound, playMeowSound, playWinSound } from "./sound";
+export { playBlockSound, playMeowSound, playWinSound, preloadChatNoirSounds } from "./sound";
 export {
   chatNoirPersistence,
   computeBestMoves,
