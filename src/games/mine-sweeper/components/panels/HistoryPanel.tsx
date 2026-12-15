@@ -36,9 +36,9 @@ export function HistoryPanel({
         id: entry.id,
         title: `${entry.outcome === "win" ? "Cleared" : "Detonated"} · ${formatExactTime(entry.elapsedMs)}${entry.threeBv > 0 ? ` · 3BV ${entry.threeBv}` : ""}`,
         subtitle: `#${entry.seed} · ${entry.cols}×${entry.rows}${entry.noGuess ? " · No-Guess" : ""}`,
-        actionLabel: "Retry",
+        actionLabel: entry.moves && entry.moves.length > 0 ? "Replay" : "Retry",
       }))}
-      emptyMessage="Finish a board to save its seed, time, and 3BV here."
+      emptyMessage="Finish a board to save its seed, replay, time, and 3BV here."
       onSelectItem={(id) => {
         const entry = history.find((e) => e.id === id);
         if (entry) onReplayHistory(entry);

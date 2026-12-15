@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button, MobileBottomBar, SheetDialog } from "@/components";
-import { useClipboardShare } from "@/hooks/useClipboardShare";
+import { useClipboardShare, type NativeShareData } from "@/hooks/useClipboardShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
@@ -12,11 +12,13 @@ import {
   useCabinetPressingDispatch,
 } from "./components/controls/CabinetPressingScope";
 import { ClassicCabinetHeader } from "./components/controls/ClassicCabinetHeader";
+import { MineSweeperReplayBar } from "./components/controls/MineSweeperReplayBar";
 import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import { SolverMindPanel } from "./components/panels/SolverMindPanel";
 import {
+  buildMineSweeperShareUrl,
   buildMineSweeperSummaryText,
   computeBestTimeMs,
   computeDailyStreak,
@@ -67,18 +69,18 @@ function CabinetMineBoard(props: Omit<MineBoardProps, "onPressingChange">) {
 function MineSweeperDock({
   storageAvailable,
   historyCount,
-  getShareSummary,
+  getSharePayload,
   renderSettings,
   renderHistory,
 }: {
   storageAvailable: boolean;
   historyCount: number;
-  getShareSummary: () => string;
+  getSharePayload: () => NativeShareData;
   renderSettings: () => ReactNode;
   renderHistory: (closeSheet: () => void) => ReactNode;
 }) {
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
-  const share = useClipboardShare<"summary">(getShareSummary);
+  const share = useClipboardShare<"summary">(getSharePayload, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), []);
 
   return (
@@ -147,12 +149,17 @@ export function MineSweeperView({
   const isLose = state.status === "lose";
   const presetLabel =
     state.preset === "custom" ? `${state.cols}×${state.rows}` : PRESETS[state.preset].label;
-  const timerKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.firstClickIdx}:${state.status}`;
+  const timerKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.firstClickIdx}:${state.status}:${session.isReviewing}`;
 
-  const getShareSummary = useCallback(() => {
-    const url = typeof window !== "undefined" ? window.location.href : "";
-    return `${buildMineSweeperSummaryText(state)}\n${url}`.trim();
-  }, [state]);
+  const getSharePayload = useCallback((): NativeShareData => {
+    const href = typeof window !== "undefined" ? window.location.href : "";
+    const url = buildMineSweeperShareUrl(state, href);
+    return {
+      title: shareMeta.title,
+      text: buildMineSweeperSummaryText(state),
+      url,
+    };
+  }, [state, shareMeta.title]);
 
   return (
     <section data-game="mine-sweeper" className="flex flex-1 flex-col items-center gap-3">
@@ -207,132 +214,150 @@ export function MineSweeperView({
         </div>
       </div>
 
-      {/* Centerpiece: Iconic Classic Minesweeper Cabinet */}
-      <CabinetPressingProvider>
-        <div className="ms-cabinet mx-auto flex w-fit max-w-full flex-col p-2 shadow-md md:-mx-2 md:max-w-[calc(100%+1rem)] lg:mx-auto lg:max-w-full lg:p-3">
-          <ClassicCabinetHeader
-            minesLeft={minesLeft}
-            elapsedMs={state.elapsedMs}
-            getCurrentElapsedMs={session.getCurrentElapsedMs}
-            timerKey={timerKey}
-            status={state.status}
-            onReset={handleNewGame}
-          />
+      {/* Centerpiece & controls flex-1 wrapper so bottom dock stays anchored to viewport bottom */}
+      <div className="flex w-full flex-1 flex-col items-center gap-3">
+        {/* Centerpiece: Iconic Classic Minesweeper Cabinet */}
+        <CabinetPressingProvider>
+          <div className="ms-cabinet mx-auto flex w-fit max-w-full flex-col p-2 shadow-md md:-mx-2 md:max-w-[calc(100%+1rem)] lg:mx-auto lg:max-w-full lg:p-3">
+            <ClassicCabinetHeader
+              minesLeft={minesLeft}
+              elapsedMs={state.elapsedMs}
+              getCurrentElapsedMs={session.getCurrentElapsedMs}
+              timerKey={timerKey}
+              status={state.status}
+              paused={session.isReviewing}
+              onReset={handleNewGame}
+            />
 
-          <CabinetMineBoard
-            state={state}
-            mode={session.mode}
-            isDark={isDark}
-            analysis={session.analysis}
-            activeHint={session.activeHint}
-            showProbabilities={config.showProbabilities}
-            showDeduced={config.showDeduced}
-            onReveal={session.reveal}
-            onFlag={session.flag}
-            onChord={session.chord}
-          />
-        </div>
-      </CabinetPressingProvider>
+            <CabinetMineBoard
+              state={state}
+              mode={session.mode}
+              isDark={isDark}
+              analysis={session.analysis}
+              activeHint={session.activeHint}
+              showProbabilities={config.showProbabilities}
+              showDeduced={config.showDeduced}
+              onReveal={session.reveal}
+              onFlag={session.flag}
+              onChord={session.chord}
+            />
+          </div>
+        </CabinetPressingProvider>
 
-      {/* Compact Play & Result Strip directly below cabinet */}
-      <div className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary shadow-xs sm:flex-nowrap">
-        <div className="order-1 flex shrink-0 items-center gap-1.5">
-          <div
-            role="group"
-            aria-label="Tap action mode"
-            className="inline-flex rounded-lg bg-subtle p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={session.mode === "reveal"}
-              title="Tap a tile to uncover it (Shortcut: F to switch)"
-              onClick={() => session.setMode("reveal")}
-              className={cn(
-                "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                session.mode === "reveal"
-                  ? "bg-surface text-ink shadow-xs"
-                  : "text-ink-muted hover:text-ink",
-              )}
+        {/* Compact Play & Result Strip directly below cabinet */}
+        <div className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink-secondary shadow-xs sm:flex-nowrap">
+          <div className="order-1 flex shrink-0 items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Tap action mode"
+              className="inline-flex rounded-lg bg-subtle p-0.5"
             >
-              Reveal
-            </button>
-            <button
-              type="button"
-              aria-pressed={session.mode === "flag"}
-              title="Tap a tile to place or remove a mine flag (Shortcut: F to switch)"
-              onClick={() => session.setMode("flag")}
-              className={cn(
-                "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                session.mode === "flag"
-                  ? "bg-surface text-ink shadow-xs"
-                  : "text-ink-muted hover:text-ink",
-              )}
+              <button
+                type="button"
+                aria-pressed={session.mode === "reveal"}
+                title="Tap a tile to uncover it (Shortcut: F to switch)"
+                onClick={() => session.setMode("reveal")}
+                className={cn(
+                  "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                  session.mode === "reveal"
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-muted hover:text-ink",
+                )}
+              >
+                Reveal
+              </button>
+              <button
+                type="button"
+                aria-pressed={session.mode === "flag"}
+                title="Tap a tile to place or remove a mine flag (Shortcut: F to switch)"
+                onClick={() => session.setMode("flag")}
+                className={cn(
+                  "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                  session.mode === "flag"
+                    ? "bg-surface text-ink shadow-xs"
+                    : "text-ink-muted hover:text-ink",
+                )}
+              >
+                Flag
+              </button>
+            </div>
+
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={session.requestHint}
+              disabled={isWin || isLose}
+              title="Highlight a logically deduced move (Shortcut: H)"
             >
-              Flag
-            </button>
+              Hint
+            </Button>
           </div>
 
-          <Button
-            variant="secondary"
-            className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-            onClick={session.requestHint}
-            disabled={isWin || isLose}
-            title="Highlight a logically deduced move (Shortcut: H)"
-          >
-            Hint
-          </Button>
-        </div>
+          <div className="order-3 w-full min-w-0 text-center text-[11px] leading-snug sm:order-2 sm:w-auto sm:flex-1 sm:px-2 sm:text-left">
+            {isWin && (
+              <span className="font-semibold text-brand-ink">
+                Cleared in {formatExactTime(state.elapsedMs)} · 3BV {state.threeBv} ·{" "}
+                {computeThreeBvPerSec(state.threeBv, state.elapsedMs).toFixed(2)}/s ·{" "}
+                {computeEfficiencyPct(state.threeBv, state.clicks)}% eff
+              </span>
+            )}
+            {isLose && (
+              <span className="font-medium text-warn-ink">
+                {state.lossDiagnosis?.summary ?? "Mine detonated."}
+              </span>
+            )}
+            {!isWin && !isLose && session.activeHint && (
+              <span className="font-medium text-ink">{session.activeHint.reason}</span>
+            )}
+            {!isWin && !isLose && !session.activeHint && session.isReviewing && (
+              <span className="font-medium text-ink">
+                Replay step {state.cursor} of {state.moves.length} · Tap any tile to branch from
+                here
+              </span>
+            )}
+            {!isWin && !isLose && !session.activeHint && !session.isReviewing && (
+              <span className="text-ink-muted">
+                {session.mode === "flag"
+                  ? "Flag mode: tap any covered tile to place or remove a flag (F to switch)"
+                  : "Reveal mode: tap to uncover · Right-click or long-press to flag · Click number to chord"}
+              </span>
+            )}
+          </div>
 
-        <div className="order-3 w-full min-w-0 text-center text-[11px] leading-snug sm:order-2 sm:w-auto sm:flex-1 sm:px-2 sm:text-left">
-          {isWin && (
-            <span className="font-semibold text-brand-ink">
-              Cleared in {formatExactTime(state.elapsedMs)} · 3BV {state.threeBv} ·{" "}
-              {computeThreeBvPerSec(state.threeBv, state.elapsedMs).toFixed(2)}/s ·{" "}
-              {computeEfficiencyPct(state.threeBv, state.clicks)}% eff
-            </span>
-          )}
           {isLose && (
-            <span className="font-medium text-warn-ink">
-              {state.lossDiagnosis?.summary ?? "Mine detonated."}
-            </span>
-          )}
-          {!isWin && !isLose && session.activeHint && (
-            <span className="font-medium text-ink">{session.activeHint.reason}</span>
-          )}
-          {!isWin && !isLose && !session.activeHint && (
-            <span className="text-ink-muted">
-              {session.mode === "flag"
-                ? "Flag mode: tap any covered tile to place or remove a flag (F to switch)"
-                : "Reveal mode: tap to uncover · Right-click or long-press to flag · Click number to chord"}
-            </span>
+            <div className="order-2 flex shrink-0 items-center sm:order-3">
+              <Button
+                variant="primary"
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                onClick={session.retry}
+              >
+                Retry
+              </Button>
+            </div>
           )}
         </div>
 
-        {isLose && (
-          <div className="order-2 flex shrink-0 items-center sm:order-3">
-            <Button
-              variant="primary"
-              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-              onClick={session.retry}
-            >
-              Retry
-            </Button>
+        {state.moves.length > 0 && (
+          <MineSweeperReplayBar
+            cursor={state.cursor}
+            totalMoves={state.moves.length}
+            onSeekStep={session.seek}
+          />
+        )}
+
+        {/* Optional 3-Stage Solver Mind trace */}
+        {config.showSolverMind && (
+          <div className="w-full max-w-2xl">
+            <SolverMindPanel analysis={session.analysis} />
           </div>
         )}
       </div>
-
-      {/* Optional 3-Stage Solver Mind trace */}
-      {config.showSolverMind && (
-        <div className="w-full max-w-2xl">
-          <SolverMindPanel analysis={session.analysis} />
-        </div>
-      )}
 
       {/* Reused Share / History / Settings dock themed to Mine Sweeper */}
       <MineSweeperDock
         storageAvailable={session.storageAvailable}
         historyCount={session.history.length}
-        getShareSummary={getShareSummary}
+        getSharePayload={getSharePayload}
         renderSettings={() => (
           <SettingsPanel
             state={state}

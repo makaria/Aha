@@ -226,4 +226,67 @@ test.describe("Mine Sweeper E2E smoke", () => {
     expect(await well.evaluate((el) => el.scrollLeft)).toBe(0);
     expect(errors).toEqual([]);
   });
+
+  test("shares mid-game replay link, restores state from ?g=, scrubs timeline, and has zero overflow", async ({
+    page,
+    context,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    // First click in center -> still uses minimal ?f=40 during live play
+    await page.locator('[role="grid"] [data-cell-idx="40"]').click();
+    await expect(page).toHaveURL(/[?&]f=40/);
+
+    // Flag a hidden tile while still playing
+    await page.getByRole("button", { name: "Flag", exact: true }).click();
+    const hiddenCell = page
+      .locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]')
+      .first();
+    const flaggedIdx = await hiddenCell.getAttribute("data-cell-idx");
+    expect(flaggedIdx).not.toBeNull();
+    await hiddenCell.click();
+
+    // Replay bar appears with 2/2 and bottom Share lazily builds ?g=...
+    await expect(page.getByText("2/2")).toBeVisible();
+    await page.getByRole("button", { name: "Share" }).click();
+    await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
+
+    const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+    const copiedUrl = copiedText.split("\n").pop()?.trim() ?? "";
+    expect(copiedUrl).toContain("g=");
+    expect(copiedUrl).not.toContain("f=");
+
+    // Navigate to the shared mid-game replay URL and verify exact playing state is restored
+    await page.goto(copiedUrl);
+    await expect(page.getByText("2/2")).toBeVisible();
+    await expect(page.locator(`[role="grid"] [data-cell-idx="${flaggedIdx}"]`)).toHaveAttribute(
+      "aria-label",
+      /flagged/,
+    );
+
+    // Scrub backwards and forwards
+    await page.getByRole("button", { name: "Previous step" }).click();
+    await expect(page.getByText("1/2")).toBeVisible();
+    await expect(page).toHaveURL(/[?&]t=1/);
+
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.getByText("2/2")).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]t=/);
+
+    // Zero horizontal overflow with ReplayBar visible on Mobile (375px) and iPad (768px)
+    for (const vp of [
+      { width: 375, height: 812 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+
+    expect(errors).toEqual([]);
+  });
 });

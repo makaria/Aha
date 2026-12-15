@@ -3,6 +3,7 @@ export * from "./daily";
 export * from "./game";
 export * from "./inputIntent";
 export { createRng, getDailyDateString, randomSeed } from "@/lib/prng";
+export * from "./replayCodec";
 export * from "./serialization";
 export * from "./solver";
 export * from "./sound";

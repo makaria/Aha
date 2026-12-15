@@ -30,7 +30,7 @@ export function GamePageFrame({
     setSidebarTab,
     toggleSidebarTab,
   } = useGamePageLayout();
-  const share = useClipboardShare<"summary">(getShareSummary);
+  const share = useClipboardShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
 
   const effectiveSidebarTab =

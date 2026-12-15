@@ -43,6 +43,7 @@ export const mineSweeperPersistence = createGamePersistence<
       threeBv: state.threeBv,
       clicks: state.clicks,
       firstClickIdx: state.firstClickIdx,
+      moves: state.moves.slice(0, state.cursor),
     };
   },
 });
