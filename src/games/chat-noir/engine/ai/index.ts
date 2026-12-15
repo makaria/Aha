@@ -9,6 +9,7 @@ export {
   tracePrimaryEscapePath,
   type BfsScratch,
 } from "./bfs";
+export { computeBestHintCell, type ComputeBestHintParams } from "./hint";
 export {
   canOptimalPlayerCatchCat,
   computeHintCell,

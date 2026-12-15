@@ -196,16 +196,107 @@ test.describe("Chat Noir E2E smoke", () => {
       await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
       await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
 
-      // Play 2 moves so the ReplayBar timeline scrubber renders
+      // Disabled 0/0 ReplayBar is already visible before move 1 so placing the first wall causes zero vertical jump
+      const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
+      await expect(scrubber).toBeVisible();
+      await expect(scrubber).toBeDisabled();
+      await expect(page.getByText("0/0")).toBeVisible();
+      const boardTopBefore = await page
+        .locator('svg[role="grid"]')
+        .evaluate((el) => el.getBoundingClientRect().top);
+
+      // Play 2 moves so the ReplayBar timeline scrubber becomes active
       await page.locator('svg [role="gridcell"][aria-label*=", open,"]').first().click();
+      const boardTopAfter = await page
+        .locator('svg[role="grid"]')
+        .evaluate((el) => el.getBoundingClientRect().top);
+      expect(Math.abs(boardTopAfter - boardTopBefore)).toBeLessThanOrEqual(0.5);
+
       await page.locator('svg [role="gridcell"][aria-label*=", open,"]').nth(5).click();
-      await expect(page.getByRole("slider", { name: "Replay step scrubber" })).toBeVisible();
+      await expect(scrubber).toBeEnabled();
+      await expect(page.getByText("2/2")).toBeVisible();
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
     }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("shows touch placement tip only on long press, not on quick tap", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+    const openCells = page.locator('svg [role="gridcell"][aria-label*=", open,"]');
+    const firstBox = await openCells.first().boundingBox();
+    const secondBox = await openCells.nth(2).boundingBox();
+    expect(firstBox && secondBox).toBeTruthy();
+
+    // Quick touch tap: places wall immediately without flashing "release to place"
+    await page.locator('svg[role="grid"]').evaluate(
+      (svg, pt) => {
+        svg.setPointerCapture = () => {};
+        svg.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "touch",
+            clientX: pt.x,
+            clientY: pt.y,
+          }),
+        );
+        svg.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: 1,
+            pointerType: "touch",
+            clientX: pt.x,
+            clientY: pt.y,
+          }),
+        );
+      },
+      { x: firstBox!.x + firstBox!.width / 2, y: firstBox!.y + firstBox!.height / 2 },
+    );
+    await expect(page.getByText(/release to place/)).toHaveCount(0);
+    await expect(page.getByText("1/1")).toBeVisible();
+
+    // Long press (>= 250ms): shows tip while holding and hides on release
+    await page.locator('svg[role="grid"]').evaluate(
+      (svg, pt) => {
+        svg.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            pointerId: 2,
+            pointerType: "touch",
+            clientX: pt.x,
+            clientY: pt.y,
+          }),
+        );
+      },
+      { x: secondBox!.x + secondBox!.width / 2, y: secondBox!.y + secondBox!.height / 2 },
+    );
+    await expect(page.getByText(/release to place/)).toBeVisible();
+
+    await page.locator('svg[role="grid"]').evaluate(
+      (svg, pt) => {
+        svg.dispatchEvent(
+          new PointerEvent("pointerup", {
+            bubbles: true,
+            pointerId: 2,
+            pointerType: "touch",
+            clientX: pt.x,
+            clientY: pt.y,
+          }),
+        );
+      },
+      { x: secondBox!.x + secondBox!.width / 2, y: secondBox!.y + secondBox!.height / 2 },
+    );
+    await expect(page.getByText(/release to place/)).toHaveCount(0);
+    await expect(page.getByText("2/2")).toBeVisible();
 
     expect(errors).toEqual([]);
   });

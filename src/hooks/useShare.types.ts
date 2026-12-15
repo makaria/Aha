@@ -1,12 +1,12 @@
 export type ShareMode = "link" | "summary";
 
-export interface NativeShareData {
+export interface SharePayload {
   title?: string;
   text?: string;
   url?: string;
 }
 
-export interface UseClipboardShareOptions {
+export interface UseShareOptions {
   resetMs?: number;
   preferNativeShare?: boolean;
 }

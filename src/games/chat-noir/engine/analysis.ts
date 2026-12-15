@@ -1,7 +1,7 @@
 import {
   chooseCatMove,
+  computeBestHintCell,
   computeEscapeField,
-  computeHintCell,
   getShortestPathDagCells,
   tracePrimaryEscapePath,
 } from "./ai";
@@ -93,22 +93,29 @@ export function computeWhatIfPreview(
 }
 
 /**
- * Computes a defensive hint cell for the player, falling back to blocking the cat's
- * immediate next move on very large boards where exact min-cut would be too expensive.
+ * Computes a defensive hint cell for the player using adversarial lookahead,
+ * forward escape potential, and Menger's min-cut.
  */
 export function computeBoardHint(state: ChatNoirState, field: EscapeField): number | null {
   if (state.status !== "playing") return null;
-  if (state.rows * state.cols > DESKTOP_CANVAS_CELL_THRESHOLD) {
-    return chooseCatMove(
-      state.cat,
-      state.rows,
-      state.cols,
-      state.blocked,
-      state.difficulty,
-      state.seed,
-      state.cursor,
-      field,
-    );
-  }
-  return computeHintCell(state.cat, state.rows, state.cols, state.blocked);
+  const prevCatIdx =
+    state.cursor > 0 && state.history[state.cursor - 1]
+      ? toIndex(
+          state.history[state.cursor - 1].catBefore.x,
+          state.history[state.cursor - 1].catBefore.y,
+          state.cols,
+        )
+      : undefined;
+
+  return computeBestHintCell({
+    cat: state.cat,
+    rows: state.rows,
+    cols: state.cols,
+    blocked: state.blocked,
+    difficulty: state.difficulty,
+    seed: state.seed,
+    step: state.cursor,
+    field,
+    prevCatIdx,
+  });
 }

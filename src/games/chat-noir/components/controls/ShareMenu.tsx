@@ -1,6 +1,6 @@
 import { useId, useRef } from "react";
 import { Button } from "@/components";
-import { useClipboardShare, type ShareMode } from "@/hooks/useClipboardShare";
+import { useShare, type ShareMode } from "@/hooks/useShare";
 
 export interface ShareMenuProps {
   getShareText: (mode: ShareMode) => string;
@@ -13,10 +13,10 @@ export interface ShareMenuProps {
 export function ShareMenu({ getShareText }: ShareMenuProps) {
   const popoverId = useId();
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const { copiedMode, copyShare } = useClipboardShare<ShareMode>(getShareText);
+  const { copiedMode, share } = useShare<ShareMode>(getShareText);
 
   const handleSelect = (mode: ShareMode) => {
-    void copyShare(mode);
+    void share(mode);
     popoverRef.current?.hidePopover?.();
   };
 

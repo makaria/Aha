@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components";
-import { useClipboardShare } from "@/hooks/useClipboardShare";
+import { useShare } from "@/hooks/useShare";
 import { CAMPAIGN_LEVELS, findCampaignLevel, type LavaFountainState } from "../../engine";
 
 export interface GameOverBannerProps {
@@ -17,7 +17,7 @@ export function GameOverBanner({
   getShareSummary,
 }: GameOverBannerProps) {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const share = useClipboardShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary);
   const bannerKey = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.finishedAt ?? 0}`;
 
   if (state.status !== "won" || state.mode === "forge" || dismissedKey === bannerKey) return null;
@@ -59,12 +59,12 @@ export function GameOverBanner({
         <Button
           variant="secondary"
           className="min-h-9 px-2.5 py-1.5 text-xs sm:min-h-0"
-          onClick={() => void share.copyShare("summary")}
+          onClick={() => void shareState.share("summary")}
         >
           <span className="inline-grid items-center justify-items-center">
             <span className="invisible col-start-1 row-start-1">Copied!</span>
             <span className="col-start-1 row-start-1">
-              {share.copiedMode === "summary" ? "Copied!" : "Share"}
+              {shareState.copiedMode === "summary" ? "Copied!" : "Share"}
             </span>
           </span>
         </Button>

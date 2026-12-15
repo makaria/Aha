@@ -53,8 +53,12 @@ export function GuideDialog({ open, onClose }: GuideDialogProps) {
               <code>1. Reverse BFS → 2. Score Neighbors → 3. Pick Move</code> for the current board.
             </li>
             <li>
-              Use <strong>Hint</strong> (powered by Menger&apos;s Min-Cut) to highlight a
-              mathematically critical blocking hex.
+              Use <strong>Hint</strong> (powered by adversarial lookahead &amp; Menger&apos;s
+              Min-Cut) to highlight a critical blocking hex.
+            </li>
+            <li>
+              Touch: <strong>Tap</strong> any open hex to place a wall, or{" "}
+              <strong>press and hold</strong> to aim and preview before releasing.
             </li>
             <li>
               Keyboard: <strong>Arrow keys + Enter</strong> to place, <strong>U</strong> to Undo,{" "}

@@ -2,11 +2,17 @@ import { parseOptionalNonNegInt } from "@/lib/searchParams";
 import type { Difficulty } from "./engine/types";
 
 export interface ChatNoirSearch {
+  /** Cat AI difficulty ("easy" | "normal" | "hard"). */
   d?: Difficulty;
+  /** PRNG seed for starting wall layout and deterministic tie-breaking. */
   s?: number;
+  /** Custom hex grid row count; omitted when matching the default 11×11 grid. */
   r?: number;
+  /** Custom hex grid column count; omitted when matching the default 11×11 grid. */
   c?: number;
+  /** Base64URL-encoded sequence of player wall placements (1 byte/move for <= 255 cells, 2 bytes/move otherwise). */
   m?: string;
+  /** Replay timeline cursor (0..moves.length) when viewing an earlier step; omitted at the latest step. */
   t?: number;
 }
 

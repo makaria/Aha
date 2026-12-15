@@ -9,6 +9,7 @@ import {
   frameTravel,
   hopCorrection,
   hopFrames,
+  isAwayDir,
   isLeftward,
   phaseAt,
   spriteScale,
@@ -42,7 +43,7 @@ export interface CatSpriteProps {
   escapeDir: HopDir;
 }
 
-type EyeStyle = "open" | "blink" | "sad";
+type EyeStyle = "open" | "blink" | "sad" | "none";
 
 function CatSilhouette({
   frame,
@@ -76,20 +77,21 @@ function CatSilhouette({
             <path key={`s${i}`} d={s.d} fill="none" strokeWidth={s.w} />
           ))}
         </g>
-        {eyePositions(frame).map(([ex, ey], i) =>
-          eyes === "sad" ? (
-            <path
-              key={`e${i}`}
-              className="cn-cat-eye"
-              d={`M${ex - EYE_RX} ${ey + 0.2}A${EYE_RX} ${EYE_RY * 0.7} 0 0 0 ${ex + EYE_RX} ${ey + 0.2}Z`}
-            />
-          ) : (
-            <g key={`e${i}`} className={eyes === "blink" ? "cn-cat-blink" : undefined}>
-              <ellipse className="cn-cat-eye" cx={ex} cy={ey} rx={EYE_RX} ry={EYE_RY} />
-              <ellipse className="cn-cat-pupil" cx={ex} cy={ey} rx={PUPIL_RX} ry={PUPIL_RY} />
-            </g>
-          ),
-        )}
+        {eyes !== "none" &&
+          eyePositions(frame).map(([ex, ey], i) =>
+            eyes === "sad" ? (
+              <path
+                key={`e${i}`}
+                className="cn-cat-eye"
+                d={`M${ex - EYE_RX} ${ey + 0.2}A${EYE_RX} ${EYE_RY * 0.7} 0 0 0 ${ex + EYE_RX} ${ey + 0.2}Z`}
+              />
+            ) : (
+              <g key={`e${i}`} className={eyes === "blink" ? "cn-cat-blink" : undefined}>
+                <ellipse className="cn-cat-eye" cx={ex} cy={ey} rx={EYE_RX} ry={EYE_RY} />
+                <ellipse className="cn-cat-pupil" cx={ex} cy={ey} rx={PUPIL_RX} ry={PUPIL_RY} />
+              </g>
+            ),
+          )}
       </g>
     </g>
   );
@@ -166,7 +168,12 @@ export function CatSprite({
           <Shadow scale={k} airborne={AIRBORNE_FRAMES.has(phase.frameIdx)} />
         </g>
         <g transform={translate(hop.fromCx + corr.dx, hop.fromCy + corr.dy)}>
-          <CatSilhouette frame={frames[phase.frameIdx]} scale={k} mirror={mirror} eyes="open" />
+          <CatSilhouette
+            frame={frames[phase.frameIdx]}
+            scale={k}
+            mirror={mirror}
+            eyes={isAwayDir(hop.dir) ? "none" : "open"}
+          />
         </g>
       </>
     );
@@ -182,7 +189,12 @@ export function CatSprite({
         )}
         opacity={phase.opacity.toFixed(3)}
       >
-        <CatSilhouette frame={frames[phase.frameIdx]} scale={k} mirror={mirror} eyes="open" />
+        <CatSilhouette
+          frame={frames[phase.frameIdx]}
+          scale={k}
+          mirror={mirror}
+          eyes={isAwayDir(escapeDir) ? "none" : "open"}
+        />
       </g>
     );
   } else if (!escaping) {

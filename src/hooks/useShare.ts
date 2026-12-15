@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type {
-  NativeShareData,
-  ShareMode,
-  ShareOutcome,
-  UseClipboardShareOptions,
-} from "./useClipboardShare.types";
+import type { ShareMode, ShareOutcome, SharePayload, UseShareOptions } from "./useShare.types";
 
-export type { NativeShareData, ShareMode, ShareOutcome, UseClipboardShareOptions };
+export type { ShareMode, ShareOutcome, SharePayload, UseShareOptions };
 
 const HTTP_URL_RE = /^https?:\/\//i;
 
@@ -14,7 +9,7 @@ const HTTP_URL_RE = /^https?:\/\//i;
  * Splits a string or structured payload into `navigator.share` data and plain-text clipboard fallback.
  * Non-HTTP URLs (e.g. `file://` in offline HTML) are kept in `clipboardText` but omitted from `shareData.url`.
  */
-export function parseSharePayload(raw: string | NativeShareData): {
+export function parseSharePayload(raw: string | SharePayload): {
   shareData: ShareData;
   clipboardText: string;
 } {
@@ -48,8 +43,8 @@ export function parseSharePayload(raw: string | NativeShareData): {
  * Invokes `navigator.share` when `preferNativeShare` is enabled and supported,
  * falling back to `navigator.clipboard.writeText` (except on user `AbortError`).
  */
-export async function shareOrCopyText(
-  raw: string | NativeShareData,
+export async function shareContent(
+  raw: string | SharePayload,
   preferNativeShare: boolean,
 ): Promise<ShareOutcome> {
   const { shareData, clipboardText } = parseSharePayload(raw);
@@ -83,11 +78,11 @@ export async function shareOrCopyText(
 }
 
 /**
- * Shared share/clipboard hook with optional Web Share API (`navigator.share`) and timed "Copied!" feedback.
+ * Shared share hook with optional Web Share API (`navigator.share`) and timed "Copied!" feedback.
  */
-export function useClipboardShare<TMode extends string>(
-  formatText: (mode: TMode) => string | NativeShareData,
-  options: number | UseClipboardShareOptions = {},
+export function useShare<TMode extends string>(
+  formatText: (mode: TMode) => string | SharePayload,
+  options: number | UseShareOptions = {},
 ) {
   const resolved = typeof options === "number" ? { resetMs: options } : options;
   const resetMs = resolved.resetMs ?? 1800;
@@ -104,9 +99,9 @@ export function useClipboardShare<TMode extends string>(
     };
   }, []);
 
-  const copyShare = useCallback(
+  const share = useCallback(
     async (mode: TMode) => {
-      const outcome = await shareOrCopyText(formatRef.current(mode), preferNativeShare);
+      const outcome = await shareContent(formatRef.current(mode), preferNativeShare);
       if (outcome === "copied") {
         setCopiedMode(mode);
         if (timerRef.current !== null) window.clearTimeout(timerRef.current);
@@ -116,5 +111,5 @@ export function useClipboardShare<TMode extends string>(
     [preferNativeShare, resetMs],
   );
 
-  return { copiedMode, copyShare };
+  return { copiedMode, share };
 }

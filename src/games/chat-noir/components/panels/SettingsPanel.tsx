@@ -36,7 +36,7 @@ const INSPECTOR_OPTIONS: InspectorOption[] = [
   {
     key: "showWhatIf",
     label: "What-If Preview",
-    description: "Hover a tile to preview Neko's response.",
+    description: "Hover (or hold on touch) a tile to preview Neko's response.",
     svgOnly: true,
   },
   {

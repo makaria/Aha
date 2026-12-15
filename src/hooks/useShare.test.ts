@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { parseSharePayload, shareOrCopyText } from "./useClipboardShare";
+import { parseSharePayload, shareContent } from "./useShare";
 
-describe("useClipboardShare / Web Share API helper", () => {
+describe("useShare / Web Share API helper", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -41,7 +41,7 @@ describe("useClipboardShare / Web Share API helper", () => {
       clipboard: { writeText: writeTextSpy },
     });
 
-    const outcome = await shareOrCopyText(
+    const outcome = await shareContent(
       { title: "Mine Sweeper", text: "Summary", url: "https://aha.example/Mine-Sweeper?g=1" },
       true,
     );
@@ -59,7 +59,7 @@ describe("useClipboardShare / Web Share API helper", () => {
       clipboard: { writeText: writeTextSpy },
     });
 
-    const outcome = await shareOrCopyText("Summary\nhttps://aha.example/Mine-Sweeper?g=1", true);
+    const outcome = await shareContent("Summary\nhttps://aha.example/Mine-Sweeper?g=1", true);
     expect(outcome).toBe("aborted");
     expect(writeTextSpy).not.toHaveBeenCalled();
   });
@@ -72,14 +72,14 @@ describe("useClipboardShare / Web Share API helper", () => {
       clipboard: { writeText: writeTextSpy },
     });
 
-    const outcome1 = await shareOrCopyText("Summary\nhttps://aha.example/Mine-Sweeper?g=1", true);
+    const outcome1 = await shareContent("Summary\nhttps://aha.example/Mine-Sweeper?g=1", true);
     expect(outcome1).toBe("copied");
     expect(writeTextSpy).toHaveBeenCalledWith("Summary\nhttps://aha.example/Mine-Sweeper?g=1");
 
     vi.stubGlobal("navigator", {
       clipboard: { writeText: writeTextSpy },
     });
-    const outcome2 = await shareOrCopyText("Direct copy", false);
+    const outcome2 = await shareContent("Direct copy", false);
     expect(outcome2).toBe("copied");
     expect(writeTextSpy).toHaveBeenCalledWith("Direct copy");
   });

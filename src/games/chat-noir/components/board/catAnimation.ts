@@ -60,6 +60,11 @@ export function isLeftward(dir: HopDir): boolean {
   return dir === "W" || dir === "NW" || dir === "SW";
 }
 
+/** Whether the cat jumps away from the viewer (back of head faces camera). */
+export function isAwayDir(dir: HopDir): boolean {
+  return dir === "NW" || dir === "NE";
+}
+
 export function hopFrames(dir: HopDir): { frames: readonly CatFrame[]; mirror: boolean } {
   const { native, mirror } = NATIVE[dir];
   return { frames: CAT_HOP_FRAMES[native], mirror };
@@ -83,22 +88,40 @@ export function dirOffset(dir: HopDir, pitch: GridPitch): { dx: number; dy: numb
 }
 
 /**
+ * Native SWF landing travel (in SWF px) for each sprite's final hop frame (`f5`/`f6`).
+ * Note: the SWF `NW` sprite travels `(-13, -31)` rather than `(-17, -26)`, so calibrating
+ * against its true landing offset prevents upward overshoot and snap-back onto `CAT_REST`.
+ */
+const NATIVE_SWF_TRAVEL: Record<NativeHopDir, { x: number; y: number }> = {
+  W: { x: -SWF_COL_PITCH, y: 0 },
+  SW: { x: -0.5 * SWF_COL_PITCH, y: SWF_ROW_PITCH },
+  NW: { x: -13, y: -31 },
+};
+
+/** Subtle crouch-coil (f1) and mid-air apex lift (f3/f4) in SWF px for away-facing hops. */
+const AWAY_ARC_DY = [0, 2.5, 0, -2.5, -2.5, 0, 0] as const;
+
+/**
  * The SWF grid is squatter (34×26) than a regular hex grid, so scaling the sprite to the column
- * pitch leaves a small vertical shortfall. Spread that shortfall over the hop so the cat lands
- * exactly on the board's target cell.
+ * pitch leaves a small travel difference. Spread that difference over the hop so the cat lands
+ * cleanly on the board's target cell without snapping onto `CAT_REST`.
  */
 export function hopCorrection(
   dir: HopDir,
   frameIdx: number,
   pitch: GridPitch,
 ): { dx: number; dy: number } {
+  const { native, mirror } = NATIVE[dir];
   const k = spriteScale(pitch);
-  const u = DIR_UNIT[dir];
   const t = FRAME_TRAVEL[frameIdx] ?? 1;
   const target = dirOffset(dir, pitch);
+  const swfTravel = NATIVE_SWF_TRAVEL[native];
+  const swfX = mirror ? -swfTravel.x : swfTravel.x;
+  const swfY = swfTravel.y;
+  const arcDy = isAwayDir(dir) ? (AWAY_ARC_DY[frameIdx] ?? 0) * k : 0;
   return {
-    dx: (target.dx - u.x * SWF_COL_PITCH * k) * t,
-    dy: (target.dy - u.y * SWF_ROW_PITCH * k) * t,
+    dx: (target.dx - swfX * k) * t,
+    dy: (target.dy - swfY * k) * t + arcDy,
   };
 }
 

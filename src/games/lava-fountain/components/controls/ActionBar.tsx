@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components";
-import { useClipboardShare } from "@/hooks/useClipboardShare";
+import { useShare } from "@/hooks/useShare";
 import { cn } from "@/lib";
 import type { LavaFountainState, SolverResult } from "../../engine";
 import type { HintOverlayMode } from "../../hooks/useLavaFountainSession";
@@ -46,7 +46,7 @@ export function ActionBar({
   const [saveOpen, setSaveOpen] = useState(false);
   const [boardName, setBoardName] = useState("");
   const [justSaved, setJustSaved] = useState(false);
-  const share = useClipboardShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary);
 
   const optimalCount = solverResult?.optimalSolutions.length ?? 0;
   const optimalLabel =
@@ -224,12 +224,12 @@ export function ActionBar({
             <Button
               variant="ghost"
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-              onClick={() => void share.copyShare("summary")}
+              onClick={() => void shareState.share("summary")}
             >
               <span className="inline-grid items-center justify-items-center">
                 <span className="invisible col-start-1 row-start-1">Copied!</span>
                 <span className="col-start-1 row-start-1">
-                  {share.copiedMode === "summary" ? "Copied!" : "Share"}
+                  {shareState.copiedMode === "summary" ? "Copied!" : "Share"}
                 </span>
               </span>
             </Button>

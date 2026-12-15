@@ -235,9 +235,25 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("Mine-Sweeper?p=beginner&s=123456");
 
-    // First click in center -> still uses minimal ?f=40 during live play
+    // Disabled 0/0 ReplayBar is visible before first click so first click causes zero vertical jump
+    await page.setViewportSize({ width: 375, height: 812 });
+    const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
+    await expect(scrubber).toBeVisible();
+    await expect(scrubber).toBeDisabled();
+    await expect(page.getByText("0/0")).toBeVisible();
+    const cabinetTopBefore = await page
+      .locator(".ms-cabinet")
+      .evaluate((el) => el.getBoundingClientRect().top);
+
+    // First click in center -> still uses minimal ?f=40 during live play, zero layout jump
     await page.locator('[role="grid"] [data-cell-idx="40"]').click();
     await expect(page).toHaveURL(/[?&]f=40/);
+    const cabinetTopAfter = await page
+      .locator(".ms-cabinet")
+      .evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(cabinetTopAfter - cabinetTopBefore)).toBeLessThanOrEqual(0.5);
+    await expect(scrubber).toBeEnabled();
+    await expect(page.getByText("1/1")).toBeVisible();
 
     // Flag a hidden tile while still playing
     await page.getByRole("button", { name: "Flag", exact: true }).click();

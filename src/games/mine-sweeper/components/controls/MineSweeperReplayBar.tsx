@@ -16,6 +16,7 @@ export function MineSweeperReplayBar({
   onSeekStep,
 }: MineSweeperReplayBarProps) {
   const [playing, setPlaying] = useState(false);
+  const hasMoves = totalMoves > 0;
 
   const stepIntervalMs = totalMoves > 60 ? 140 : 280;
 
@@ -32,6 +33,7 @@ export function MineSweeperReplayBar({
   }, [playing, cursor, totalMoves, stepIntervalMs, onSeekStep]);
 
   const togglePlay = () => {
+    if (!hasMoves) return;
     if (playing) {
       setPlaying(false);
       return;
@@ -76,6 +78,7 @@ export function MineSweeperReplayBar({
         <Button
           variant={playing ? "primary" : "secondary"}
           className="min-h-9 min-w-9 px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2 sm:py-1.5"
+          disabled={!hasMoves}
           onClick={togglePlay}
           aria-label={playing ? "Pause replay" : "Play replay"}
         >
@@ -95,16 +98,19 @@ export function MineSweeperReplayBar({
         type="range"
         aria-label="Replay step scrubber"
         min={0}
-        max={totalMoves}
+        max={Math.max(1, totalMoves)}
         value={cursor}
+        disabled={!hasMoves}
         onChange={(e) => {
           setPlaying(false);
           onSeekStep(Number(e.target.value));
         }}
-        className="h-2 min-w-0 flex-1 cursor-pointer accent-brand"
+        className="h-2 min-w-0 flex-1 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-50"
       />
 
-      <span className="min-w-[38px] shrink-0 text-center font-mono text-[11px] font-medium tabular-nums">
+      <span
+        className={`min-w-[38px] shrink-0 text-center font-mono text-[11px] font-medium tabular-nums ${!hasMoves ? "text-ink-muted" : ""}`}
+      >
         {cursor}/{totalMoves}
       </span>
 

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button, MobileBottomBar, SheetDialog } from "@/components";
-import { useClipboardShare, type NativeShareData } from "@/hooks/useClipboardShare";
+import { useShare, type SharePayload } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
@@ -75,12 +75,12 @@ function MineSweeperDock({
 }: {
   storageAvailable: boolean;
   historyCount: number;
-  getSharePayload: () => NativeShareData;
+  getSharePayload: () => SharePayload;
   renderSettings: () => ReactNode;
   renderHistory: (closeSheet: () => void) => ReactNode;
 }) {
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
-  const share = useClipboardShare<"summary">(getSharePayload, { preferNativeShare: true });
+  const shareState = useShare<"summary">(getSharePayload, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), []);
 
   return (
@@ -90,8 +90,8 @@ function MineSweeperDock({
         className="w-full max-w-2xl"
         storageAvailable={storageAvailable}
         historyCount={historyCount}
-        copied={Boolean(share.copiedMode)}
-        onShare={() => void share.copyShare("summary")}
+        copied={Boolean(shareState.copiedMode)}
+        onShare={() => void shareState.share("summary")}
         onOpenHistory={() => setActiveSheet("history")}
         onOpenSettings={() => setActiveSheet("settings")}
       />
@@ -151,7 +151,7 @@ export function MineSweeperView({
     state.preset === "custom" ? `${state.cols}×${state.rows}` : PRESETS[state.preset].label;
   const timerKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.firstClickIdx}:${state.status}:${session.isReviewing}`;
 
-  const getSharePayload = useCallback((): NativeShareData => {
+  const getSharePayload = useCallback((): SharePayload => {
     const href = typeof window !== "undefined" ? window.location.href : "";
     const url = buildMineSweeperShareUrl(state, href);
     return {
@@ -337,13 +337,11 @@ export function MineSweeperView({
           )}
         </div>
 
-        {state.moves.length > 0 && (
-          <MineSweeperReplayBar
-            cursor={state.cursor}
-            totalMoves={state.moves.length}
-            onSeekStep={session.seek}
-          />
-        )}
+        <MineSweeperReplayBar
+          cursor={state.cursor}
+          totalMoves={state.moves.length}
+          onSeekStep={session.seek}
+        />
 
         {/* Optional 3-Stage Solver Mind trace */}
         {config.showSolverMind && (
