@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
+import { useGameTimer } from "@/hooks/useGameTimer";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import type { PersistenceAdapter } from "@/lib/gamePersistence";
 import {
@@ -56,20 +57,8 @@ export function useMineSweeperSession({
   const [mode, setMode] = useState<InteractionMode>("reveal");
   const [activeHint, setActiveHint] = useState<SolverHint | null>(null);
   const [announcement, setAnnouncement] = useState("");
-
-  const timerAccumMsRef = useRef(0);
-  const timerStartRef = useRef<number | null>(null);
   const cachedBoardRef = useRef<{ key: string; board: CachedMineBoard } | null>(null);
-
-  const resetTimer = useCallback(() => {
-    timerAccumMsRef.current = 0;
-    timerStartRef.current = null;
-  }, []);
-
-  const getCurrentElapsedMs = useCallback(() => {
-    if (timerStartRef.current === null) return timerAccumMsRef.current;
-    return timerAccumMsRef.current + (performance.now() - timerStartRef.current);
-  }, []);
+  const resetTimerRef = useRef<() => void>(() => {});
 
   const base = useGameSession<
     MineSweeperState,
@@ -95,12 +84,11 @@ export function useMineSweeperSession({
     canHydrateState: (cur) => cur.status === "ready" && cur.clicks === 0,
     onExternalSync: () => {
       setActiveHint(null);
-      resetTimer();
+      resetTimerRef.current();
     },
   });
 
-  const { state, stateRef, config, configRef, commitState, updateConfig, recordCompletedGame } =
-    base;
+  const { state, stateRef, config, commitState, updateConfig, recordCompletedGame } = base;
 
   const boardKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}`;
   if (state.generated) {
@@ -121,43 +109,10 @@ export function useMineSweeperSession({
   }
 
   const isReviewing = state.cursor < state.moves.length;
-
-  // Manage play timer refs + visibilitychange auto-pause without polling React state on every tick.
-  useEffect(() => {
-    if (state.status !== "playing" || isReviewing) {
-      if (timerStartRef.current !== null) {
-        timerAccumMsRef.current += performance.now() - timerStartRef.current;
-        timerStartRef.current = null;
-      }
-      if (state.status === "ready" && state.moves.length === 0) {
-        timerAccumMsRef.current = 0;
-      }
-      return;
-    }
-
-    if (typeof document !== "undefined" && !document.hidden) {
-      timerStartRef.current = performance.now();
-    }
-
-    const onVisChange = () => {
-      if (document.hidden) {
-        if (timerStartRef.current !== null) {
-          timerAccumMsRef.current += performance.now() - timerStartRef.current;
-          timerStartRef.current = null;
-        }
-      } else if (
-        stateRef.current.status === "playing" &&
-        stateRef.current.cursor === stateRef.current.moves.length
-      ) {
-        timerStartRef.current = performance.now();
-      }
-    };
-
-    document.addEventListener("visibilitychange", onVisChange);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisChange);
-    };
-  }, [state.status, state.moves.length, isReviewing, stateRef]);
+  const { getElapsedMs: getCurrentElapsedMs, reset: resetTimer } = useGameTimer({
+    running: state.status === "playing" && !isReviewing,
+  });
+  resetTimerRef.current = resetTimer;
 
   const finalizeIfEnded = useCallback(
     (prev: MineSweeperState, next: MineSweeperState): MineSweeperState => {
@@ -177,13 +132,20 @@ export function useMineSweeperSession({
   const handleCellAction = useCallback(
     (idx: number, kind: "reveal" | "chord") => {
       const cur = stateRef.current;
+      const wasReviewing = cur.cursor < cur.moves.length;
+      if (cur.status === "ready" && cur.cursor === 0) {
+        resetTimer();
+      }
       const rawNext = kind === "reveal" ? revealCell(cur, idx) : chordCell(cur, idx);
       if (rawNext === cur) return;
 
       setActiveHint(null);
       const next = finalizeIfEnded(cur, rawNext);
       const syncUrl =
-        kind === "reveal" ? !cur.generated || next.status !== "playing" : next.status !== "playing";
+        wasReviewing ||
+        (kind === "reveal"
+          ? !cur.generated || next.status !== "playing"
+          : next.status !== "playing");
       commitState(next, syncUrl);
 
       if (getSoundEnabled()) {
@@ -217,16 +179,20 @@ export function useMineSweeperSession({
   const handleFlag = useCallback(
     (idx: number) => {
       const cur = stateRef.current;
+      const wasReviewing = cur.cursor < cur.moves.length;
+      if (cur.status === "ready" && cur.cursor === 0) {
+        resetTimer();
+      }
       const next = toggleFlag(cur, idx);
       if (next === cur) return;
 
       setActiveHint(null);
-      commitState(next, false);
+      commitState(next, wasReviewing);
       if (getSoundEnabled()) {
         playFlagSound(next.flagged[idx] === 1);
       }
     },
-    [stateRef, commitState],
+    [stateRef, commitState, resetTimer],
   );
 
   const startNewGame = useCallback(
@@ -277,8 +243,8 @@ export function useMineSweeperSession({
   const handleRetry = useCallback(() => {
     const cur = stateRef.current;
     setActiveHint(null);
-    resetTimer();
     const next = retrySameBoard(cur);
+    resetTimer(next.status === "playing");
     commitState(next, true);
     setAnnouncement("Restarted the same Mine Sweeper board.");
   }, [stateRef, commitState, resetTimer]);
@@ -305,10 +271,10 @@ export function useMineSweeperSession({
   );
 
   const toggleNoGuess = useCallback(() => {
-    const nextNoGuess = !configRef.current.noGuess;
+    const nextNoGuess = !stateRef.current.noGuess;
     updateConfig({ noGuess: nextNoGuess });
     startNewGame({ noGuess: nextNoGuess });
-  }, [configRef, updateConfig, startNewGame]);
+  }, [stateRef, updateConfig, startNewGame]);
 
   const seek = useCallback(
     (step: number) => {
@@ -337,6 +303,7 @@ export function useMineSweeperSession({
           noGuess: entry.noGuess,
           moves: entry.moves,
           cursor: 0,
+          elapsedMs: entry.elapsedMs,
         });
         commitState(next, true);
         setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
@@ -352,6 +319,7 @@ export function useMineSweeperSession({
       });
       if (entry.firstClickIdx >= 0) {
         next = revealCell(next, entry.firstClickIdx);
+        resetTimer(next.status === "playing");
       }
       commitState(next, true);
       setAnnouncement(`Loaded seed #${entry.seed} from history.`);

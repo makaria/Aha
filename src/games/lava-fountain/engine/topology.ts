@@ -111,14 +111,13 @@ export function forEachAffectedIndex(
   }
 
   // Tiny boards (rows <= 2 or cols <= 2) with wrap can collide; track up to 9 seen indices.
-  let seenMask = 0;
+  const seen: number[] = [];
   for (let i = 0; i < deltas.length; i++) {
     const nr = (((r + deltas[i][0]) % rows) + rows) % rows;
     const nc = (((c + deltas[i][1]) % cols) + cols) % cols;
     const ni = nr * cols + nc;
-    const bit = 1 << ni;
-    if ((seenMask & bit) === 0) {
-      seenMask |= bit;
+    if (!seen.includes(ni)) {
+      seen.push(ni);
       visit(ni);
     }
   }

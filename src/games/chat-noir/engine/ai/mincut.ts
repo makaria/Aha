@@ -44,6 +44,7 @@ export function computeMinVertexCut(
     adj[v].push({ to: u, rev: adj[u].length - 1, cap: 0 });
   };
 
+  const INF = nodeCount;
   for (let idx = 0; idx < total; idx++) {
     if (blocked[idx]) continue;
     const vIn = idx * 2;
@@ -55,12 +56,12 @@ export function computeMinVertexCut(
 
     const { x, y } = fromIndex(idx, cols);
     if (isBorder(x, y, rows, cols)) {
-      addEdge(vOut, sink, 1);
+      addEdge(vOut, sink, INF);
     }
 
     for (const n of getNeighborIndices(idx, rows, cols)) {
       if (blocked[n] || n === catIdx) continue;
-      addEdge(vOut, n * 2, 1);
+      addEdge(vOut, n * 2, INF);
     }
   }
 

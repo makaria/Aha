@@ -5,7 +5,9 @@ import {
   gameFromSearch,
   revealCell,
   retrySameBoard,
+  seekStep,
   stateToSearch,
+  toggleFlag,
   toIndex,
 } from "../index";
 
@@ -44,5 +46,24 @@ describe("Mine Sweeper game lifecycle & serialization", () => {
     const loseMeta = formatMineSweeperShareMeta({ ...lost, elapsedMs: 12340 });
     expect(loseMeta.title).toContain("Failed at 12.34s");
     expect(loseMeta.description).toContain("No-Guess");
+  });
+
+  it("preserves elapsedMs across seekStep scrubbing and clears it only when branching", () => {
+    const base = createMineSweeperGame({ preset: "beginner", seed: 123456, noGuess: true });
+    const opened = revealCell(base, toIndex(4, 4, base.cols));
+    const hiddenIdx = opened.revealed.findIndex((v) => v === 0);
+    const flagged = toggleFlag(opened, hiddenIdx);
+    const stamped = { ...flagged, elapsedMs: 9876 };
+
+    const scrubbedBack = seekStep(stamped, 1);
+    expect(scrubbedBack.elapsedMs).toBe(9876);
+
+    const scrubbedForward = seekStep(scrubbedBack, 2);
+    expect(scrubbedForward.elapsedMs).toBe(9876);
+
+    const otherHiddenIdx = scrubbedBack.revealed.findIndex((v, i) => v === 0 && i !== hiddenIdx);
+    const branched = toggleFlag(scrubbedBack, otherHiddenIdx);
+    expect(branched.elapsedMs).toBe(0);
+    expect(branched.moves).toHaveLength(2);
   });
 });

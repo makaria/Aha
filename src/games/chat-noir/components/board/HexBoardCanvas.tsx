@@ -76,6 +76,8 @@ export function HexBoardCanvas({
   const [spriteReadyTick, setSpriteReadyTick] = useState(0);
   const framedBoardKeyRef = useRef<string | null>(null);
   const prevViewportRef = useRef<{ width: number; height: number } | null>(null);
+  const catRef = useRef(cat);
+  catRef.current = cat;
 
   // Preload paw print sprite for the escaped state.
   const pawRef = useRef<HTMLImageElement | null>(null);
@@ -201,7 +203,12 @@ export function HexBoardCanvas({
       const { width: bw, height: bh } = hexBoardSize(rows, cols, HEX_RADIUS, HEX_GAP);
       const fitZoom = Math.min(viewport.width / bw, viewport.height / bh);
       const initialZoom = Math.max(0.45, Math.min(1.1, fitZoom * 1.4));
-      centerOnCat(initialZoom);
+      const { cx, cy } = hexToPixel(catRef.current.x, catRef.current.y, HEX_RADIUS, HEX_GAP);
+      setCamera({
+        zoom: initialZoom,
+        x: viewport.width / 2 - cx * initialZoom,
+        y: viewport.height / 2 - cy * initialZoom,
+      });
       return;
     }
 
@@ -212,7 +219,6 @@ export function HexBoardCanvas({
       prevViewportRef.current = { width: viewport.width, height: viewport.height };
       setCamera((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.seed, rows, cols, viewport.measured, viewport.width, viewport.height]);
 
   const fitBoard = useCallback(() => {
@@ -229,18 +235,12 @@ export function HexBoardCanvas({
   }, [rows, cols, viewport.width, viewport.height]);
 
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
-  // Resize backing store only when viewport or DPR changes (never on pan/zoom frames).
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const targetW = Math.round(viewport.width * dpr);
-    const targetH = Math.round(viewport.height * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-  }, [viewport.width, viewport.height, dpr]);
+  const hoverKey = `${state.seed}:${rows}x${cols}:${status}`;
+  const [prevHoverKey, setPrevHoverKey] = useState(hoverKey);
+  if (hoverKey !== prevHoverKey) {
+    setPrevHoverKey(hoverKey);
+    if (hoveredIdx !== null) setHoveredIdx(null);
+  }
 
   // Draw visible hexes inside requestAnimationFrame with LOD for zoomed-out 100x100 boards.
   useEffect(() => {
@@ -305,12 +305,12 @@ export function HexBoardCanvas({
             maxDist,
             isDark,
           });
+          const isHovered = status === "playing" && hoveredIdx === idx && !isBlocked && !isCat;
           ctx.fillStyle = fill;
-          ctx.strokeStyle =
-            hoveredIdx === idx && !isBlocked && !isCat ? (isDark ? "#f8fafc" : "#0f172a") : stroke;
+          ctx.strokeStyle = isHovered ? (isDark ? "#f8fafc" : "#0f172a") : stroke;
           ctx.fill();
-          if (showDetail || isCat || isLastMove || isHint || hoveredIdx === idx) {
-            ctx.lineWidth = isCat || isLastMove || isHint || hoveredIdx === idx ? 2.2 : 1.1;
+          if (showDetail || isCat || isLastMove || isHint || isHovered) {
+            ctx.lineWidth = isCat || isLastMove || isHint || isHovered ? 2.2 : 1.1;
             ctx.stroke();
           }
 
@@ -447,6 +447,7 @@ export function HexBoardCanvas({
           onPointerLeave={() => setHoveredIdx(null)}
           onPointerDown={(e) => {
             if (e.pointerType === "mouse" && e.button !== 0) return;
+            setHoveredIdx(null);
             e.currentTarget.setPointerCapture(e.pointerId);
             pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 

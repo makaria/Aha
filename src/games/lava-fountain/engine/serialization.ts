@@ -1,4 +1,5 @@
 import { getDailyDateString } from "@/lib/prng";
+import { buildSearchUrl } from "@/lib/searchParams";
 import { CAMPAIGN_LEVELS } from "./campaign";
 import {
   configFromPreset,
@@ -101,6 +102,12 @@ export function stateToSearch(state: LavaFountainState): LavaFountainSearchParam
   return search;
 }
 
+const SEARCH_PARAM_KEYS = ["m", "p", "r", "c", "t", "w", "s", "d", "lvl", "b"] as const;
+
+export function buildLavaFountainShareUrl(state: LavaFountainState, currentHref: string): string {
+  return buildSearchUrl(currentHref, stateToSearch(state), SEARCH_PARAM_KEYS);
+}
+
 function buildStateFromSearch(
   search: LavaFountainSearchParams,
   prefs: LavaFountainPreferences,
@@ -125,7 +132,7 @@ function buildStateFromSearch(
   if (search.b) {
     const config = configFromPreset(preset, rows, cols, topology, wrap);
     const decoded = decodeBoardHex(search.b, config.rows * config.cols);
-    if (decoded) {
+    if (decoded && decoded.some((cell) => cell === 1)) {
       const forge = createForgeGame(config, decoded);
       return playFromForge(forge);
     }

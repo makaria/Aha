@@ -116,6 +116,14 @@ export function useChatNoirSession({
     ) {
       return null;
     }
+    const prevCatIdx =
+      state.cursor > 0 && state.history[state.cursor - 1]
+        ? toIndex(
+            state.history[state.cursor - 1].catBefore.x,
+            state.history[state.cursor - 1].catBefore.y,
+            state.cols,
+          )
+        : undefined;
     return traceCatThought(
       state.cat,
       state.rows,
@@ -125,6 +133,7 @@ export function useChatNoirSession({
       state.seed,
       state.cursor,
       field,
+      prevCatIdx,
     );
   }, [traceDisabled, config.showMindSteps, state, field]);
 

@@ -1,6 +1,14 @@
-import type { GridPreset, LavaFountainPreferences, Topology } from "../../engine";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components";
+import type {
+  GridPreset,
+  LavaFountainPreferences,
+  LavaFountainState,
+  Topology,
+} from "../../engine";
 
 export interface SettingsPanelProps {
+  state: LavaFountainState;
   prefs: LavaFountainPreferences;
   onSelectPreset: (preset: GridPreset, customRows?: number, customCols?: number) => void;
   onSelectTopology: (topology: Topology, wrap: boolean) => void;
@@ -23,11 +31,38 @@ const TOPOLOGIES: ReadonlyArray<{ id: Topology; label: string; desc: string }> =
 ];
 
 export function SettingsPanel({
+  state,
   prefs,
   onSelectPreset,
   onSelectTopology,
   onTogglePref,
 }: SettingsPanelProps) {
+  const activePreset = state.preset;
+  const activeRows = state.config.rows;
+  const activeCols = state.config.cols;
+  const activeTopology = state.config.topology;
+  const activeWrap = state.config.wrap;
+
+  const dimsKey = `${activeRows}x${activeCols}`;
+  const [prevDimsKey, setPrevDimsKey] = useState(dimsKey);
+  const [rowsDraft, setRowsDraft] = useState(String(activeRows));
+  const [colsDraft, setColsDraft] = useState(String(activeCols));
+
+  if (dimsKey !== prevDimsKey) {
+    setPrevDimsKey(dimsKey);
+    setRowsDraft(String(activeRows));
+    setColsDraft(String(activeCols));
+  }
+
+  const handleCustomSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const r = Math.max(2, Math.min(16, Math.trunc(Number(rowsDraft)) || activeRows));
+    const c = Math.max(2, Math.min(16, Math.trunc(Number(colsDraft)) || activeCols));
+    setRowsDraft(String(r));
+    setColsDraft(String(c));
+    onSelectPreset("custom", r, c);
+  };
+
   return (
     <div className="flex flex-col gap-5 text-sm">
       {/* Grid Size */}
@@ -35,12 +70,12 @@ export function SettingsPanel({
         <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Board Size</h3>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {PRESETS.map((p) => {
-            const active = prefs.preset === p.id;
+            const active = activePreset === p.id;
             return (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => onSelectPreset(p.id, prefs.customRows, prefs.customCols)}
+                onClick={() => onSelectPreset(p.id, activeRows, activeCols)}
                 className={`min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? "border-brand bg-brand-soft text-brand-ink"
@@ -53,19 +88,19 @@ export function SettingsPanel({
           })}
         </div>
 
-        {prefs.preset === "custom" && (
-          <div className="mt-3 flex items-center gap-3 rounded-xl border border-line bg-subtle p-3">
+        {activePreset === "custom" && (
+          <form
+            onSubmit={handleCustomSubmit}
+            className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle p-3"
+          >
             <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
               Rows
               <input
                 type="number"
                 min={2}
                 max={16}
-                value={prefs.customRows}
-                onChange={(e) => {
-                  const val = Math.max(2, Math.min(16, Number(e.target.value) || 2));
-                  onSelectPreset("custom", val, prefs.customCols);
-                }}
+                value={rowsDraft}
+                onChange={(e) => setRowsDraft(e.target.value)}
                 className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-center font-mono text-ink"
               />
             </label>
@@ -75,15 +110,15 @@ export function SettingsPanel({
                 type="number"
                 min={2}
                 max={16}
-                value={prefs.customCols}
-                onChange={(e) => {
-                  const val = Math.max(2, Math.min(16, Number(e.target.value) || 2));
-                  onSelectPreset("custom", prefs.customRows, val);
-                }}
+                value={colsDraft}
+                onChange={(e) => setColsDraft(e.target.value)}
                 className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-center font-mono text-ink"
               />
             </label>
-          </div>
+            <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
+              Apply
+            </Button>
+          </form>
         )}
       </section>
 
@@ -94,12 +129,12 @@ export function SettingsPanel({
         </h3>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {TOPOLOGIES.map((t) => {
-            const active = prefs.topology === t.id;
+            const active = activeTopology === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => onSelectTopology(t.id, prefs.wrap)}
+                onClick={() => onSelectTopology(t.id, activeWrap)}
                 className={`flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
                   active
                     ? "border-brand bg-brand-soft text-brand-ink"
@@ -122,8 +157,8 @@ export function SettingsPanel({
           </div>
           <input
             type="checkbox"
-            checked={prefs.wrap}
-            onChange={(e) => onSelectTopology(prefs.topology, e.target.checked)}
+            checked={activeWrap}
+            onChange={(e) => onSelectTopology(activeTopology, e.target.checked)}
             className="size-4 accent-brand"
           />
         </label>

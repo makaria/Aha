@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
+import { vibrate } from "@/lib/haptics";
 import {
   resolveFlagIntent,
   resolveTapIntent,
@@ -63,8 +64,12 @@ export function MineBoardCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dpr = Math.min(useDevicePixelRatio(), 2);
-  const [viewport, setViewport] = useState({ width: 640, height: 480 });
+  const [viewport, setViewport] = useState({ width: 640, height: 480, measured: false });
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
+  const framedBoardKeyRef = useRef<string | null>(null);
+  const prevViewportRef = useRef<{ width: number; height: number } | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
   const dragRef = useRef<{
     active: boolean;
     sx: number;
@@ -81,6 +86,15 @@ export function MineBoardCanvas({
     moved: false,
   });
 
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearLongPress, [clearLongPress]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -89,7 +103,9 @@ export function MineBoardCanvas({
       const w = Math.max(280, Math.floor(rect.width));
       const h = Math.max(320, Math.min(540, Math.floor(w * 0.72)));
       setViewport((prev) =>
-        prev.width === w && prev.height === h ? prev : { width: w, height: h },
+        prev.measured && prev.width === w && prev.height === h
+          ? prev
+          : { width: w, height: h, measured: true },
       );
     };
     update();
@@ -113,20 +129,23 @@ export function MineBoardCanvas({
   }, [cols, rows, viewport.width, viewport.height]);
 
   useEffect(() => {
-    fitBoard();
-  }, [state.seed, rows, cols, fitBoard]);
-
-  // Size backing bitmap only when viewport/DPR changes
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const pw = Math.floor(viewport.width * dpr);
-    const ph = Math.floor(viewport.height * dpr);
-    if (canvas.width !== pw || canvas.height !== ph) {
-      canvas.width = pw;
-      canvas.height = ph;
+    if (!viewport.measured) return;
+    const boardKey = `${state.seed}:${rows}x${cols}`;
+    if (framedBoardKeyRef.current !== boardKey) {
+      framedBoardKeyRef.current = boardKey;
+      prevViewportRef.current = { width: viewport.width, height: viewport.height };
+      fitBoard();
+      return;
     }
-  }, [viewport.width, viewport.height, dpr]);
+
+    const prev = prevViewportRef.current;
+    if (prev && (prev.width !== viewport.width || prev.height !== viewport.height)) {
+      const dx = (viewport.width - prev.width) / 2;
+      const dy = (viewport.height - prev.height) / 2;
+      prevViewportRef.current = { width: viewport.width, height: viewport.height };
+      setCamera((c) => ({ ...c, x: c.x + dx, y: c.y + dy }));
+    }
+  }, [state.seed, rows, cols, viewport.measured, viewport.width, viewport.height, fitBoard]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -176,7 +195,8 @@ export function MineBoardCanvas({
           const isMine = mines[idx] === 1;
           const isDet = idx === explodedIdx;
 
-          let fill = isRev || (status === "lose" && isMine) ? openBg : coverBg;
+          const isWrongFlag = status === "lose" && isFlg && !isMine;
+          let fill = isRev || (status === "lose" && isMine && !isFlg) ? openBg : coverBg;
           if (isDet) fill = "#dc2626";
           else if (showDeduced && !isRev && !isFlg && analysis?.safeCells.has(idx)) {
             fill = isDark ? "#14532d" : "#dcfce7";
@@ -209,6 +229,16 @@ export function MineBoardCanvas({
             ctx.lineTo(px + 10, py + 15);
             ctx.closePath();
             ctx.fill();
+            if (isWrongFlag) {
+              ctx.strokeStyle = isDark ? "#f87171" : "#dc2626";
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.moveTo(px + 5, py + 5);
+              ctx.lineTo(px + CELL_SIZE - 5, py + CELL_SIZE - 5);
+              ctx.moveTo(px + CELL_SIZE - 5, py + 5);
+              ctx.lineTo(px + 5, py + CELL_SIZE - 5);
+              ctx.stroke();
+            }
           } else if (isRev && counts[idx] > 0) {
             ctx.font = "700 14px ui-monospace, monospace";
             ctx.fillStyle = nums[counts[idx]];
@@ -270,9 +300,11 @@ export function MineBoardCanvas({
     <div ref={containerRef} className="relative w-full">
       <canvas
         ref={canvasRef}
-        style={{ width: viewport.width, height: viewport.height }}
+        style={{ height: viewport.height }}
         onContextMenu={(e) => e.preventDefault()}
         onPointerDown={(e) => {
+          clearLongPress();
+          longPressFiredRef.current = false;
           if (e.button === 2) {
             const idx = hitCell(e.clientX, e.clientY);
             if (idx !== null && resolveFlagIntent(state, idx)) onFlag(idx);
@@ -287,20 +319,40 @@ export function MineBoardCanvas({
             moved: false,
           };
           e.currentTarget.setPointerCapture(e.pointerId);
+
+          if (e.pointerType === "touch" && status !== "win" && status !== "lose") {
+            const idx = hitCell(e.clientX, e.clientY);
+            if (idx !== null && resolveFlagIntent(state, idx)) {
+              longPressTimerRef.current = window.setTimeout(() => {
+                longPressFiredRef.current = true;
+                dragRef.current.active = false;
+                vibrate(12);
+                onFlag(idx);
+              }, 280);
+            }
+          }
         }}
         onPointerMove={(e) => {
           const d = dragRef.current;
           if (!d.active) return;
           const dx = e.clientX - d.sx;
           const dy = e.clientY - d.sy;
-          if (Math.hypot(dx, dy) > 6) d.moved = true;
+          if (Math.hypot(dx, dy) > 6) {
+            d.moved = true;
+            clearLongPress();
+          }
           if (d.moved) {
             setCamera((prev) => ({ ...prev, x: d.cx + dx, y: d.cy + dy }));
           }
         }}
         onPointerUp={(e) => {
+          clearLongPress();
           const d = dragRef.current;
           dragRef.current.active = false;
+          if (longPressFiredRef.current) {
+            longPressFiredRef.current = false;
+            return;
+          }
           if (!d.moved && e.button === 0) {
             const idx = hitCell(e.clientX, e.clientY);
             if (idx === null) return;
@@ -309,6 +361,15 @@ export function MineBoardCanvas({
             else if (action === "flag") onFlag(idx);
             else if (action === "chord") onChord(idx);
           }
+        }}
+        onPointerCancel={() => {
+          clearLongPress();
+          dragRef.current.active = false;
+          longPressFiredRef.current = false;
+        }}
+        onLostPointerCapture={() => {
+          clearLongPress();
+          dragRef.current.active = false;
         }}
         className="block w-full cursor-pointer rounded-xl border border-line bg-subtle touch-none"
       />

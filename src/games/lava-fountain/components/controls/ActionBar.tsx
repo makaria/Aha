@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components";
 import { useShare } from "@/hooks/useShare";
 import { cn } from "@/lib";
@@ -46,7 +46,23 @@ export function ActionBar({
   const [saveOpen, setSaveOpen] = useState(false);
   const [boardName, setBoardName] = useState("");
   const [justSaved, setJustSaved] = useState(false);
+  const justSavedTimerRef = useRef<number | null>(null);
   const shareState = useShare<"summary">(getShareSummary);
+
+  const boardIdentity = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.dailyDate ?? ""}`;
+  const [prevIdentity, setPrevIdentity] = useState(boardIdentity);
+  if (boardIdentity !== prevIdentity) {
+    setPrevIdentity(boardIdentity);
+    if (saveOpen) setSaveOpen(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+    };
+  }, []);
 
   const optimalCount = solverResult?.optimalSolutions.length ?? 0;
   const optimalLabel =
@@ -70,7 +86,13 @@ export function ActionBar({
     onSaveForgedBoard(boardName);
     setSaveOpen(false);
     setJustSaved(true);
-    setTimeout(() => setJustSaved(false), 1800);
+    if (justSavedTimerRef.current !== null) {
+      window.clearTimeout(justSavedTimerRef.current);
+    }
+    justSavedTimerRef.current = window.setTimeout(() => {
+      setJustSaved(false);
+      justSavedTimerRef.current = null;
+    }, 1800);
   };
 
   return (
@@ -165,7 +187,7 @@ export function ActionBar({
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={state.moves.length === 0}
+                disabled={state.moves.length === 0 || state.status === "won"}
                 onClick={onUndo}
                 title="Undo last move (Shortcut: Z)"
               >
@@ -251,7 +273,12 @@ export function ActionBar({
             maxLength={48}
             className="min-w-0 flex-1 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"
           />
-          <Button type="submit" variant="primary" className="h-7 px-2.5 py-0 text-xs">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!canSave}
+            className="h-7 px-2.5 py-0 text-xs"
+          >
             Save Board
           </Button>
           <Button

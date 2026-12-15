@@ -134,6 +134,11 @@ export function CatSprite({
   const hopKey = hop?.key ?? null;
   const escaping = status === "lose";
   const [anim, setAnim] = useState<{ key: string; frame: number } | null>(null);
+  const [prevHopKey, setPrevHopKey] = useState<string | null>(hopKey);
+  if (hopKey !== prevHopKey) {
+    setPrevHopKey(hopKey);
+    if (anim !== null) setAnim(null);
+  }
 
   useEffect(() => {
     if (hopKey === null) return;

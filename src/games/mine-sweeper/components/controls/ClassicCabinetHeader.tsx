@@ -174,6 +174,7 @@ export function ClassicCabinetHeader({
       <SmileyButton status={status} onReset={onReset} />
 
       <CabinetTimer
+        key={timerKey}
         status={status}
         elapsedMs={elapsedMs}
         getCurrentElapsedMs={getCurrentElapsedMs}

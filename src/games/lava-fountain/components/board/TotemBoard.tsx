@@ -114,6 +114,12 @@ export function TotemBoard({
   const isInteractive = isForge || status !== "won";
   const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const hoverResetKey = `${rows}x${cols}:${config.topology}:${config.wrap}:${showHoverFootprint}`;
+  const [prevHoverResetKey, setPrevHoverResetKey] = useState(hoverResetKey);
+  if (hoverResetKey !== prevHoverResetKey) {
+    setPrevHoverResetKey(hoverResetKey);
+    if (hoveredIdx !== null) setHoveredIdx(null);
+  }
 
   useEffect(() => {
     const total = rows * cols;
@@ -167,15 +173,17 @@ export function TotemBoard({
       <div
         role="grid"
         aria-label={`Lava Fountain ${rows} by ${cols} totem board`}
-        className="grid w-full max-w-[min(92vw,500px)] select-none"
+        className="grid max-w-[min(92vw,500px)] select-none"
         style={{
+          width: `min(100%, calc(min(60dvh, 500px) * ${cols} / ${rows}))`,
           aspectRatio: `${cols} / ${rows}`,
           maxHeight: "min(60dvh, 500px)",
           gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
           gap: dense ? "3px" : "6px",
         }}
         onContextMenu={(e) => e.preventDefault()}
-        onPointerDown={() => {
+        onPointerDown={(e) => {
+          if (e.pointerType === "touch") setHoveredIdx(null);
           if (getSoundEnabled()) unlockAudioContext();
         }}
         onMouseLeave={showHoverFootprint ? () => setHoveredIdx(null) : undefined}

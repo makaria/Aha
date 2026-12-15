@@ -102,6 +102,11 @@ export function MineBoardGrid({
     () => Math.floor(rows / 2) * cols + Math.floor(cols / 2),
   );
   const [pressedCells, setPressedCells] = useState<Set<number>>(() => new Set());
+  const [prevSeed, setPrevSeed] = useState(state.seed);
+  if (state.seed !== prevSeed) {
+    setPrevSeed(state.seed);
+    if (pressedCells.size > 0) setPressedCells(new Set());
+  }
 
   // Reset horizontal/vertical board scroll whenever dimensions or seed change (e.g. New Game or preset switch).
   useEffect(() => {
@@ -114,12 +119,16 @@ export function MineBoardGrid({
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
   const chordPendingRef = useRef<number | null>(null);
+  const pressOriginIdxRef = useRef<number | null>(null);
+  const suppressNextLeftUpRef = useRef(false);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
   const clearLongPress = useCallback(() => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
     }
+    touchStartPosRef.current = null;
   }, []);
 
   useEffect(() => clearLongPress, [clearLongPress]);
@@ -128,11 +137,19 @@ export function MineBoardGrid({
     onPressingChange?.(pressedCells.size > 0);
   }, [pressedCells.size, onPressingChange]);
 
+  useEffect(() => {
+    return () => {
+      onPressingChange?.(false);
+    };
+  }, [onPressingChange]);
+
   // Reset pressed state if pointer is released anywhere outside the board.
   useEffect(() => {
     const clear = () => {
       setPressedCells((prev) => (prev.size > 0 ? new Set() : prev));
       chordPendingRef.current = null;
+      pressOriginIdxRef.current = null;
+      suppressNextLeftUpRef.current = false;
       clearLongPress();
     };
     window.addEventListener("pointerup", clear);
@@ -159,6 +176,7 @@ export function MineBoardGrid({
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>, idx: number) => {
     if (status === "win" || status === "lose") return;
     longPressFiredRef.current = false;
+    suppressNextLeftUpRef.current = false;
     clearLongPress();
 
     // Pro-grade instant right-click flagging on pointerdown (desktop mouse)
@@ -169,6 +187,7 @@ export function MineBoardGrid({
       } else if (e.buttons === 3) {
         // Left+Right simultaneous chord preview
         chordPendingRef.current = idx;
+        pressOriginIdxRef.current = idx;
         setPressedCells(computeChordPreview(idx));
       }
       return;
@@ -179,12 +198,14 @@ export function MineBoardGrid({
       e.preventDefault();
       if (revealed[idx] === 1 && counts[idx] > 0) {
         chordPendingRef.current = idx;
+        pressOriginIdxRef.current = idx;
         setPressedCells(computeChordPreview(idx));
       }
       return;
     }
 
     if (e.button !== 0) return;
+    pressOriginIdxRef.current = idx;
 
     // Revealed numbered tile: chord preview
     if (revealed[idx] === 1 && counts[idx] > 0) {
@@ -199,12 +220,26 @@ export function MineBoardGrid({
     }
 
     if (e.pointerType === "touch" && revealed[idx] === 0) {
+      touchStartPosRef.current = { x: e.clientX, y: e.clientY };
       longPressTimerRef.current = window.setTimeout(() => {
         longPressFiredRef.current = true;
+        pressOriginIdxRef.current = null;
+        touchStartPosRef.current = null;
         setPressedCells(new Set());
         vibrate(12);
         onFlag(idx);
       }, 280);
+    }
+  };
+
+  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType !== "touch" || !touchStartPosRef.current) return;
+    if (
+      Math.hypot(e.clientX - touchStartPosRef.current.x, e.clientY - touchStartPosRef.current.y) > 8
+    ) {
+      clearLongPress();
+      pressOriginIdxRef.current = null;
+      setPressedCells(new Set());
     }
   };
 
@@ -213,7 +248,9 @@ export function MineBoardGrid({
     if (status === "win" || status === "lose") return;
 
     const wasChord = chordPendingRef.current === idx;
+    const originIdx = pressOriginIdxRef.current;
     chordPendingRef.current = null;
+    pressOriginIdxRef.current = null;
     setPressedCells(new Set());
 
     if (longPressFiredRef.current) {
@@ -222,7 +259,17 @@ export function MineBoardGrid({
     }
 
     if (e.button === 2 && e.pointerType === "mouse") {
-      if (wasChord) onChord(idx);
+      if (wasChord) {
+        onChord(idx);
+        if ((e.buttons & 1) !== 0) {
+          suppressNextLeftUpRef.current = true;
+        }
+      }
+      return;
+    }
+
+    if (e.button === 0 && suppressNextLeftUpRef.current) {
+      suppressNextLeftUpRef.current = false;
       return;
     }
 
@@ -231,7 +278,7 @@ export function MineBoardGrid({
       return;
     }
 
-    if (e.button !== 0) return;
+    if (e.button !== 0 || originIdx !== idx) return;
 
     const action = resolveTapIntent(state, mode, idx);
     if (action === "reveal") onReveal(idx);
@@ -245,6 +292,7 @@ export function MineBoardGrid({
     y: number,
     idx: number,
   ) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     let nx = x;
     let ny = y;
     if (e.key === "ArrowRight") nx = Math.min(cols - 1, x + 1);
@@ -339,6 +387,8 @@ export function MineBoardGrid({
                   tabIndex={idx === focusIdx ? 0 : -1}
                   aria-label={ariaLabel}
                   onPointerDown={(e) => handlePointerDown(e, idx)}
+                  onPointerMove={handlePointerMove}
+                  onPointerLeave={clearLongPress}
                   onPointerUp={(e) => handlePointerUp(e, idx)}
                   onKeyDown={(e) => handleKeyDown(e, x, y, idx)}
                   onFocus={() => setFocusIdx(idx)}

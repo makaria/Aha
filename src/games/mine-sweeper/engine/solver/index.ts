@@ -194,8 +194,21 @@ export function diagnoseLoss(stateBeforeClick: MineSweeperState): LossDiagnosis 
     };
   }
 
-  const bestMineProb = analysis.hint?.probability ?? 0.5;
-  const bestSurvivalPct = Math.round((1 - bestMineProb) * 100);
+  let bestMineProb = 1.1;
+  for (const [cell, p] of analysis.probabilities) {
+    if (
+      stateBeforeClick.revealed[cell] === 0 &&
+      stateBeforeClick.flagged[cell] === 0 &&
+      p < bestMineProb
+    ) {
+      bestMineProb = p;
+    }
+  }
+  if (analysis.interiorProbability !== null && analysis.interiorProbability < bestMineProb) {
+    bestMineProb = analysis.interiorProbability;
+  }
+  const resolvedMineProb = bestMineProb <= 1 ? bestMineProb : 0.5;
+  const bestSurvivalPct = Math.round((1 - resolvedMineProb) * 100);
   return {
     wasLogicalMiss: false,
     safeCount: 0,

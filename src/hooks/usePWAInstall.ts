@@ -172,7 +172,10 @@ function bindWindowListeners() {
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
     installed = true;
-    syncLaunchMode();
+    // Only lock launch mode when running inside a standalone PWA window; never hijack a normal browser tab.
+    if (detectInstalled()) {
+      syncLaunchMode();
+    }
     notify();
     void requestPWAPersistentStorage();
   });
@@ -303,9 +306,13 @@ export function usePWAInstall() {
     const promptEvent = deferredPrompt;
     deferredPrompt = null;
     notify();
-    await promptEvent.prompt();
-    const { outcome } = await promptEvent.userChoice;
-    return outcome === "accepted";
+    try {
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      return outcome === "accepted";
+    } catch {
+      return false;
+    }
   }, []);
 
   return {

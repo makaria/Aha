@@ -127,11 +127,20 @@ export function HexBoardSvg({
   const [touchTarget, setTouchTarget] = useState<HexCoord | null>(null);
   const [touchTipVisible, setTouchTipVisible] = useState(false);
   const touchHandledRef = useRef(false);
+  const activeTouchPointerIdRef = useRef<number | null>(null);
   const touchTimerRef = useRef<number | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const touchTargetRef = useRef<HexCoord | null>(null);
   const touchStartCoordRef = useRef<HexCoord | null>(null);
   const touchTipVisibleRef = useRef(false);
+
+  const focusBoardKey = `${state.seed}:${rows}x${cols}`;
+  const [prevFocusBoardKey, setPrevFocusBoardKey] = useState(focusBoardKey);
+  if (focusBoardKey !== prevFocusBoardKey) {
+    setPrevFocusBoardKey(focusBoardKey);
+    setFocusCell({ x: Math.floor(cols / 2), y: Math.floor(rows / 2) });
+    setShowKeyboardFocus(false);
+  }
 
   useEffect(() => {
     return () => {
@@ -143,12 +152,6 @@ export function HexBoardSvg({
       }
     };
   }, []);
-
-  // Reset roving focus cleanly when a new board starts so no cell stays highlighted across games.
-  useEffect(() => {
-    setFocusCell({ x: Math.floor(cols / 2), y: Math.floor(rows / 2) });
-    setShowKeyboardFocus(false);
-  }, [state.seed, rows, cols]);
 
   const catIdx = toIndex(cat.x, cat.y, cols);
   const catPx = useMemo(() => hexToPixel(cat.x, cat.y, radius, gap), [cat.x, cat.y, radius]);
@@ -232,12 +235,14 @@ export function HexBoardSvg({
 
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     if (e.pointerType !== "touch" || status !== "playing") return;
+    if (activeTouchPointerIdRef.current !== null) return;
     if (touchTimerRef.current !== null) {
       window.clearTimeout(touchTimerRef.current);
       touchTimerRef.current = null;
     }
     clearLongPressTimer();
     e.currentTarget.setPointerCapture(e.pointerId);
+    activeTouchPointerIdRef.current = e.pointerId;
     touchHandledRef.current = true;
     const coord = resolveTouchHex(e);
     touchStartCoordRef.current = coord;
@@ -258,7 +263,14 @@ export function HexBoardSvg({
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== "touch" || !touchHandledRef.current || status !== "playing") return;
+    if (
+      e.pointerType !== "touch" ||
+      !touchHandledRef.current ||
+      activeTouchPointerIdRef.current !== e.pointerId ||
+      status !== "playing"
+    ) {
+      return;
+    }
     const coord = resolveTouchHex(e);
     touchTargetRef.current = coord;
     setTouchTarget(coord);
@@ -278,7 +290,14 @@ export function HexBoardSvg({
   };
 
   const handlePointerUp = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== "touch" || !touchHandledRef.current) return;
+    if (
+      e.pointerType !== "touch" ||
+      !touchHandledRef.current ||
+      activeTouchPointerIdRef.current !== e.pointerId
+    ) {
+      return;
+    }
+    activeTouchPointerIdRef.current = null;
     clearLongPressTimer();
     const coord = resolveTouchHex(e);
     touchStartCoordRef.current = null;
@@ -296,7 +315,15 @@ export function HexBoardSvg({
     }, 60);
   };
 
-  const handlePointerCancel = () => {
+  const handlePointerCancel = (e?: PointerEvent<SVGSVGElement>) => {
+    if (
+      e &&
+      activeTouchPointerIdRef.current !== null &&
+      activeTouchPointerIdRef.current !== e.pointerId
+    ) {
+      return;
+    }
+    activeTouchPointerIdRef.current = null;
     if (touchTimerRef.current !== null) {
       window.clearTimeout(touchTimerRef.current);
       touchTimerRef.current = null;
@@ -309,6 +336,13 @@ export function HexBoardSvg({
     setTouchTipVisible(false);
     touchHandledRef.current = false;
     onCellLeave?.();
+  };
+
+  const handleLostPointerCapture = (e: PointerEvent<SVGSVGElement>) => {
+    // Only cancel if pointerup did not already complete and clear activeTouchPointerIdRef.
+    if (activeTouchPointerIdRef.current === e.pointerId) {
+      handlePointerCancel(e);
+    }
   };
 
   const moveFocus = (nx: number, ny: number) => {
@@ -352,7 +386,7 @@ export function HexBoardSvg({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
-        onLostPointerCapture={handlePointerCancel}
+        onLostPointerCapture={handleLostPointerCapture}
       >
         <defs>
           <pattern
@@ -428,7 +462,9 @@ export function HexBoardSvg({
                     if (clickable) onCellClick(x, y);
                   }}
                   onMouseEnter={
-                    onCellHover ? () => (clickable ? onCellHover(x, y) : undefined) : undefined
+                    onCellHover
+                      ? () => (clickable ? onCellHover(x, y) : onCellLeave?.())
+                      : undefined
                   }
                   onFocus={(e) => {
                     setFocusCell({ x, y });
@@ -501,7 +537,7 @@ export function HexBoardSvg({
                       fill={isBlocked || isDark ? "#cbd5e1" : "#334155"}
                       className="cn-cell-label"
                     >
-                      {x},{y}
+                      {x + 1},{y + 1}
                     </text>
                   )}
                   {!hideCellLabelsForMindPhase1 &&

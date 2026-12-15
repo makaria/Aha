@@ -280,4 +280,55 @@ describe("pwaManager", () => {
     expect(clearedCount).toBeGreaterThanOrEqual(1);
     manager.destroy();
   });
+
+  it("clears updateAvailable and promptVisible on secondary tabs when controllerchange fires", async () => {
+    const env = createFakeSWEnv({ hasController: true });
+    const manager = createPWAManager({
+      kvStore: createInMemoryKeyValueStore(),
+      serviceWorker: env.container,
+      storage: null,
+      isOnline: () => true,
+      reload: () => {},
+    });
+
+    await manager.init("/");
+
+    const nextWorker = createFakeWorker("installing");
+    env.emitUpdateFound(nextWorker.worker);
+    nextWorker.setState("installed");
+    env.registration.installing = null;
+    env.registration.waiting = nextWorker.worker;
+    await manager.checkForUpdates("manual");
+
+    expect(manager.getSnapshot().updateAvailable).toBe(true);
+    expect(manager.getSnapshot().promptVisible).toBe(true);
+
+    // Another tab activated the waiting SW -> secondary tab sees controllerchange without userRequestedUpdate
+    env.emitControllerChange(nextWorker.worker);
+    expect(manager.getSnapshot().updateAvailable).toBe(false);
+    expect(manager.getSnapshot().promptVisible).toBe(false);
+    expect(manager.getSnapshot().updating).toBe(false);
+    manager.destroy();
+  });
+
+  it("surfaces offline checkStatus when manual check coalesces onto an in-flight auto check", async () => {
+    let online = true;
+    const env = createFakeSWEnv({ hasController: true });
+    const manager = createPWAManager({
+      kvStore: createInMemoryKeyValueStore(),
+      serviceWorker: env.container,
+      storage: null,
+      isOnline: () => online,
+      reload: () => {},
+    });
+
+    await manager.init("/");
+    online = false;
+    const autoCheck = manager.checkForUpdates("auto");
+    const manualCheck = manager.checkForUpdates("manual");
+    await Promise.all([autoCheck, manualCheck]);
+
+    expect(manager.getSnapshot().checkStatus).toBe("offline");
+    manager.destroy();
+  });
 });

@@ -1,8 +1,9 @@
-import type { SolverResult, TotemBoardConfig } from "../../engine";
+import type { GameStatus, SolverResult, TotemBoardConfig } from "../../engine";
 import type { HintOverlayMode } from "../../hooks/useLavaFountainSession";
 
 export interface TotemMindPanelProps {
   config: TotemBoardConfig;
+  status: GameStatus;
   solverResult: SolverResult | null;
   solving: boolean;
   hintMode: HintOverlayMode;
@@ -11,6 +12,7 @@ export interface TotemMindPanelProps {
 
 export function TotemMindPanel({
   config,
+  status,
   solverResult,
   solving,
   hintMode,
@@ -33,8 +35,9 @@ export function TotemMindPanel({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            disabled={status === "won"}
             onClick={() => onSelectHintMode(hintMode === "optimal" ? "off" : "optimal")}
-            className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+            className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               hintMode === "optimal"
                 ? "bg-brand text-white"
                 : "border border-line bg-subtle text-ink-secondary hover:text-ink"
@@ -70,8 +73,9 @@ export function TotemMindPanel({
           <div className="rounded-xl bg-subtle px-3 py-2">
             <div className="text-[11px] text-ink-muted">Nullity (Quiet Basis)</div>
             <div className="mt-0.5 font-mono font-semibold text-ink">
-              {solverResult.nullity} ({1 << Math.min(solverResult.nullity, 16)}
-              {solverResult.nullity > 16 ? "+" : ""} solutions)
+              {solverResult.solvable
+                ? `${solverResult.nullity} (${1 << Math.min(solverResult.nullity, 16)}${solverResult.nullity > 16 ? "+" : ""} solutions)`
+                : `${solverResult.nullity} (0 solutions)`}
             </div>
           </div>
         </div>

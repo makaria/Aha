@@ -1,3 +1,4 @@
+import { buildSearchUrl } from "@/lib/searchParams";
 import type { ChatNoirSearch } from "../search";
 import { clampGridSize, createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
 import { toIndex } from "./hex";
@@ -164,6 +165,12 @@ function buildMiniEmojiGrid(state: ChatNoirState): string {
     lines.push(rowStr);
   }
   return lines.join("\n");
+}
+
+const SEARCH_PARAM_KEYS = ["d", "s", "r", "c", "m", "t"] as const;
+
+export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string): string {
+  return buildSearchUrl(currentHref, stateToSearch(state), SEARCH_PARAM_KEYS);
 }
 
 export function formatShareSummary(state: ChatNoirState, shareUrl: string): string {

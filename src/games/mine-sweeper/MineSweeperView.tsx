@@ -6,7 +6,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
 import { cn } from "@/lib";
 import "./mine-sweeper.css";
-import { MineBoard, type MineBoardProps } from "./components/board/MineBoard";
+import { MineBoard, shouldUseCanvas, type MineBoardProps } from "./components/board/MineBoard";
 import {
   CabinetPressingProvider,
   useCabinetPressingDispatch,
@@ -174,7 +174,7 @@ export function MineSweeperView({
           <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink-secondary shadow-xs">
             {presetLabel}
           </span>
-          {config.noGuess && (
+          {state.noGuess && (
             <span className="inline-flex shrink-0 items-center rounded-full border border-brand-line bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-ink">
               No-Guess
             </span>
@@ -218,7 +218,12 @@ export function MineSweeperView({
       <div className="flex w-full flex-1 flex-col items-center gap-3">
         {/* Centerpiece: Iconic Classic Minesweeper Cabinet */}
         <CabinetPressingProvider>
-          <div className="ms-cabinet mx-auto flex w-fit max-w-full flex-col p-2 shadow-md md:-mx-2 md:max-w-[calc(100%+1rem)] lg:mx-auto lg:max-w-full lg:p-3">
+          <div
+            className={cn(
+              "ms-cabinet mx-auto flex max-w-full flex-col p-2 shadow-md md:-mx-2 md:max-w-[calc(100%+1rem)] lg:mx-auto lg:max-w-full lg:p-3",
+              shouldUseCanvas(state.rows, state.cols) ? "w-full max-w-2xl" : "w-fit",
+            )}
+          >
             <ClassicCabinetHeader
               minesLeft={minesLeft}
               elapsedMs={state.elapsedMs}
@@ -340,6 +345,7 @@ export function MineSweeperView({
         <MineSweeperReplayBar
           cursor={state.cursor}
           totalMoves={state.moves.length}
+          replayKey={`${state.seed}:${state.rows}x${state.cols}:${state.minesCount}:${state.firstClickIdx}`}
           onSeekStep={session.seek}
         />
 

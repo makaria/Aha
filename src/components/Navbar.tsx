@@ -2,11 +2,22 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { findGameByPath, GAMES, type GameMeta } from "@/config/games";
 import { versionedPublicAsset } from "@/config/publicAssets";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { OfflineMenu } from "./OfflineMenu";
 import { SoundToggleButton } from "./SoundToggleButton";
 
 export interface NavbarProps {
   lockedGame?: GameMeta;
+}
+
+function isPointerOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
+  const rect = dialog.getBoundingClientRect();
+  return (
+    e.clientX < rect.left ||
+    e.clientX > rect.right ||
+    e.clientY < rect.top ||
+    e.clientY > rect.bottom
+  );
 }
 
 const DESKTOP_LINK_BASE =
@@ -20,10 +31,16 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const drawerTitleId = useId();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const isSmUp = useMediaQuery("(min-width: 640px)");
+  const [prevPathname, setPrevPathname] = useState(pathname);
 
-  useEffect(() => {
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    if (menuOpen) setMenuOpen(false);
+  }
+  if (isSmUp && menuOpen) {
     setMenuOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -34,6 +51,30 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
       dialog.close();
     }
   }, [menuOpen]);
+
+  // Fallback light-dismiss for browsers without native `closedby="any"` (e.g. Safari).
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isPointerOutsideDialog(e, dialog);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isPointerOutsideDialog(e, dialog)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, []);
 
   if (lockedGame) {
     return (
@@ -83,9 +124,9 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
           )}
         </div>
 
-        {/* Desktop horizontal nav + Offline menu */}
-        <div className="hidden items-center gap-1.5 sm:flex">
-          <ul className="flex items-center gap-1.5">
+        {/* Desktop horizontal nav + shared Sound & Offline controls */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <ul className="hidden items-center gap-1.5 sm:flex">
             <li>
               <Link
                 to="/"
@@ -110,28 +151,22 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
               </li>
             ))}
           </ul>
-          <div className="ml-1.5 flex items-center gap-1.5 border-l border-line pl-2">
+          <div className="flex items-center gap-1.5 sm:ml-1.5 sm:border-l sm:border-line sm:pl-2">
             <SoundToggleButton />
             <OfflineMenu currentGame={currentGame} />
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Close games menu" : "Open games menu"}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:hidden"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                <path d="M3 4.5A1.5 1.5 0 014.5 3h3A1.5 1.5 0 019 4.5v3A1.5 1.5 0 017.5 9h-3A1.5 1.5 0 013 7.5v-3zm8 0A1.5 1.5 0 0112.5 3h3A1.5 1.5 0 0117 4.5v3A1.5 1.5 0 0115.5 9h-3A1.5 1.5 0 0111 7.5v-3zm-8 8A1.5 1.5 0 014.5 11h3A1.5 1.5 0 019 12.5v3A1.5 1.5 0 017.5 17h-3A1.5 1.5 0 013 15.5v-3zm8 0a1.5 1.5 0 011.5-1.5h3a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5h-3a1.5 1.5 0 01-1.5-1.5v-3z" />
+              </svg>
+              <span>Games</span>
+            </button>
           </div>
-        </div>
-
-        {/* Mobile Sound + Offline + Games menu triggers */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:hidden">
-          <SoundToggleButton />
-          <OfflineMenu currentGame={currentGame} />
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close games menu" : "Open games menu"}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
-              <path d="M3 4.5A1.5 1.5 0 014.5 3h3A1.5 1.5 0 019 4.5v3A1.5 1.5 0 017.5 9h-3A1.5 1.5 0 013 7.5v-3zm8 0A1.5 1.5 0 0112.5 3h3A1.5 1.5 0 0117 4.5v3A1.5 1.5 0 0115.5 9h-3A1.5 1.5 0 0111 7.5v-3zm-8 8A1.5 1.5 0 014.5 11h3A1.5 1.5 0 019 12.5v3A1.5 1.5 0 017.5 17h-3A1.5 1.5 0 013 15.5v-3zm8 0a1.5 1.5 0 011.5-1.5h3a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5h-3a1.5 1.5 0 01-1.5-1.5v-3z" />
-            </svg>
-            <span>Games</span>
-          </button>
         </div>
       </nav>
 

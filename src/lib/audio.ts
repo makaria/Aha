@@ -9,14 +9,15 @@ export function getAudioContext(): AudioContext | null {
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
-  if (audioCtx && !(audioCtx instanceof Ctor)) {
+  if (audioCtx && (!(audioCtx instanceof Ctor) || audioCtx.state === "closed")) {
     audioCtx = null;
   }
   if (!audioCtx) {
     audioCtx = new Ctor();
   }
-  if (audioCtx.state === "suspended") {
-    void audioCtx.resume();
+  const state = audioCtx.state as string;
+  if (state === "suspended" || state === "interrupted") {
+    void audioCtx.resume().catch(() => {});
   }
   return audioCtx;
 }
@@ -143,7 +144,11 @@ export function playAudioClip(url: string, gainPeak = 1): void {
     return;
   }
 
-  const ready = ctx.state === "suspended" ? ctx.resume().catch(() => {}) : Promise.resolve();
+  const state = ctx.state as string;
+  const ready =
+    state === "suspended" || state === "interrupted"
+      ? ctx.resume().catch(() => {})
+      : Promise.resolve();
   void Promise.all([ready, decodeAudioClip(ctx, url)])
     .then(([, buf]) => {
       if (buf) start(buf);

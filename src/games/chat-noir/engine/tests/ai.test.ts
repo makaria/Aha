@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   chooseCatMove,
+  computeEscapeField,
+  computeMinVertexCut,
   createChatNoirGame,
   evaluateCatMove,
   formatChatNoirShareMeta,
@@ -158,5 +160,21 @@ describe("chat-noir AI and enclosed survival mode", () => {
     );
     expect(freshMeta.title).toContain("Easy");
     expect(freshMeta.title).toContain("New Game");
+  });
+
+  it("computeMinVertexCut extracts a complete separating cut on open and bottleneck boards", () => {
+    const rows = 7;
+    const cols = 7;
+    const cat = { x: 3, y: 3 };
+    const blocked = new Uint8Array(rows * cols);
+    const cut = computeMinVertexCut(cat, rows, cols, blocked);
+
+    expect(cut.size).toBe(6);
+    expect(cut.cutCells).toHaveLength(6);
+
+    const testBlocked = blocked.slice();
+    for (const idx of cut.cutCells) testBlocked[idx] = 1;
+    const field = computeEscapeField(rows, cols, testBlocked);
+    expect(field.dist[toIndex(cat.x, cat.y, cols)]).toBe(Number.POSITIVE_INFINITY);
   });
 });

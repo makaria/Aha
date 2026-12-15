@@ -105,6 +105,7 @@ export function traceCatThought(
   seed = 0,
   step = 0,
   precomputedField?: EscapeField,
+  prevCatIdx?: number,
 ): CatThoughtTrace {
   const evaluation = evaluateCatMove(
     cat,
@@ -115,7 +116,7 @@ export function traceCatThought(
     seed,
     step,
     precomputedField,
-    { collectTrace: true },
+    { collectTrace: true, prevCatIdx },
   );
   const { field, chosenMove, minimaxReports } = evaluation;
   const catIdx = toIndex(cat.x, cat.y, cols);

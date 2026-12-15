@@ -12,11 +12,12 @@ import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import { TotemMindPanel } from "./components/panels/TotemMindPanel";
-import type {
-  GameMode,
-  LavaFountainSearchParams,
-  SavedForgedBoard,
-  TotemBoardConfig,
+import {
+  buildLavaFountainShareUrl,
+  type GameMode,
+  type LavaFountainSearchParams,
+  type SavedForgedBoard,
+  type TotemBoardConfig,
 } from "./engine";
 import { useLavaFountainSession } from "./hooks/useLavaFountainSession";
 import "./lava-fountain.css";
@@ -145,7 +146,6 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     solverResult,
     solving,
     activeOptimalSolution,
-    shareUrl,
     updatePrefs,
     handleToggleCell,
     handleUndo,
@@ -167,9 +167,11 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
   } = useLavaFountainSession({ urlAdapter });
 
   const getShareSummary = useCallback(() => {
+    const href = typeof window !== "undefined" ? window.location.href : "";
+    const shareUrl = buildLavaFountainShareUrl(state, href);
     const parPart = state.parMoves !== null ? ` (Par ${state.parMoves})` : "";
     return `Lava Fountain ${state.config.rows}×${state.config.cols} · ${state.moves.length} moves${parPart}\n${shareUrl}`.trim();
-  }, [state.config.rows, state.config.cols, state.moves.length, state.parMoves, shareUrl]);
+  }, [state]);
 
   useShareMeta({
     title: "Lava Fountain · Aha!",
@@ -218,6 +220,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       )}
       renderSettings={() => (
         <SettingsPanel
+          state={state}
           prefs={prefs}
           onSelectPreset={(preset, customRows, customCols) =>
             updateBoardConfig({ preset, customRows, customCols })
@@ -311,6 +314,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         {prefs.showTotemMind && (
           <TotemMindPanel
             config={state.config}
+            status={state.status}
             solverResult={solverResult}
             solving={solving}
             hintMode={hintMode}

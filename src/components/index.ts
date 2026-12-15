@@ -15,5 +15,7 @@ export { MobileBottomBar, type MobileBottomBarProps } from "./MobileBottomBar";
 export { Navbar } from "./Navbar";
 export { OfflineGameShell, type OfflineGameShellProps } from "./OfflineGameShell";
 export { PWAUpdatePrompt } from "./PWAUpdatePrompt";
+export { ReplayBar } from "./ReplayBar";
+export type { ReplayBarProps } from "./ReplayBar.types";
 export { SheetDialog, type SheetDialogProps } from "./SheetDialog";
 export { SoundToggleButton } from "./SoundToggleButton";

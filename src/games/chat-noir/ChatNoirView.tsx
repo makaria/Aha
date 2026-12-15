@@ -13,6 +13,7 @@ import { GameOverBanner } from "./components/dialogs/GameOverBanner";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import {
+  buildChatNoirShareUrl,
   computeBestMoves,
   computeDailyStreak,
   formatChatNoirShareMeta,
@@ -48,6 +49,7 @@ export function ChatNoirView({
 
   useGameShortcuts({
     z: session.undo,
+    u: session.undo,
     r: handleNewGame,
   });
 
@@ -58,7 +60,8 @@ export function ChatNoirView({
 
   const getShareText = useCallback(
     (mode: ShareMode) => {
-      const url = typeof window !== "undefined" ? window.location.href : "";
+      const href = typeof window !== "undefined" ? window.location.href : "";
+      const url = buildChatNoirShareUrl(state, href);
       return mode === "link" ? url : formatShareSummary(state, url);
     },
     [state],
@@ -125,6 +128,7 @@ export function ChatNoirView({
           <ReplayBar
             cursor={state.cursor}
             totalMoves={state.moves.length}
+            replayKey={`${state.seed}:${state.difficulty}:${state.rows}x${state.cols}`}
             canHint={state.status === "playing"}
             onUndo={session.undo}
             onHint={session.requestHint}

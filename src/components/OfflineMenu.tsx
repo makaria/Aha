@@ -70,13 +70,15 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
 
   useEffect(() => {
     if (isOfflineFile || isInstalled) return;
+    const el = popoverRef.current;
+    if (!el?.isConnected) return;
     try {
       const pendingRoute = window.sessionStorage.getItem(INSTALL_READY_KEY);
       if (pendingRoute === currentRoutePath) {
         window.sessionStorage.removeItem(INSTALL_READY_KEY);
         setShowBrowserHint(true);
         setInstallReadyAfterReload(true);
-        popoverRef.current?.showPopover?.();
+        el.showPopover?.();
       }
     } catch {
       // Ignore storage failures in restricted contexts.

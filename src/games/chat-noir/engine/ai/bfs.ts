@@ -177,7 +177,7 @@ export function tracePrimaryEscapePath(
   const { rows, cols, dist, routes } = field;
   const path: number[] = [startIndex];
   let cur = startIndex;
-  const maxSteps = rows + cols;
+  const maxSteps = rows * cols;
 
   for (let step = 0; step < maxSteps; step++) {
     const curDist = dist[cur];

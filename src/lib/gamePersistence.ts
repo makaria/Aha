@@ -29,7 +29,7 @@ export interface GamePersistenceSpec<TConfig extends object, TPayload extends ob
  * one constant in the persistence module removes the drift between the in-memory slice and the
  * IndexedDB read that previously disagreed (50 vs 100).
  */
-export const DEFAULT_HISTORY_LIMIT = 50;
+export const DEFAULT_HISTORY_LIMIT = 100;
 
 /**
  * Shared "best winning run on this board" reduction. Games express their own board-identity

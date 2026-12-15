@@ -1,11 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { GAMES } from "@/config/games";
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { usePWA } from "@/hooks/usePWA";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
+import { useShareMeta } from "@/hooks/useShareMeta";
 
 export function Home() {
-  useDocumentTitle("Aha!");
+  useShareMeta({
+    title: "Aha!",
+    description: "Small interactive algorithm games for fun.",
+  });
   const { canInstall, isInstalled, isOfflineFile, installApp } = usePWAInstall();
   const { offlineStatus } = usePWA();
 
