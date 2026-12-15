@@ -231,6 +231,24 @@ test.describe("Chat Noir E2E smoke", () => {
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(overflow).toBeLessThanOrEqual(0);
+
+      if (vp.width === 375) {
+        const cardMetrics = await page.locator('svg[role="grid"]').evaluate((svg) => {
+          const card = svg.parentElement?.parentElement;
+          const svgRect = svg.getBoundingClientRect();
+          const cardRect = card!.getBoundingClientRect();
+          return {
+            left: cardRect.left,
+            right: cardRect.right,
+            borderRadius: getComputedStyle(card!).borderRadius,
+            verticalPadding: cardRect.height - svgRect.height,
+          };
+        });
+        expect(cardMetrics.left).toBeGreaterThan(0);
+        expect(cardMetrics.right).toBeLessThan(375);
+        expect(cardMetrics.borderRadius).not.toBe("0px");
+        expect(cardMetrics.verticalPadding).toBeLessThan(48);
+      }
     }
 
     expect(errors).toEqual([]);

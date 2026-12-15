@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { createDailyGame, createRandomGame, replayFromHistory, suggestSaveName } from "../index";
+import {
+  createCampaignGame,
+  createDailyGame,
+  createRandomGame,
+  replayFromHistory,
+  seekStep,
+  suggestSaveName,
+} from "../index";
 
 describe("Lava Fountain controller", () => {
   it("replays a history record from its seed, not a fresh random board", () => {
@@ -24,6 +31,34 @@ describe("Lava Fountain controller", () => {
     const replayed = replayFromHistory(rec);
     expect(replayed.seed).toBe(12345);
     expect(replayed.initialBoard).toEqual(state.initialBoard);
+  });
+
+  it("replays recorded moveIndices at cursor 0 and preserves elapsedMs", () => {
+    const ember = createCampaignGame("spark-3x3");
+    const rec = {
+      id: 2,
+      playedAt: 0,
+      mode: ember.mode,
+      preset: ember.preset,
+      rows: ember.config.rows,
+      cols: ember.config.cols,
+      topology: ember.config.topology,
+      wrap: ember.config.wrap,
+      seed: ember.seed,
+      dailyDate: ember.dailyDate,
+      campaignId: ember.campaignId,
+      moves: 1,
+      moveIndices: [4],
+      parMoves: ember.parMoves,
+      elapsedMs: 4200,
+      won: true,
+    };
+    const replayed = replayFromHistory(rec);
+    expect(replayed.cursor).toBe(0);
+    expect(replayed.moves).toHaveLength(1);
+    expect(replayed.elapsedMs).toBe(4200);
+    expect(replayed.status).toBe("ready");
+    expect(seekStep(replayed, 1).status).toBe("won");
   });
 
   it("suggests save names from mode, forge base, and seed", () => {

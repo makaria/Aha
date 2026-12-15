@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Button, MobileBottomBar, SheetDialog } from "@/components";
+import { Button, MobileBottomBar, ReplayBar, SheetDialog } from "@/components";
 import { useShare, type SharePayload } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -12,7 +12,6 @@ import {
   useCabinetPressingDispatch,
 } from "./components/controls/CabinetPressingScope";
 import { ClassicCabinetHeader } from "./components/controls/ClassicCabinetHeader";
-import { MineSweeperReplayBar } from "./components/controls/MineSweeperReplayBar";
 import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
@@ -345,11 +344,12 @@ export function MineSweeperView({
           )}
         </div>
 
-        <MineSweeperReplayBar
+        <ReplayBar
           cursor={state.cursor}
           totalMoves={state.moves.length}
           replayKey={`${state.seed}:${state.rows}x${state.cols}:${state.minesCount}:${state.noGuess}:${state.moves[0] ?? -1}`}
           onSeekStep={session.seek}
+          className="max-w-2xl"
         />
 
         {/* Optional 3-Stage Solver Mind trace */}

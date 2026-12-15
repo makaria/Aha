@@ -13,6 +13,12 @@ body:has([data-game="chat-noir"]) {
   --aha-brand-soft: light-dark(#ecfdf5, #0b3b2c);
   --aha-brand-ink: light-dark(#047857, #34d399);
   --aha-brand-line: light-dark(#a7f3d0, #065f46);
+
+  --color-brand: var(--aha-brand);
+  --color-brand-hover: var(--aha-brand-hover);
+  --color-brand-soft: var(--aha-brand-soft);
+  --color-brand-ink: var(--aha-brand-ink);
+  --color-brand-line: var(--aha-brand-line);
 }
 
 [data-game="chat-noir"] .cn-cat-halo {

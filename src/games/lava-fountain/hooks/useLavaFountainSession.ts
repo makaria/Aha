@@ -29,6 +29,7 @@ import {
   resetSamePuzzle,
   resizeForgeBoard,
   searchEquals,
+  seekStep,
   solveLightsOutGF2,
   stateToSearch,
   suggestSaveName,
@@ -65,6 +66,7 @@ export function useLavaFountainSession({
   const [forgeBaseName, setForgeBaseName] = useState<string | null>(null);
   const [hintMode, setHintMode] = useState<HintOverlayMode>("off");
   const [hintSolutionIndex, setHintSolutionIndex] = useState(0);
+  const [replayMode, setReplayMode] = useState(false);
 
   const base = useGameSession<
     LavaFountainState,
@@ -84,6 +86,7 @@ export function useLavaFountainSession({
     onExternalSync: () => {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       setForgeBaseName(null);
     },
   });
@@ -136,6 +139,7 @@ export function useLavaFountainSession({
       const wasFire = cur.board[index] === 1;
       const next = toggleTotem(cur, index);
       if (next === cur) return;
+      setReplayMode(false);
       const soundEnabled = getSoundEnabled();
       playTotemToggleSound(wasFire, soundEnabled);
       if (cur.status !== "won" && next.status === "won") {
@@ -156,25 +160,39 @@ export function useLavaFountainSession({
     const cur = stateRef.current;
     const next = undoMove(cur);
     if (next === cur) return;
-    commitState(next, false);
+    commitState(next, true);
   }, [commitState, stateRef]);
 
   const handleRedo = useCallback(() => {
     const cur = stateRef.current;
     const next = redoMove(cur);
     if (next === cur) return;
-    if (cur.status !== "won" && next.status === "won") {
+    if (cur.finishedAt === null && next.status === "won") {
       setHintMode("off");
       setHintSolutionIndex(0);
       recordCompletedGame(next);
     }
-    commitState(next, false);
+    commitState(next, true);
   }, [commitState, recordCompletedGame, stateRef]);
+
+  const handleSeek = useCallback(
+    (step: number) => {
+      const cur = stateRef.current;
+      const next = seekStep(cur, step);
+      if (next === cur) return;
+      setHintMode("off");
+      setHintSolutionIndex(0);
+      setReplayMode(true);
+      commitState(next, true);
+    },
+    [commitState, stateRef],
+  );
 
   const handleReset = useCallback(() => {
     setHintMode("off");
+    setReplayMode(false);
     const cur = stateRef.current;
-    commitState(resetSamePuzzle(cur), cur.mode === "forge");
+    commitState(resetSamePuzzle(cur), true);
   }, [commitState, stateRef]);
 
   const startNewRandomGame = useCallback(
@@ -187,6 +205,7 @@ export function useLavaFountainSession({
     }) => {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       setForgeBaseName(null);
       const cfg = prefsRef.current;
       const nextPreset = overrides?.preset ?? cfg.preset;
@@ -231,6 +250,7 @@ export function useLavaFountainSession({
       }
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       const nextPreset = overrides.preset ?? cur.preset;
       const nextRows = overrides.customRows ?? cur.config.rows;
       const nextCols = overrides.customCols ?? cur.config.cols;
@@ -253,6 +273,7 @@ export function useLavaFountainSession({
     (boardConfig: TotemBoardConfig, board: readonly number[], suggestedName?: string) => {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       setForgeBaseName(suggestedName ?? null);
       const isSquarePreset =
         boardConfig.rows === boardConfig.cols && boardConfig.rows >= 3 && boardConfig.rows <= 7;
@@ -275,6 +296,7 @@ export function useLavaFountainSession({
     (saved: SavedForgedBoard) => {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       setForgeBaseName(null);
       commitState(createGameFromSavedBoard(saved));
     },
@@ -286,6 +308,7 @@ export function useLavaFountainSession({
       setHintMode("off");
       setHintSolutionIndex(0);
       setForgeBaseName(null);
+      setReplayMode(Boolean(rec.moveIndices?.length));
       commitState(replayFromHistory(rec));
     },
     [commitState],
@@ -389,6 +412,7 @@ export function useLavaFountainSession({
     (mode: GameMode, campaignId?: string) => {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setReplayMode(false);
       if (mode === "daily") {
         setForgeBaseName(null);
         commitState(createDailyGame());
@@ -406,6 +430,7 @@ export function useLavaFountainSession({
 
   const handlePlayFromForge = useCallback(() => {
     setHintMode("off");
+    setReplayMode(false);
     setForgeBaseName(null);
     const cur = stateRef.current;
     const next = playFromForge(cur);
@@ -456,6 +481,10 @@ export function useLavaFountainSession({
   const litCount = useMemo(() => countLitTotems(state.board), [state.board]);
 
   const dailyStreak = useMemo(() => computeDailyStreak(history), [history]);
+  const isReviewing = state.mode !== "forge" && state.cursor < state.moves.length;
+  const showReplayAction = state.mode !== "forge" && (isReviewing || replayMode);
+  const replayHighlightIdx =
+    showReplayAction && state.cursor > 0 ? state.moves[state.cursor - 1].index : null;
 
   return {
     state,
@@ -467,6 +496,8 @@ export function useLavaFountainSession({
     storageAvailable: base.storageAvailable,
     dailyStreak,
     litCount,
+    isReviewing,
+    replayHighlightIdx,
     hintMode,
     setHintMode,
     hintSolutionIndex,
@@ -477,6 +508,7 @@ export function useLavaFountainSession({
     handleToggleCell,
     handleUndo,
     handleRedo,
+    handleSeek,
     handleReset,
     startNewRandomGame,
     updateBoardConfig,

@@ -66,7 +66,8 @@ export interface LavaFountainState {
   /** Parity (0/1) of player clicks per cell on current board. */
   clickedParity: number[];
   moves: LavaFountainMove[];
-  redoStack: LavaFountainMove[];
+  /** Active step index in `moves` (0..moves.length); supports Undo/Redo and Replay scrubbing. */
+  cursor: number;
   status: GameStatus;
   parMoves: number | null;
   startedAt: number | null;
@@ -124,4 +125,8 @@ export interface LavaFountainSearchParams {
   lvl?: string;
   /** Hex-encoded bitmask of initial/forged board state (used by Forge mode or custom forged boards played in random mode). */
   b?: string;
+  /** Base64url-encoded sequence of move cell indices for replay. */
+  mv?: string;
+  /** Optional replay cursor step when reviewing an earlier move (`0 <= step < moves.length`). */
+  step?: number;
 }

@@ -2,6 +2,7 @@ import { getDailyDateString } from "@/lib/prng";
 import { buildSearchUrl } from "@/lib/searchParams";
 import { CAMPAIGN_LEVELS } from "./campaign";
 import {
+  applyMoveIndices,
   configFromPreset,
   createCampaignGame,
   createDailyGame,
@@ -10,7 +11,60 @@ import {
   playFromForge,
 } from "./game";
 import { DEFAULT_LAVA_FOUNTAIN_PREFS } from "./storage";
-import type { LavaFountainPreferences, LavaFountainSearchParams, LavaFountainState } from "./types";
+import type {
+  LavaFountainMove,
+  LavaFountainPreferences,
+  LavaFountainSearchParams,
+  LavaFountainState,
+} from "./types";
+
+const MAX_URL_MOVES = 256;
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function base64UrlToBytes(str: string): Uint8Array {
+  const padded = str
+    .replace(/-/g, "+")
+    .replace(/_/g, "/")
+    .padEnd(Math.ceil(str.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function encodeMoves(moves: readonly LavaFountainMove[]): string {
+  if (moves.length === 0) return "";
+  const bytes = new Uint8Array(moves.length);
+  for (let i = 0; i < moves.length; i++) {
+    bytes[i] = moves[i].index & 0xff;
+  }
+  return bytesToBase64Url(bytes);
+}
+
+export function decodeMoves(encoded: string, totalCells: number): number[] {
+  if (!encoded) return [];
+  try {
+    const bytes = base64UrlToBytes(encoded);
+    const moves: number[] = [];
+    for (let i = 0; i < bytes.length; i++) {
+      if (bytes[i] < totalCells) {
+        moves.push(bytes[i]);
+      }
+    }
+    return moves;
+  } catch {
+    return [];
+  }
+}
 
 export function encodeBoardHex(board: readonly number[]): string {
   let hex = "";
@@ -56,7 +110,9 @@ export function hasSearchParams(search: LavaFountainSearchParams): boolean {
     search.s !== undefined ||
     search.d !== undefined ||
     search.lvl !== undefined ||
-    search.b !== undefined
+    search.b !== undefined ||
+    search.mv !== undefined ||
+    search.step !== undefined
   );
 }
 
@@ -71,7 +127,9 @@ export function searchEquals(a: LavaFountainSearchParams, b: LavaFountainSearchP
     a.s === b.s &&
     a.d === b.d &&
     a.lvl === b.lvl &&
-    a.b === b.b
+    a.b === b.b &&
+    a.mv === b.mv &&
+    a.step === b.step
   );
 }
 
@@ -99,16 +157,35 @@ export function stateToSearch(state: LavaFountainState): LavaFountainSearchParam
   } else if (state.mode === "forge") {
     search.b = encodeBoardHex(state.board);
   }
+  if (state.mode !== "forge" && state.moves.length > 0 && state.moves.length <= MAX_URL_MOVES) {
+    search.mv = encodeMoves(state.moves);
+    if (state.cursor < state.moves.length) {
+      search.step = state.cursor;
+    }
+  }
   return search;
 }
 
-const SEARCH_PARAM_KEYS = ["m", "p", "r", "c", "t", "w", "s", "d", "lvl", "b"] as const;
+const SEARCH_PARAM_KEYS = [
+  "m",
+  "p",
+  "r",
+  "c",
+  "t",
+  "w",
+  "s",
+  "d",
+  "lvl",
+  "b",
+  "mv",
+  "step",
+] as const;
 
 export function buildLavaFountainShareUrl(state: LavaFountainState, currentHref: string): string {
   return buildSearchUrl(currentHref, stateToSearch(state), SEARCH_PARAM_KEYS);
 }
 
-function buildStateFromSearch(
+function buildBaseStateFromSearch(
   search: LavaFountainSearchParams,
   prefs: LavaFountainPreferences,
 ): LavaFountainState {
@@ -145,6 +222,20 @@ function buildStateFromSearch(
     wrap,
     seed: search.s,
   });
+}
+
+function buildStateFromSearch(
+  search: LavaFountainSearchParams,
+  prefs: LavaFountainPreferences,
+): LavaFountainState {
+  const baseState = buildBaseStateFromSearch(search, prefs);
+  if (search.m !== "forge" && search.mv) {
+    const decoded = decodeMoves(search.mv, baseState.config.rows * baseState.config.cols);
+    if (decoded.length > 0) {
+      return applyMoveIndices(baseState, decoded, { cursor: search.step });
+    }
+  }
+  return baseState;
 }
 
 /** Builds state from validated URL params, falling back to defaults for anything not specified. */

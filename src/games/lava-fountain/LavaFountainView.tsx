@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Button, GamePageFrame, SheetDialog } from "@/components";
+import { Button, GamePageFrame, ReplayBar, SheetDialog } from "@/components";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useShareMeta } from "@/hooks/useShareMeta";
@@ -140,6 +140,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     suggestedSaveName,
     storageAvailable,
     litCount,
+    replayHighlightIdx,
     hintMode,
     setHintMode,
     hintSolutionIndex,
@@ -150,6 +151,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     handleToggleCell,
     handleUndo,
     handleRedo,
+    handleSeek,
     handleReset,
     startNewRandomGame,
     updateBoardConfig,
@@ -170,7 +172,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     const href = typeof window !== "undefined" ? window.location.href : "";
     const shareUrl = buildLavaFountainShareUrl(state, href);
     const parPart = state.parMoves !== null ? ` (Par ${state.parMoves})` : "";
-    return `Lava Fountain ${state.config.rows}×${state.config.cols} · ${state.moves.length} moves${parPart}\n${shareUrl}`.trim();
+    return `Lava Fountain ${state.config.rows}×${state.config.cols} · ${state.cursor} moves${parPart}\n${shareUrl}`.trim();
   }, [state]);
 
   useShareMeta({
@@ -180,7 +182,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
 
   const liveAnnouncement =
     state.status === "won" && state.mode !== "forge"
-      ? `All totems calmed in ${state.moves.length} moves!`
+      ? `All totems calmed in ${state.cursor} moves!`
       : `${litCount} Fire totems remaining.`;
 
   return (
@@ -263,7 +265,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             <div className="lf-rune-counter lf-water-counter flex items-center gap-1.5 rounded-lg px-2.5 py-1">
               <span className="text-[10px] tracking-wide opacity-75 uppercase">Moves</span>
               <span className="font-mono font-bold tracking-wider">
-                {String(state.moves.length).padStart(2, "0")}
+                {String(state.cursor).padStart(2, "0")}
               </span>
               {state.parMoves !== null && state.mode !== "forge" && (
                 <span className="font-mono text-[10px] opacity-75">/{state.parMoves}</span>
@@ -281,6 +283,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             activeOptimalSolution={activeOptimalSolution}
             showHoverFootprint={prefs.showHoverFootprint}
             showClickParity={prefs.showClickParity}
+            replayHighlightIdx={replayHighlightIdx}
             onToggleCell={handleToggleCell}
           />
 
@@ -309,6 +312,13 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
           onRedo={handleRedo}
           onCycleOptimalHint={cycleOptimalHint}
           getShareSummary={getShareSummary}
+        />
+
+        <ReplayBar
+          cursor={state.mode === "forge" ? 0 : state.cursor}
+          totalMoves={state.mode === "forge" ? 0 : state.moves.length}
+          replayKey={`${state.mode}:${state.seed}:${state.dailyDate ?? ""}:${state.campaignId ?? ""}:${state.config.rows}x${state.config.cols}:${state.config.topology}:${state.config.wrap}:${state.moves[0]?.index ?? -1}`}
+          onSeekStep={handleSeek}
         />
 
         {prefs.showTotemMind && (

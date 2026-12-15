@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  createCampaignGame,
+  createDailyGame,
   createForgeGame,
   decodeBoardHex,
+  decodeMoves,
   encodeBoardHex,
+  encodeMoves,
   gameFromConfig,
   gameFromSearch,
   hasSearchParams,
   searchEquals,
+  seekStep,
   stateToSearch,
+  toggleTotem,
 } from "../index";
 
 describe("Lava Fountain serialization & URL codec", () => {
@@ -81,5 +87,36 @@ describe("Lava Fountain serialization & URL codec", () => {
     const state = gameFromSearch({ m: "random", p: "5x5", b: "0000000" });
     expect(state.status).toBe("ready");
     expect(state.initialBoard.some((cell) => cell === 1)).toBe(true);
+  });
+
+  it("round-trips move timelines (mv & step) across random, daily, and campaign modes", () => {
+    const baseRandom = gameFromSearch({ m: "random", p: "5x5", s: 9876 });
+    const afterTwo = toggleTotem(toggleTotem(baseRandom, 0), 12);
+    const scrubbedRandom = seekStep(afterTwo, 1);
+
+    const encoded = encodeMoves(scrubbedRandom.moves);
+    expect(decodeMoves(encoded, 25)).toEqual([0, 12]);
+
+    const randomSearch = stateToSearch(scrubbedRandom);
+    expect(randomSearch.mv).toBe(encoded);
+    expect(randomSearch.step).toBe(1);
+
+    const randomRt = gameFromSearch(randomSearch);
+    expect(randomRt.cursor).toBe(1);
+    expect(randomRt.moves.map((m) => m.index)).toEqual([0, 12]);
+    expect(randomRt.board).toEqual(scrubbedRandom.board);
+
+    const daily = toggleTotem(createDailyGame("2026-12-10"), 6);
+    const dailyRt = gameFromSearch(stateToSearch(daily));
+    expect(dailyRt.mode).toBe("daily");
+    expect(dailyRt.cursor).toBe(1);
+    expect(dailyRt.board).toEqual(daily.board);
+
+    const campaign = seekStep(toggleTotem(createCampaignGame("spark-3x3"), 4), 0);
+    const campaignRt = gameFromSearch(stateToSearch(campaign));
+    expect(campaignRt.mode).toBe("campaign");
+    expect(campaignRt.cursor).toBe(0);
+    expect(campaignRt.moves.map((m) => m.index)).toEqual([4]);
+    expect(seekStep(campaignRt, 1).status).toBe("won");
   });
 });

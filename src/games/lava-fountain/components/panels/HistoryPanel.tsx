@@ -81,7 +81,9 @@ export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryP
                     {(item.elapsedMs / 1000).toFixed(1)}s
                   </div>
                 </div>
-                {item.mode === "random" && item.seed > 0 && (
+                {(item.mode === "daily" ||
+                  (item.mode === "campaign" && Boolean(item.campaignId)) ||
+                  (item.mode === "random" && (item.seed > 0 || Boolean(item.boardHex)))) && (
                   <Button
                     variant="secondary"
                     className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"

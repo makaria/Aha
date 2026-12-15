@@ -21,6 +21,7 @@ export interface ChatNoirPlayColumnProps {
   thoughtTrace: CatThoughtTrace | null;
   hintCellIdx: number | null;
   onCellClick: (x: number, y: number) => void;
+  actionBar: ReactNode;
   replayBar: ReactNode;
   gameOverBanner: ReactNode;
 }
@@ -37,7 +38,7 @@ function ChatNoirBoardStage({
   hintCellIdx,
   onCellClick,
   children,
-}: Omit<ChatNoirPlayColumnProps, "replayBar" | "gameOverBanner"> & {
+}: Omit<ChatNoirPlayColumnProps, "actionBar" | "replayBar" | "gameOverBanner"> & {
   mindPhase: MindPhase;
   children: ReactNode;
 }) {
@@ -62,7 +63,7 @@ function ChatNoirBoardStage({
   const handleCellLeave = useCallback(() => setHover(null), []);
 
   return (
-    <div className="relative -mx-3 flex flex-1 items-center justify-center border-y border-line bg-surface p-1 sm:mx-0 sm:rounded-2xl sm:border sm:p-4 sm:shadow-xs">
+    <div className="relative flex items-center justify-center rounded-2xl border border-line bg-surface px-2 py-2 shadow-xs sm:p-4">
       <HexBoard
         state={state}
         config={config}
@@ -98,6 +99,7 @@ export function ChatNoirPlayColumn({
   thoughtTrace,
   hintCellIdx,
   onCellClick,
+  actionBar,
   replayBar,
   gameOverBanner,
 }: ChatNoirPlayColumnProps) {
@@ -119,6 +121,8 @@ export function ChatNoirPlayColumn({
       >
         {gameOverBanner}
       </ChatNoirBoardStage>
+
+      {actionBar}
 
       {replayBar}
 

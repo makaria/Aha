@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { GamePageFrame } from "@/components";
+import { GamePageFrame, ReplayBar } from "@/components";
 import type { ShareMode } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -7,7 +7,7 @@ import { useShareMeta } from "@/hooks/useShareMeta";
 import "./chat-noir.css";
 import { shouldUseCanvas } from "./components/board/boardModel";
 import { ChatNoirPlayColumn } from "./components/board/ChatNoirPlayColumn";
-import { ReplayBar } from "./components/controls/ReplayBar";
+import { ActionBar } from "./components/controls/ActionBar";
 import { TopBar } from "./components/controls/TopBar";
 import { GameOverBanner } from "./components/dialogs/GameOverBanner";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
@@ -124,16 +124,24 @@ export function ChatNoirView({
         thoughtTrace={session.thoughtTrace}
         hintCellIdx={session.hintCellIdx}
         onCellClick={session.playCell}
+        actionBar={
+          <ActionBar
+            cursor={state.cursor}
+            totalMoves={state.moves.length}
+            status={state.status}
+            canHint={state.status === "playing"}
+            onUndo={session.undo}
+            onHint={session.requestHint}
+            getShareText={getShareText}
+          />
+        }
         replayBar={
           <ReplayBar
             cursor={state.cursor}
             totalMoves={state.moves.length}
             replayKey={`${state.seed}:${state.difficulty}:${state.rows}x${state.cols}`}
-            canHint={state.status === "playing"}
-            onUndo={session.undo}
-            onHint={session.requestHint}
+            stepIntervalMs={320}
             onSeekStep={session.seek}
-            getShareText={getShareText}
           />
         }
         gameOverBanner={

@@ -1,5 +1,6 @@
 import { createGamePersistence, type PersistenceAdapter } from "@/lib/gamePersistence";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
+import { encodeBoardHex } from "./serialization";
 import type {
   GameMode,
   GridPreset,
@@ -31,6 +32,8 @@ export interface LavaFountainHistoryPayload {
   dailyDate: string | null;
   campaignId: string | null;
   moves: number;
+  moveIndices?: number[];
+  boardHex?: string;
   parMoves: number | null;
   elapsedMs: number;
   won: boolean;
@@ -68,7 +71,12 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
       seed: state.seed,
       dailyDate: state.dailyDate,
       campaignId: state.campaignId,
-      moves: state.moves.length,
+      moves: state.cursor,
+      moveIndices: state.moves.slice(0, state.cursor).map((m) => m.index),
+      boardHex:
+        state.mode === "random" && state.seed === 0
+          ? encodeBoardHex(state.initialBoard)
+          : undefined,
       parMoves: state.parMoves,
       elapsedMs: state.elapsedMs,
       won: true,

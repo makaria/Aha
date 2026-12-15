@@ -17,6 +17,7 @@ export interface TotemBoardProps {
   activeOptimalSolution: readonly number[] | null;
   showHoverFootprint: boolean;
   showClickParity: boolean;
+  replayHighlightIdx?: number | null;
   onToggleCell: (index: number) => void;
 }
 
@@ -26,6 +27,7 @@ interface TotemCellProps {
   col: number;
   isFire: boolean;
   isHint: boolean;
+  isReplayStep: boolean;
   inFootprint: boolean;
   hasParityDot: boolean;
   isInteractive: boolean;
@@ -42,6 +44,7 @@ const TotemCell = memo(function TotemCell({
   col,
   isFire,
   isHint,
+  isReplayStep,
   inFootprint,
   hasParityDot,
   isInteractive,
@@ -61,6 +64,7 @@ const TotemCell = memo(function TotemCell({
       aria-label={`Row ${row + 1} Column ${col + 1}: ${isFire ? "Fire Totem (lit)" : "Water Totem (extinguished)"}${isHint ? ", recommended move" : ""}`}
       data-testid={`totem-${row}-${col}`}
       data-state={isFire ? "fire" : "water"}
+      data-replay-step={isReplayStep ? "true" : undefined}
       onClick={() => {
         if (isInteractive) onToggle(idx);
       }}
@@ -72,6 +76,7 @@ const TotemCell = memo(function TotemCell({
         isFire ? "lf-tile-fire" : "lf-tile-water",
         inFootprint && "lf-tile-footprint",
         isHint && "lf-tile-hint",
+        isReplayStep && "lf-tile-replay",
       )}
     >
       <img
@@ -108,6 +113,7 @@ export function TotemBoard({
   activeOptimalSolution,
   showHoverFootprint,
   showClickParity,
+  replayHighlightIdx = null,
   onToggleCell,
 }: TotemBoardProps) {
   const { rows, cols } = config;
@@ -213,6 +219,7 @@ export function TotemBoard({
                   col={c}
                   isFire={isFire}
                   isHint={isOptimalHint}
+                  isReplayStep={idx === replayHighlightIdx}
                   inFootprint={inFootprint}
                   hasParityDot={hasParityDot}
                   isInteractive={isInteractive}

@@ -359,7 +359,7 @@ export function HexBoardSvg({
   const hideCellLabelsForMindPhase1 = Boolean(thoughtTrace && mindPhase === 1);
 
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center">
+    <div className="relative flex w-full flex-col items-center justify-center">
       {touchTipVisible && touchTarget && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-medium text-white shadow-md">
           R{touchTarget.y + 1} · C{touchTarget.x + 1}
@@ -379,7 +379,7 @@ export function HexBoardSvg({
         ref={svgRef}
         role="grid"
         aria-label={`Chat Noir ${rows} by ${cols} hexagonal board`}
-        viewBox={`-12 -26 ${width + 24} ${height + 36}`}
+        viewBox={`-10 -18 ${width + 20} ${height + 28}`}
         className="max-h-[calc(100dvh-16rem)] w-full max-w-[min(100%,calc((100dvh-16rem)*1.12))] overflow-visible touch-none select-none sm:max-h-[calc(100dvh-14.5rem)] sm:max-w-[min(100%,calc((100dvh-14.5rem)*1.12))]"
         onMouseLeave={onCellLeave}
         onPointerDown={handlePointerDown}

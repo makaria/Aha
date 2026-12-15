@@ -60,15 +60,15 @@ export function TopBar({
     state.mode === "forge"
       ? `Forge · ${litCount} lit`
       : state.status === "won"
-        ? `Calmed in ${state.moves.length}m`
-        : `Fire: ${litCount} · Moves: ${state.moves.length}${state.parMoves !== null ? ` / ${state.parMoves}` : ""}`;
+        ? `Calmed in ${state.cursor}m`
+        : `Fire: ${litCount} · Moves: ${state.cursor}${state.parMoves !== null ? ` / ${state.parMoves}` : ""}`;
 
   const statusShort =
     state.mode === "forge"
       ? `Forge`
       : state.status === "won"
-        ? `Win · ${state.moves.length}m`
-        : `${litCount} Fire · ${state.moves.length}m`;
+        ? `Win · ${state.cursor}m`
+        : `${litCount} Fire · ${state.cursor}m`;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">

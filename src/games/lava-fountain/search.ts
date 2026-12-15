@@ -36,6 +36,11 @@ export function validateLavaFountainSearch(
   if (typeof search.b === "string" && /^[0-9a-fA-F]+$/.test(search.b)) {
     result.b = search.b;
   }
+  if (typeof search.mv === "string" && /^[A-Za-z0-9_-]+$/.test(search.mv)) {
+    result.mv = search.mv;
+  }
+  const step = parseOptionalNonNegInt(search.step);
+  if (step !== undefined) result.step = step;
 
   return result;
 }

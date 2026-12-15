@@ -28,7 +28,7 @@ export function GameOverBanner({
         (CAMPAIGN_LEVELS.findIndex((l) => l.id === activeLevel.id) + 1) % CAMPAIGN_LEVELS.length
       ]
     : undefined;
-  const isOptimal = state.parMoves !== null && state.moves.length <= state.parMoves;
+  const isOptimal = state.parMoves !== null && state.cursor <= state.parMoves;
 
   return (
     <div
@@ -49,7 +49,7 @@ export function GameOverBanner({
           Totems Calmed! {isOptimal ? "Optimal Par!" : ""}
         </div>
         <p className="text-[11px] opacity-85">
-          Solved in <strong>{state.moves.length}</strong> moves
+          Solved in <strong>{state.cursor}</strong> moves
           {state.parMoves !== null ? ` (Par ${state.parMoves})` : ""} ·{" "}
           {(state.elapsedMs / 1000).toFixed(1)}s
         </p>
