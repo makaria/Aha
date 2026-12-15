@@ -72,7 +72,7 @@ export {
   validateChatNoirSearch,
   type ChatNoirSearch,
 } from "./serialization";
-export { playBlockSound, playMeowSound, playWinSound } from "./sound";
+export { playBlockSound, playMeowSound, playWinSound, preloadChatNoirSounds } from "./sound";
 export {
   chatNoirPersistence,
   computeBestMoves,

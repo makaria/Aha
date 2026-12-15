@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { playBlockSound, playMeowSound, playWinSound } from "../sound";
+import { playBlockSound, playMeowSound, playWinSound, preloadChatNoirSounds } from "../sound";
 
 function createFakeAudioParam() {
   return {
@@ -9,19 +9,21 @@ function createFakeAudioParam() {
   };
 }
 
-function installFakeAudio() {
+function installFakeWebAudio() {
   const oscCalls: Array<{ type: string; started: boolean; stopped: boolean }> = [];
-  const audioInstances: Array<{
-    src: string;
-    currentTime: number;
-    play: ReturnType<typeof vi.fn>;
-  }> = [];
+  const bufferSourceCalls: Array<{ buffer: unknown; started: boolean; gain: number }> = [];
+  const audioCtor = vi.fn();
 
   class FakeAudioContext {
     currentTime = 0;
     state = "running";
     destination = {};
     resume = vi.fn(async () => {});
+
+    decodeAudioData = vi.fn(async (buf: ArrayBuffer) => ({
+      duration: 0.5,
+      byteLength: buf.byteLength,
+    }));
 
     createOscillator() {
       const rec = { type: "sine", started: false, stopped: false };
@@ -44,24 +46,53 @@ function installFakeAudio() {
       };
     }
 
-    createGain() {
-      return { gain: createFakeAudioParam(), connect: vi.fn() };
+    createBufferSource() {
+      const rec = { buffer: null as unknown, started: false, gain: 0 };
+      bufferSourceCalls.push(rec);
+      return {
+        get buffer() {
+          return rec.buffer;
+        },
+        set buffer(v: unknown) {
+          rec.buffer = v;
+        },
+        connect: vi.fn((node: { _gainValue?: number }) => {
+          if (typeof node._gainValue === "number") rec.gain = node._gainValue;
+        }),
+        start: vi.fn(() => {
+          rec.started = true;
+        }),
+      };
     }
-  }
 
-  class FakeAudio {
-    src: string;
-    currentTime = 0.5;
-    play = vi.fn(async () => {});
-    constructor(src = "") {
-      this.src = src;
-      audioInstances.push(this);
+    createGain() {
+      const node = {
+        _gainValue: 1,
+        gain: {
+          setValueAtTime: vi.fn((v: number) => {
+            node._gainValue = v;
+          }),
+          linearRampToValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+      };
+      return node;
     }
   }
 
   vi.stubGlobal("window", { AudioContext: FakeAudioContext });
-  vi.stubGlobal("Audio", FakeAudio);
-  return { oscCalls, audioInstances };
+  vi.stubGlobal("Audio", audioCtor);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+    })),
+  );
+
+  return { oscCalls, bufferSourceCalls, audioCtor };
 }
 
 describe("chat-noir sound", () => {
@@ -69,20 +100,23 @@ describe("chat-noir sound", () => {
     vi.unstubAllGlobals();
   });
 
-  it("plays block, win, and cached meow MP3 cleanly", () => {
-    const { oscCalls, audioInstances } = installFakeAudio();
+  it("plays block, win, and meow MP3 via Web Audio without HTMLAudioElement", async () => {
+    const { oscCalls, bufferSourceCalls, audioCtor } = installFakeWebAudio();
 
+    preloadChatNoirSounds();
     playBlockSound();
     playWinSound();
     playMeowSound();
+    await vi.waitFor(() => {
+      expect(bufferSourceCalls).toHaveLength(1);
+    });
+    // Second call uses synchronous cached AudioBuffer path
     playMeowSound();
 
-    expect(oscCalls.length).toBe(4);
+    expect(oscCalls).toHaveLength(4);
     expect(oscCalls.every((o) => o.started && o.stopped)).toBe(true);
-
-    expect(audioInstances).toHaveLength(1);
-    expect(audioInstances[0].src).toBeTruthy();
-    expect(audioInstances[0].currentTime).toBe(0);
-    expect(audioInstances[0].play).toHaveBeenCalledTimes(2);
+    expect(bufferSourceCalls).toHaveLength(2);
+    expect(bufferSourceCalls.every((s) => s.started && s.buffer !== null)).toBe(true);
+    expect(audioCtor).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@ import {
   playFromForge,
   playShamanTriumphSound,
   playTotemToggleSound,
+  preloadLavaSounds,
   redoMove,
   replayFromHistory,
   resetSamePuzzle,
@@ -101,6 +102,11 @@ export function useLavaFountainSession({
 
   const recordedWinRef = useRef<string | null>(null);
 
+  // Preload SFX bytes early so first click plays with zero fetch delay.
+  useEffect(() => {
+    preloadLavaSounds();
+  }, []);
+
   // Forged boards are persisted separately; hydrate them once on mount.
   useEffect(() => {
     let active = true;
@@ -123,7 +129,7 @@ export function useLavaFountainSession({
 
   const solving = false;
 
-  // Record win to IndexedDB history & play triumph chord
+  // Record win to IndexedDB history
   useEffect(() => {
     if (state.status !== "won") {
       recordedWinRef.current = null;
@@ -133,7 +139,6 @@ export function useLavaFountainSession({
     if (recordedWinRef.current === winKey) return;
     recordedWinRef.current = winKey;
     setHintMode("off");
-    playShamanTriumphSound(getSoundEnabled());
     recordCompletedGame(state);
   }, [recordCompletedGame, state]);
 
@@ -143,7 +148,11 @@ export function useLavaFountainSession({
       const wasFire = cur.board[index] === 1;
       const next = toggleTotem(cur, index);
       if (next === cur) return;
-      playTotemToggleSound(wasFire, getSoundEnabled());
+      const soundEnabled = getSoundEnabled();
+      playTotemToggleSound(wasFire, soundEnabled);
+      if (cur.status !== "won" && next.status === "won") {
+        playShamanTriumphSound(soundEnabled);
+      }
       // Forge edits change the encoded board; otherwise pushing keeps the seed shareable. The
       // URL codec is move-agnostic, so the pushed search is stable across moves and the seam
       // suppresses the echo.

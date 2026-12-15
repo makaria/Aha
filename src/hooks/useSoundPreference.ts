@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { unlockAudioContext } from "@/lib/audio";
 import { idbGetConfig, idbSetConfig } from "@/lib/idb";
 
 const SOUND_CONFIG_KEY = "app:sound-enabled";
@@ -47,6 +48,9 @@ export function getSoundEnabled(): boolean {
 
 export function setSoundEnabled(next: boolean): void {
   userOverridden = true;
+  if (next) {
+    unlockAudioContext();
+  }
   if (soundEnabled === next) return;
   soundEnabled = next;
   notify();

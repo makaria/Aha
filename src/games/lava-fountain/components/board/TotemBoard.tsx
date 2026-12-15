@@ -1,5 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import { cn } from "@/lib";
+import { unlockAudioContext } from "@/lib/audio";
 import totemFireSvg from "../../assets/totem-fire.svg";
 import totemWaterSvg from "../../assets/totem-water.svg";
 import { getCachedNeighborTable, type GameStatus, type TotemBoardConfig } from "../../engine";
@@ -173,6 +175,9 @@ export function TotemBoard({
           gap: dense ? "3px" : "6px",
         }}
         onContextMenu={(e) => e.preventDefault()}
+        onPointerDown={() => {
+          if (getSoundEnabled()) unlockAudioContext();
+        }}
         onMouseLeave={showHoverFootprint ? () => setHoveredIdx(null) : undefined}
       >
         {Array.from({ length: rows }, (_, r) => (
