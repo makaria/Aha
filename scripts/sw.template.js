@@ -6,7 +6,7 @@ const GAME_ROUTES = /* __GAME_ROUTES__ */ [];
 const PRECACHE_PREFIX = "aha-precache-";
 const PRECACHE_NAME = `${PRECACHE_PREFIX}${SW_REVISION}`;
 const RUNTIME_CACHE_NAME = "aha-runtime-v1";
-const PRECACHE_CONCURRENCY = 6;
+const PRECACHE_CONCURRENCY = 3;
 
 function normalizePath(pathname) {
   return pathname.endsWith("/") ? pathname : `${pathname}/`;
@@ -73,7 +73,9 @@ async function precacheEntry(cache, entry, scope) {
     }
   }
 
-  const response = await fetch(new Request(resolvedUrl, { cache: "reload" }));
+  const response = await fetch(
+    new Request(resolvedUrl, { cache: entry.immutable ? "default" : "reload" }),
+  );
   if (!response.ok) {
     throw new Error(`Precache failed (${response.status}) for ${entry.url}`);
   }

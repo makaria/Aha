@@ -19,6 +19,71 @@ function toPublicUrl(relPath) {
 
 const templatePath = path.join(distDir, "index.html");
 const template = await fs.readFile(templatePath, "utf8");
+const manifestPath = path.join(distDir, ".vite", "manifest.json");
+const viteManifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+
+function escapeHtml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function collectGamePreloads(manifest, slug, baseUrl, templateHtml) {
+  const entryPrefix = `src/games/${slug}/`;
+  const entryKey = Object.keys(manifest).find((key) => {
+    const chunk = manifest[key];
+    return (
+      chunk?.isDynamicEntry && (key.startsWith(entryPrefix) || chunk.src?.startsWith(entryPrefix))
+    );
+  });
+
+  if (!entryKey) {
+    throw new Error(`Missing dynamic Vite manifest entry for game "${slug}" (${entryPrefix}*)`);
+  }
+
+  const visited = new Set();
+  const jsFiles = new Set();
+  const cssFiles = new Set();
+
+  function visit(key) {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const chunk = manifest[key];
+    if (!chunk) return;
+    if (chunk.file) {
+      jsFiles.add(chunk.file);
+    }
+    for (const cssFile of chunk.css ?? []) {
+      cssFiles.add(cssFile);
+    }
+    for (const importedKey of chunk.imports ?? []) {
+      visit(importedKey);
+    }
+  }
+
+  visit(entryKey);
+
+  const tags = [];
+  for (const file of jsFiles) {
+    const href = `${baseUrl}${file}`;
+    if (!templateHtml.includes(href)) {
+      tags.push(`    <link rel="modulepreload" crossorigin href="${href}">`);
+    }
+  }
+  for (const file of cssFiles) {
+    const href = `${baseUrl}${file}`;
+    if (!templateHtml.includes(href)) {
+      tags.push(`    <link rel="stylesheet" crossorigin href="${href}">`);
+    }
+  }
+  return tags.join("\n");
+}
+
+function buildGameBootShell(game, iconUrl) {
+  return `<div class="aha-boot-shell" aria-busy="true"><img src="${escapeHtml(iconUrl)}" width="56" height="56" alt="" /><h1>${escapeHtml(game.title)}</h1><p>Loading…</p></div>`;
+}
 
 // Write a clean SPA fallback for static hosts (e.g. GitHub Pages) on non-root routes.
 const spaFallback = template.replace("<!--app-html-->", "");
@@ -33,6 +98,9 @@ const { render, GAMES } = await import(ssrEntry);
 for (const game of GAMES) {
   const routeSegment = game.to.replace(/^\//, "");
   const gameTitle = `${game.title} — Aha!`;
+  const gameIconUrl = `${normalizedBase}${versionedAssetPath(game.iconPath, assetVersions)}`;
+  const preloadTags = collectGamePreloads(viteManifest, game.slug, normalizedBase, spaFallback);
+  const gameBootShell = buildGameBootShell(game, gameIconUrl);
   const gameHtml = spaFallback
     .replace(/<title>[^<]*<\/title>/, `<title>${gameTitle}</title>`)
     .replace(
@@ -77,11 +145,16 @@ for (const game of GAMES) {
     )
     .replace(
       /<link rel="icon" type="image\/svg\+xml" href="[^"]*"\s*\/?>/,
-      `<link rel="icon" type="image/svg+xml" href="${normalizedBase}${versionedAssetPath(game.iconPath, assetVersions)}" />`,
+      `<link rel="icon" type="image/svg+xml" href="${gameIconUrl}" />`,
     )
     .replace(
       /<link rel="apple-touch-icon"(?:\s+sizes="[^"]*")?\s+href="[^"]*"\s*\/?>/,
       `<link rel="apple-touch-icon" sizes="192x192" href="${normalizedBase}${versionedAssetPath(game.appleIconPath, assetVersions)}" />`,
+    )
+    .replace("  </head>", preloadTags ? `${preloadTags}\n  </head>` : "  </head>")
+    .replace(
+      '<div id="root"></div>',
+      `<div id="root" data-boot-shell="game">${gameBootShell}</div>`,
     );
   const routeDir = path.join(distDir, routeSegment);
   await fs.mkdir(routeDir, { recursive: true });
@@ -106,7 +179,10 @@ const prerendered = template
   );
 await fs.writeFile(templatePath, prerendered, "utf8");
 
-await fs.rm(ssrDir, { recursive: true, force: true });
+await Promise.all([
+  fs.rm(ssrDir, { recursive: true, force: true }),
+  fs.rm(path.join(distDir, ".vite"), { recursive: true, force: true }),
+]);
 console.log(
   `Prerendered ${normalizedBase} -> dist/index.html (+ ${GAMES.length} game PWA shells and dist/404.html)`,
 );

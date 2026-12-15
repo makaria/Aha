@@ -155,10 +155,27 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       }
     }
     expect(rootManifest.shortcuts.map((s) => s.url)).toEqual([
-      "./Chat-Noir?launch=suite",
-      "./Mine-Sweeper?launch=suite",
-      "./Lava-Fountain?launch=suite",
+      "./Chat-Noir/?launch=suite",
+      "./Mine-Sweeper/?launch=suite",
+      "./Lava-Fountain/?launch=suite",
     ]);
+
+    for (const [slug, route] of [
+      ["chat-noir", "Chat-Noir"],
+      ["mine-sweeper", "Mine-Sweeper"],
+      ["lava-fountain", "Lava-Fountain"],
+    ] as const) {
+      const gameManifestRes = await request.get(`${baseURL}manifests/${slug}.webmanifest`);
+      expect(gameManifestRes.status()).toBe(200);
+      const gameManifest = (await gameManifestRes.json()) as {
+        id: string;
+        start_url: string;
+        scope: string;
+      };
+      expect(gameManifest.id).toBe(`../${route}`);
+      expect(gameManifest.start_url).toBe(`../${route}/`);
+      expect(gameManifest.scope).toBe(`../${route}`);
+    }
 
     await page.goto("./");
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
@@ -529,5 +546,25 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     ).toHaveCount(0);
 
     expect(errors).toEqual([]);
+  });
+
+  test("ships per-game boot shells and chunk preloads without leaking .vite metadata", async () => {
+    const distDir = path.resolve("dist");
+    await expect(fs.stat(path.join(distDir, ".vite"))).rejects.toThrow();
+
+    for (const [route, chunkPrefix] of [
+      ["Chat-Noir", "ChatNoir-"],
+      ["Mine-Sweeper", "MineSweeper-"],
+      ["Lava-Fountain", "LavaFountain-"],
+    ] as const) {
+      const html = await fs.readFile(path.join(distDir, route, "index.html"), "utf8");
+      expect(html).toContain('data-boot-shell="game"');
+      expect(html).toMatch(
+        new RegExp(`<link rel="modulepreload" crossorigin href="[^"]*${chunkPrefix}[^"]+\\.js">`),
+      );
+      expect(html).toMatch(
+        new RegExp(`<link rel="stylesheet" crossorigin href="[^"]*${chunkPrefix}[^"]+\\.css">`),
+      );
+    }
   });
 });

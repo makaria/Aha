@@ -132,6 +132,7 @@ export default defineConfig(async ({ isSsrBuild }) => {
     build: isSsrBuild
       ? undefined
       : {
+          manifest: true,
           rolldownOptions: {
             output: {
               codeSplitting: {
