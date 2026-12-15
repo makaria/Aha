@@ -11,7 +11,7 @@ import {
 } from "./board";
 import { randomSeed } from "@/lib/prng";
 import { diagnoseLoss, generateNoGuessMines } from "./solver";
-import type { CachedMineBoard, MineSweeperState, PresetId } from "./types";
+import type { CachedMineBoard, MineSweeperAction, MineSweeperState, PresetId } from "./types";
 
 export interface CreateMineSweeperOptions {
   preset?: PresetId;
@@ -62,6 +62,7 @@ export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): M
     elapsedMs: options.elapsedMs ?? 0,
     moves: [],
     cursor: 0,
+    lastAction: null,
     lossDiagnosis: null,
   };
 
@@ -138,6 +139,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
       clicks: state.clicks + 1,
       moves: nextMoves,
       cursor: nextMoves.length,
+      lastAction: { idx, kind: "reveal", revealedDelta: 1 },
       lossDiagnosis,
     };
   }
@@ -175,6 +177,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
+    lastAction: { idx, kind: "reveal", revealedDelta: added },
   };
 }
 
@@ -200,6 +203,7 @@ export function toggleFlag(state: MineSweeperState, idx: number): MineSweeperSta
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
+    lastAction: { idx, kind: wasFlagged ? "unflag" : "flag", revealedDelta: 0 },
   };
 }
 
@@ -253,6 +257,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
       clicks: state.clicks + 1,
       moves: nextMoves,
       cursor: nextMoves.length,
+      lastAction: { idx, kind: "chord", revealedDelta: 1 },
       lossDiagnosis,
     };
   }
@@ -296,6 +301,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
+    lastAction: { idx, kind: "chord", revealedDelta: added },
   };
 }
 
@@ -307,7 +313,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
  */
 export function applyMove(state: MineSweeperState, move: number): MineSweeperState {
   if (move < 0) {
-    return toggleFlag(state, -(move + 1));
+    return toggleFlag(state, -move - 1);
   }
   if (move >= 0 && move < state.revealed.length && state.revealed[move] === 1) {
     return chordCell(state, move);
@@ -421,4 +427,23 @@ export function formatExactTime(elapsedMs: number): string {
 export function formatCounterTime(elapsedMs: number): string {
   const secs = Math.min(999, Math.floor(elapsedMs / 1000));
   return String(secs).padStart(3, "0");
+}
+
+export function formatActionLabel(action: MineSweeperAction, cols: number): string {
+  const row = Math.floor(action.idx / cols) + 1;
+  const col = (action.idx % cols) + 1;
+  switch (action.kind) {
+    case "flag":
+      return `Flagged R${row}, C${col}`;
+    case "unflag":
+      return `Unflagged R${row}, C${col}`;
+    case "chord":
+      return action.revealedDelta > 0
+        ? `Chorded R${row}, C${col} (+${action.revealedDelta})`
+        : `Chorded R${row}, C${col}`;
+    case "reveal":
+      return action.revealedDelta > 1
+        ? `Revealed R${row}, C${col} (+${action.revealedDelta})`
+        : `Revealed R${row}, C${col}`;
+  }
 }

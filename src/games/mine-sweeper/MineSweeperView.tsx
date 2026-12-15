@@ -24,6 +24,7 @@ import {
   computeDailyStreak,
   computeEfficiencyPct,
   computeThreeBvPerSec,
+  formatActionLabel,
   formatExactTime,
   formatMineSweeperShareMeta,
   PRESETS,
@@ -242,6 +243,7 @@ export function MineSweeperView({
               activeHint={session.activeHint}
               showProbabilities={config.showProbabilities}
               showDeduced={config.showDeduced}
+              showReplayAction={session.showReplayAction}
               onReveal={session.reveal}
               onFlag={session.flag}
               onChord={session.chord}
@@ -314,13 +316,14 @@ export function MineSweeperView({
             {!isWin && !isLose && session.activeHint && (
               <span className="font-medium text-ink">{session.activeHint.reason}</span>
             )}
-            {!isWin && !isLose && !session.activeHint && session.isReviewing && (
+            {!isWin && !isLose && !session.activeHint && session.showReplayAction && (
               <span className="font-medium text-ink">
-                Replay step {state.cursor} of {state.moves.length} · Tap any tile to branch from
-                here
+                {state.lastAction
+                  ? `Step ${state.cursor}/${state.moves.length} · ${formatActionLabel(state.lastAction, state.cols)}${session.isReviewing ? " · Tap any tile to branch" : ""}`
+                  : `Replay ready (0/${state.moves.length}) · Press Play or step forward`}
               </span>
             )}
-            {!isWin && !isLose && !session.activeHint && !session.isReviewing && (
+            {!isWin && !isLose && !session.activeHint && !session.showReplayAction && (
               <span className="text-ink-muted">
                 {session.mode === "flag"
                   ? "Flag mode: tap any covered tile to place or remove a flag (F to switch)"
@@ -345,7 +348,7 @@ export function MineSweeperView({
         <MineSweeperReplayBar
           cursor={state.cursor}
           totalMoves={state.moves.length}
-          replayKey={`${state.seed}:${state.rows}x${state.cols}:${state.minesCount}:${state.firstClickIdx}`}
+          replayKey={`${state.seed}:${state.rows}x${state.cols}:${state.minesCount}:${state.noGuess}:${state.moves[0] ?? -1}`}
           onSeekStep={session.seek}
         />
 

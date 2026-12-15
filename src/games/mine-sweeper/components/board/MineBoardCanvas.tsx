@@ -10,6 +10,12 @@ import {
   type SolverAnalysis,
   type SolverHint,
 } from "../../engine";
+import {
+  computeBoardStepTransition,
+  createBoardStepSnapshot,
+  createInitialBoardStepTransition,
+  getAnimationBoardKey,
+} from "./boardAnimation";
 
 export interface MineBoardCanvasProps {
   state: MineSweeperState;
@@ -19,12 +25,14 @@ export interface MineBoardCanvasProps {
   activeHint: SolverHint | null;
   showProbabilities: boolean;
   showDeduced: boolean;
+  showReplayAction?: boolean;
   onReveal: (idx: number) => void;
   onFlag: (idx: number) => void;
   onChord: (idx: number) => void;
 }
 
 const CELL_SIZE = 28;
+const ANIM_DURATION_MS = 240;
 const NUM_LIGHT = [
   "",
   "#1d4ed8",
@@ -56,6 +64,7 @@ export function MineBoardCanvas({
   activeHint,
   showProbabilities,
   showDeduced,
+  showReplayAction = false,
   onReveal,
   onFlag,
   onChord,
@@ -70,6 +79,32 @@ export function MineBoardCanvas({
   const prevViewportRef = useRef<{ width: number; height: number } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
+
+  const animBoardKey = getAnimationBoardKey(state);
+  const [stepTrack, setStepTrack] = useState(() => ({
+    snapshot: createBoardStepSnapshot(state),
+    transition: createInitialBoardStepTransition(state),
+  }));
+
+  let transition = stepTrack.transition;
+  if (
+    animBoardKey !== stepTrack.snapshot.boardKey ||
+    state.cursor !== stepTrack.snapshot.cursor ||
+    state.moves !== stepTrack.snapshot.movesRef
+  ) {
+    transition = computeBoardStepTransition(
+      stepTrack.snapshot,
+      state,
+      stepTrack.transition.seq + 1,
+    );
+    setStepTrack({
+      snapshot: createBoardStepSnapshot(state),
+      transition,
+    });
+  }
+
+  const animStartRef = useRef<number | null>(null);
+  const animSeqRef = useRef<number>(-1);
   const dragRef = useRef<{
     active: boolean;
     sx: number;
@@ -153,7 +188,34 @@ export function MineBoardCanvas({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const frameId = window.requestAnimationFrame(() => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hasForwardDiff =
+      transition.revealedDelays.size > 0 ||
+      transition.newlyFlagged.size > 0 ||
+      transition.newlyUnflagged.size > 0 ||
+      transition.chordOriginIdx >= 0 ||
+      transition.justExplodedIdx >= 0;
+    const hasActiveAnim =
+      !prefersReducedMotion &&
+      transition.seq > 0 &&
+      (hasForwardDiff || (showReplayAction && transition.actionIdx >= 0));
+
+    if (animSeqRef.current !== transition.seq) {
+      animSeqRef.current = transition.seq;
+      animStartRef.current = hasActiveAnim ? performance.now() : null;
+    }
+
+    let frameId = 0;
+
+    const draw = (now: number) => {
+      const animElapsed =
+        hasActiveAnim && animStartRef.current !== null
+          ? now - animStartRef.current
+          : ANIM_DURATION_MS;
+      const animActive = hasActiveAnim && animElapsed < ANIM_DURATION_MS;
+
       const pw = Math.floor(viewport.width * dpr);
       const ph = Math.floor(viewport.height * dpr);
       if (canvas.width !== pw || canvas.height !== ph) {
@@ -180,7 +242,9 @@ export function MineBoardCanvas({
       const nums = isDark ? NUM_DARK : NUM_LIGHT;
       const coverBg = isDark ? "#334155" : "#e2e8f0";
       const openBg = isDark ? "#181c22" : "#f8fafc";
+      const pressedBg = isDark ? "#252b36" : "#c5cbd3";
       const lineCol = isDark ? "#2a313c" : "#cbd5e1";
+      const actionColor = isDark ? "#fbbf24" : "#d97706";
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -204,6 +268,20 @@ export function MineBoardCanvas({
             fill = isDark ? "#7f1d1d" : "#fee2e2";
           }
 
+          const revealDelay =
+            animActive && isRev && !isDet ? transition.revealedDelays.get(idx) : undefined;
+          const revealT =
+            revealDelay !== undefined
+              ? Math.max(0, Math.min(1, (animElapsed - revealDelay) / 160))
+              : 1;
+          const isChordFlash = animActive && transition.chordOriginIdx === idx && isRev;
+
+          if (revealDelay !== undefined && revealT < 1) {
+            fill = pressedBg;
+          } else if (isChordFlash && animElapsed < 140) {
+            fill = pressedBg;
+          }
+
           ctx.fillStyle = fill;
           ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
           ctx.strokeStyle = lineCol;
@@ -222,13 +300,22 @@ export function MineBoardCanvas({
             ctx.arc(px + CELL_SIZE / 2, py + CELL_SIZE / 2, 6, 0, Math.PI * 2);
             ctx.fill();
           } else if (isFlg) {
+            let flagScale = 1;
+            if (animActive && transition.newlyFlagged.has(idx)) {
+              const p = Math.min(1, animElapsed / 180);
+              flagScale = p < 0.65 ? 0.35 + (p / 0.65) * 0.79 : 1.14 - ((p - 0.65) / 0.35) * 0.14;
+            }
+            ctx.save();
+            ctx.translate(px + CELL_SIZE / 2, py + CELL_SIZE / 2);
+            ctx.scale(flagScale, flagScale);
             ctx.fillStyle = "#ef4444";
             ctx.beginPath();
-            ctx.moveTo(px + 10, py + 7);
-            ctx.lineTo(px + 21, py + 11);
-            ctx.lineTo(px + 10, py + 15);
+            ctx.moveTo(-4, -7);
+            ctx.lineTo(7, -3);
+            ctx.lineTo(-4, 1);
             ctx.closePath();
             ctx.fill();
+            ctx.restore();
             if (isWrongFlag) {
               ctx.strokeStyle = isDark ? "#f87171" : "#dc2626";
               ctx.lineWidth = 2;
@@ -239,10 +326,29 @@ export function MineBoardCanvas({
               ctx.lineTo(px + 5, py + CELL_SIZE - 5);
               ctx.stroke();
             }
+          } else if (animActive && transition.newlyUnflagged.has(idx)) {
+            const p = Math.min(1, animElapsed / 180);
+            ctx.save();
+            ctx.globalAlpha = 1 - p;
+            ctx.translate(px + CELL_SIZE / 2, py + CELL_SIZE / 2 - 6 * p);
+            ctx.scale(1 - 0.55 * p, 1 - 0.55 * p);
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.moveTo(-4, -7);
+            ctx.lineTo(7, -3);
+            ctx.lineTo(-4, 1);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
           } else if (isRev && counts[idx] > 0) {
+            ctx.save();
+            if (revealDelay !== undefined && revealT < 1) {
+              ctx.globalAlpha = 0.25 + 0.75 * revealT;
+            }
             ctx.font = "700 14px ui-monospace, monospace";
             ctx.fillStyle = nums[counts[idx]];
             ctx.fillText(String(counts[idx]), px + CELL_SIZE / 2, py + CELL_SIZE / 2 + 1);
+            ctx.restore();
           } else if (showProbabilities && !isRev && !isFlg) {
             const p = analysis?.probabilities.get(idx);
             if (p !== undefined) {
@@ -255,11 +361,35 @@ export function MineBoardCanvas({
               );
             }
           }
+
+          if (showReplayAction && transition.actionIdx === idx && transition.actionKind !== null) {
+            ctx.save();
+            ctx.strokeStyle = actionColor;
+            ctx.lineWidth = 2.5;
+            if (transition.actionKind === "unflag") {
+              ctx.setLineDash([4, 3]);
+            }
+            ctx.strokeRect(px + 1.5, py + 1.5, CELL_SIZE - 3, CELL_SIZE - 3);
+            if (animActive) {
+              const p = Math.min(1, animElapsed / ANIM_DURATION_MS);
+              ctx.setLineDash([]);
+              ctx.globalAlpha = (1 - p) * 0.75;
+              const inset = 6 - 4 * p;
+              ctx.lineWidth = 2;
+              ctx.strokeRect(px + inset, py + inset, CELL_SIZE - inset * 2, CELL_SIZE - inset * 2);
+            }
+            ctx.restore();
+          }
         }
       }
 
       ctx.restore();
-    });
+      if (animActive) {
+        frameId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(draw);
 
     return () => window.cancelAnimationFrame(frameId);
   }, [
@@ -277,7 +407,9 @@ export function MineBoardCanvas({
     rows,
     showDeduced,
     showProbabilities,
+    showReplayAction,
     status,
+    transition,
     viewport.height,
     viewport.width,
   ]);

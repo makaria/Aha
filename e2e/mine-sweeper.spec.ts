@@ -284,11 +284,11 @@ test.describe("Mine Sweeper E2E smoke", () => {
 
     // Scrub backwards and forwards
     await page.getByRole("button", { name: "Previous step" }).click();
-    await expect(page.getByText("1/2")).toBeVisible();
+    await expect(page.getByText("1/2", { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/[?&]t=1/);
 
     await page.getByRole("button", { name: "Next step" }).click();
-    await expect(page.getByText("2/2")).toBeVisible();
+    await expect(page.getByText("2/2", { exact: true })).toBeVisible();
     await expect(page).not.toHaveURL(/[?&]t=/);
 
     // Zero horizontal overflow with ReplayBar visible on Mobile (375px) and iPad (768px)
@@ -354,6 +354,80 @@ test.describe("Mine Sweeper E2E smoke", () => {
     // New Game resets timer to 000
     await page.getByRole("button", { name: "Start new game" }).click();
     await expect(timerLcd).toHaveText("000");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("highlights replay actions (reveal, flag, unflag), animates flags, and auto-plays from step 0", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    // Step 1: Reveal center (idx 40 = R5, C5) — live play must NOT show replay action highlight
+    await page.locator('[role="grid"] [data-cell-idx="40"]').click();
+    await expect(page.locator('[role="grid"] [data-replay-action]')).toHaveCount(0);
+
+    // Step 2: Flag a hidden cell
+    await page.getByRole("button", { name: "Flag", exact: true }).click();
+    const hiddenCell = page
+      .locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]')
+      .first();
+    const targetIdx = await hiddenCell.getAttribute("data-cell-idx");
+    expect(targetIdx).not.toBeNull();
+    await hiddenCell.click();
+
+    // Step 3: Unflag the same cell
+    await page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`).click();
+    await expect(page.getByText("3/3")).toBeVisible();
+    await expect(page.locator('[role="grid"] [data-replay-action]')).toHaveCount(0);
+
+    // Scrub back to step 1 -> highlights reveal on cell 40 and shows label
+    await page.getByRole("button", { name: "Previous step" }).click();
+    await expect(page.getByText("2/3", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Previous step" }).click();
+    await expect(page.getByText("1/3", { exact: true })).toBeVisible();
+    await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
+      "data-replay-action",
+      "reveal",
+    );
+    await expect(page.getByText(/Revealed R5, C5/)).toBeVisible();
+
+    // Step forward to flag -> highlights flag + applies .ms-flag-enter
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.getByText("2/3", { exact: true })).toBeVisible();
+    await expect(page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`)).toHaveAttribute(
+      "data-replay-action",
+      "flag",
+    );
+    await expect(
+      page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"] .ms-flag-enter`),
+    ).toHaveCount(1);
+    await expect(page.getByText(/Flagged R\d+, C\d+/)).toBeVisible();
+
+    // Step forward to unflag (final step 3/3) -> highlights unflag even at N/N
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.getByText("3/3", { exact: true })).toBeVisible();
+    await expect(page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`)).toHaveAttribute(
+      "data-replay-action",
+      "unflag",
+    );
+    await expect(page.getByText(/Unflagged R\d+, C\d+/)).toBeVisible();
+
+    // Jump to step 0 and press Play -> must advance past step 1 all the way to 3/3
+    await page.getByRole("button", { name: "First step" }).click();
+    await expect(page.getByText("0/3", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Play replay" }).click();
+    await expect(page.getByText("3/3", { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`)).toHaveAttribute(
+      "data-replay-action",
+      "unflag",
+    );
+
+    // Making a live move clears the replay action highlight
+    await page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`).click();
+    await expect(page.getByText("4/4", { exact: true })).toBeVisible();
+    await expect(page.locator('[role="grid"] [data-replay-action]')).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });

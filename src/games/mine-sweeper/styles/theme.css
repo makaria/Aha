@@ -37,6 +37,8 @@ body:has([data-game="mine-sweeper"]) {
   --ms-tile-mine: light-dark(#fecaca, #7f1d1d);
   --ms-tile-boom: light-dark(#ef4444, #dc2626);
   --ms-tile-hint: light-dark(#7c3aed, #a78bfa);
+  --ms-tile-action: light-dark(#d97706, #fbbf24);
+  --ms-tile-action-glow: light-dark(rgba(217, 119, 6, 0.28), rgba(251, 191, 36, 0.32));
 
   /* Classic 1-8 digit palette tuned for light & dark */
   --ms-num-1: light-dark(#0033cc, #60a5fa);
