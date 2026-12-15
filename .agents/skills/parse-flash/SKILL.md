@@ -49,3 +49,4 @@ Before wiring extracted animations into an app:
 
 - Keep extracted vector frame modules SSR-safe: export pure SVG path strings and instantiate/cache `Path2D` lazily inside browser-only code when rendering on Canvas.
 - Render all extracted frames onto a Playwright HTML contact sheet with origin markers to verify bounding boxes, alignment, and anchor coordinates visually.
+- When calibrating extracted SWF hop/travel animations to a target grid pitch, measure each directional sprite's actual final-frame displacement from the extracted frames rather than assuming it equals the nominal SWF grid pitch (asymmetric sprites otherwise overshoot and snap back onto the rest pose).
