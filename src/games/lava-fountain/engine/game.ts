@@ -338,7 +338,7 @@ export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainS
 }
 
 export function undoMove(state: LavaFountainState): LavaFountainState {
-  if (state.mode === "forge" || state.moves.length === 0) return state;
+  if (state.mode === "forge" || state.status === "won" || state.moves.length === 0) return state;
   const lastMove = state.moves[state.moves.length - 1];
   const nextBoard = state.board.slice();
   applyToggleInPlace(nextBoard, lastMove.index, state.config);

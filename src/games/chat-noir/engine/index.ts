@@ -61,6 +61,7 @@ export {
 export { createRng, getDailyDateString, randomSeed } from "@/lib/prng";
 export { computeDailyStreak, getDailySeed, isDailyState } from "./daily";
 export {
+  buildChatNoirShareUrl,
   decodeMoves,
   encodeMoves,
   formatChatNoirShareMeta,

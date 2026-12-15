@@ -42,6 +42,17 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: "Undo" }).click();
     await expect(targetCell).toHaveAttribute("aria-label", /, open,/);
 
+    // Both U and Z keyboard shortcuts undo a move
+    await targetCell.click();
+    await expect(targetCell).toHaveAttribute("aria-label", /blocked wall/);
+    await page.keyboard.press("u");
+    await expect(targetCell).toHaveAttribute("aria-label", /, open,/);
+
+    await targetCell.click();
+    await expect(targetCell).toHaveAttribute("aria-label", /blocked wall/);
+    await page.keyboard.press("z");
+    await expect(targetCell).toHaveAttribute("aria-label", /, open,/);
+
     const urlBeforeNew = page.url();
     await page.getByRole("button", { name: "New", exact: true }).click();
     await expect(page).not.toHaveURL(urlBeforeNew);
@@ -346,5 +357,19 @@ test.describe("Chat Noir E2E smoke", () => {
     expect(await zoomLabel.textContent()).toBe(initialZoom);
     expect(errors).toEqual([]);
     await context.close();
+  });
+
+  test("shares seed link on turn 0 before any move", async ({ page, context }) => {
+    const errors = trackRuntimeErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("Chat-Noir");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: /Copy Step Link/ }).click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/[?&]s=\d+/);
+
+    expect(errors).toEqual([]);
   });
 });

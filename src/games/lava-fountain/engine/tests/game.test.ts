@@ -77,5 +77,11 @@ describe("Lava Fountain game lifecycle", () => {
     expect(loadedSaved.mode).toBe("random");
     expect(loadedSaved.parMoves).toBe(1);
     expect(loadedSaved.initialBoard).toEqual(played.initialBoard);
+
+    // undoMove must be blocked once the puzzle is won
+    const ember = createCampaignGame("spark-3x3");
+    const wonEmber = toggleTotem(ember, 4);
+    expect(wonEmber.status).toBe("won");
+    expect(undoMove(wonEmber)).toBe(wonEmber);
   });
 });

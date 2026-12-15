@@ -76,4 +76,10 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(searchEquals({ t: "burst", w: 1 }, { t: "burst", w: 0 })).toBe(false);
     expect(searchEquals({ s: 7 }, { s: 7, d: undefined })).toBe(true);
   });
+
+  it("does not load an all-zero ?b= URL as a 0-move won game in play mode", () => {
+    const state = gameFromSearch({ m: "random", p: "5x5", b: "0000000" });
+    expect(state.status).toBe("ready");
+    expect(state.initialBoard.some((cell) => cell === 1)).toBe(true);
+  });
 });

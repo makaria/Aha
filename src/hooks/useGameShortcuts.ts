@@ -23,7 +23,13 @@ export function useGameShortcuts(keyMap: Record<string, () => void>): void {
       ) {
         return;
       }
-      if (document.querySelector("dialog:modal, :popover-open")) return;
+      if (
+        document.querySelector(
+          'dialog:modal, [popover="auto"]:popover-open, [popover=""]:popover-open',
+        )
+      ) {
+        return;
+      }
 
       const handler = keyMapRef.current[e.key.toLowerCase()];
       if (handler) {

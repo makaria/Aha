@@ -83,10 +83,12 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
 }: UseGameSessionOptions<TState, TConfig, THistory, TSearch>) {
   const { search, pushSearch } = urlAdapter;
   const hasInitialUrlParamsRef = useRef(hasSearchParams(search));
-  const lastPushedSearchRef = useRef<TSearch | null>(null);
+  const pendingPushesRef = useRef<TSearch[]>([]);
   const prevSearchRef = useRef<TSearch>(search);
   const userEditedConfigRef = useRef<Partial<TConfig>>({});
   const userCommittedStateRef = useRef(false);
+  const hydratedRef = useRef(false);
+  const configWriteChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [state, setState] = useState<TState>(() => gameFromSearch(search));
   const [config, setConfig] = useState<TConfig>(defaultConfig);
@@ -118,14 +120,30 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     onExternalSync,
   };
 
+  const enqueueConfigSave = useCallback(
+    (nextConfig: TConfig) => {
+      configWriteChainRef.current = configWriteChainRef.current
+        .then(() => persistence.saveConfig(nextConfig))
+        .catch(() => {});
+    },
+    [persistence],
+  );
+
   const commitState = useCallback(
     (next: TState, syncUrl = true) => {
       userCommittedStateRef.current = true;
       stateRef.current = next;
       setState(next);
       if (syncUrl) {
-        const nextSearch = callbacksRef.current.stateToSearch(next);
-        lastPushedSearchRef.current = nextSearch;
+        const cbs = callbacksRef.current;
+        const nextSearch = cbs.stateToSearch(next);
+        const pending = pendingPushesRef.current;
+        if (pending.length === 0 || !cbs.searchEquals(pending[pending.length - 1], nextSearch)) {
+          pending.push(nextSearch);
+          if (pending.length > 16) {
+            pending.shift();
+          }
+        }
         pushSearch(nextSearch);
       }
     },
@@ -138,12 +156,19 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     if (cbs.searchEquals(search, prevSearchRef.current)) return;
     prevSearchRef.current = search;
 
-    const wasOwn =
-      lastPushedSearchRef.current !== null && cbs.searchEquals(search, lastPushedSearchRef.current);
-    // Always consume lastPushedSearchRef so subsequent Back -> Forward to the same URL works.
-    lastPushedSearchRef.current = null;
-    if (wasOwn) return;
+    const pending = pendingPushesRef.current;
+    const matchIdx = pending.findIndex((entry) => cbs.searchEquals(search, entry));
+    if (matchIdx !== -1) {
+      pending.splice(0, matchIdx + 1);
+      return;
+    }
 
+    // If the incoming URL already matches our current in-memory state, skip external reset.
+    if (cbs.searchEquals(search, cbs.stateToSearch(stateRef.current))) {
+      return;
+    }
+
+    pendingPushesRef.current = [];
     cbs.onExternalSync?.();
     const next = cbs.hasSearchParams(search)
       ? cbs.gameFromSearch(search)
@@ -158,7 +183,10 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     void persistence.isAvailable().then(async (available) => {
       if (!active) return;
       setStorageAvailable(available);
-      if (!available) return;
+      if (!available) {
+        hydratedRef.current = true;
+        return;
+      }
 
       const [savedConfig, savedHistory] = await Promise.all([
         persistence.loadConfig(),
@@ -166,6 +194,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       ]);
       if (!active) return;
 
+      hydratedRef.current = true;
       const prevConfig = configRef.current;
       const merged: TConfig = {
         ...savedConfig,
@@ -174,6 +203,10 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       configRef.current = merged;
       setConfig(merged);
       setHistory(savedHistory);
+
+      if (Object.keys(userEditedConfigRef.current).length > 0) {
+        enqueueConfigSave(merged);
+      }
 
       if (
         shouldHydrateGameFromConfig({
@@ -192,7 +225,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     return () => {
       active = false;
     };
-  }, [persistence, historyLimit]);
+  }, [persistence, historyLimit, enqueueConfigSave]);
 
   const updateConfig = useCallback(
     (patch: Partial<TConfig>) => {
@@ -200,9 +233,11 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       const next = { ...configRef.current, ...patch };
       configRef.current = next;
       setConfig(next);
-      void persistence.saveConfig(next);
+      if (hydratedRef.current) {
+        enqueueConfigSave(next);
+      }
     },
-    [persistence],
+    [enqueueConfigSave],
   );
 
   const recordCompletedGame = useCallback(

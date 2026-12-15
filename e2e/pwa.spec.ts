@@ -399,6 +399,9 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       await page.goto("./");
       await waitForServiceWorkerReady(page);
 
+      // Single OfflineMenu instance in header at every viewport
+      await expect(page.locator("header").getByRole("button", { name: "Offline" })).toHaveCount(1);
+
       await page.locator("header").getByRole("button", { name: "Offline" }).click();
       await expect(page.locator("header [popover]:popover-open")).toBeVisible();
 
@@ -408,6 +411,15 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       expect(overflow).toBeLessThanOrEqual(0);
       await page.keyboard.press("Escape");
     }
+
+    // Opening mobile Games drawer at 375x812 and resizing to 768x1024 closes modal cleanly
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: /Open games menu/ }).click();
+    await expect(page.locator("dialog:modal")).toHaveCount(1);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.locator("dialog:modal")).toHaveCount(0);
+    await page.locator("header").getByRole("link", { name: "Chat Noir" }).click();
+    await expect(page).toHaveURL(/Chat-Noir/);
 
     expect(errors).toEqual([]);
     await context.close();

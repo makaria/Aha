@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components";
 import { cn } from "@/lib";
 import {
@@ -54,15 +54,18 @@ export function SettingsPanel({
   onToggleNoGuess,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const boardDimsKey = `${state.cols}x${state.rows}x${state.minesCount}`;
+  const [dimsKey, setDimsKey] = useState(boardDimsKey);
   const [colsInput, setColsInput] = useState(String(state.cols));
   const [rowsInput, setRowsInput] = useState(String(state.rows));
   const [minesInput, setMinesInput] = useState(String(state.minesCount));
 
-  useEffect(() => {
+  if (dimsKey !== boardDimsKey) {
+    setDimsKey(boardDimsKey);
     setColsInput(String(state.cols));
     setRowsInput(String(state.rows));
     setMinesInput(String(state.minesCount));
-  }, [state.cols, state.rows, state.minesCount]);
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -157,11 +160,11 @@ export function SettingsPanel({
         <button
           type="button"
           role="switch"
-          aria-checked={config.noGuess}
+          aria-checked={state.noGuess}
           onClick={onToggleNoGuess}
           className={cn(
             "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-            config.noGuess
+            state.noGuess
               ? "border-brand-line bg-brand-soft/60"
               : "border-line bg-surface hover:bg-subtle",
           )}
@@ -176,13 +179,13 @@ export function SettingsPanel({
             aria-hidden="true"
             className={cn(
               "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
-              config.noGuess ? "bg-brand" : "bg-line-strong",
+              state.noGuess ? "bg-brand" : "bg-line-strong",
             )}
           >
             <span
               className={cn(
                 "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform",
-                config.noGuess ? "translate-x-4.5" : "translate-x-0.5",
+                state.noGuess ? "translate-x-4.5" : "translate-x-0.5",
               )}
             />
           </span>

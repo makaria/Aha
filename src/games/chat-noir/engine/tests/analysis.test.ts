@@ -8,6 +8,7 @@ import {
   hexDistance,
   playTurn,
   toIndex,
+  traceCatThought,
 } from "../index";
 
 describe("chat-noir analysis", () => {
@@ -115,5 +116,45 @@ describe("chat-noir analysis", () => {
     const avgMs = (performance.now() - startMs) / totalHints;
     expect(wins).toBeGreaterThanOrEqual(16);
     expect(avgMs).toBeLessThan(25);
+  });
+
+  it("Hard-mode What-If Preview and traceCatThought honor prevCatIdx backtrack penalty", () => {
+    let state = createChatNoirGame({ rows: 11, cols: 11, difficulty: "hard", seed: 777 });
+    // Make one move so cursor === 1 and history[0].catBefore exists
+    const firstOpen = state.blocked.findIndex(
+      (b, idx) => b === 0 && idx !== toIndex(state.cat.x, state.cat.y, state.cols),
+    );
+    const firstCoord = fromIndex(firstOpen, state.cols);
+    state = playTurn(state, firstCoord.x, firstCoord.y);
+
+    const prevCatIdx = toIndex(
+      state.history[0].catBefore.x,
+      state.history[0].catBefore.y,
+      state.cols,
+    );
+    const field = computeEscapeField(state.rows, state.cols, state.blocked);
+    const trace = traceCatThought(
+      state.cat,
+      state.rows,
+      state.cols,
+      state.blocked,
+      "hard",
+      state.seed,
+      state.cursor,
+      field,
+      prevCatIdx,
+    );
+    expect(trace.chosenMove).not.toBeNull();
+
+    // What-If on any open cell should match actual playTurn's catAfter
+    const targetIdx = state.blocked.findIndex(
+      (b, idx) => b === 0 && idx !== toIndex(state.cat.x, state.cat.y, state.cols),
+    );
+    const targetCoord = fromIndex(targetIdx, state.cols);
+    const preview = computeWhatIfPreview(state, targetCoord);
+    const nextState = playTurn(state, targetCoord.x, targetCoord.y);
+    if (nextState.status === "playing") {
+      expect(preview?.nextCatIdx).toBe(toIndex(nextState.cat.x, nextState.cat.y, nextState.cols));
+    }
   });
 });

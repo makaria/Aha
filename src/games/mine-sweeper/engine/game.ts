@@ -22,6 +22,7 @@ export interface CreateMineSweeperOptions {
   noGuess?: boolean;
   moves?: readonly number[];
   cursor?: number;
+  elapsedMs?: number;
 }
 
 export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): MineSweeperState {
@@ -58,7 +59,7 @@ export function createMineSweeperGame(options: CreateMineSweeperOptions = {}): M
     flaggedCount: 0,
     clicks: 0,
     threeBv: 0,
-    elapsedMs: 0,
+    elapsedMs: options.elapsedMs ?? 0,
     moves: [],
     cursor: 0,
     lossDiagnosis: null,
@@ -133,6 +134,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
       revealed,
       status: "lose",
       explodedIdx: idx,
+      elapsedMs: state.cursor < state.moves.length ? 0 : state.elapsedMs,
       clicks: state.clicks + 1,
       moves: nextMoves,
       cursor: nextMoves.length,
@@ -169,6 +171,7 @@ export function revealCell(state: MineSweeperState, idx: number): MineSweeperSta
     flaggedCount: nextFlaggedCount,
     revealedCount,
     status: isWin ? "win" : "playing",
+    elapsedMs: state.cursor < state.moves.length ? 0 : state.elapsedMs,
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
@@ -193,6 +196,7 @@ export function toggleFlag(state: MineSweeperState, idx: number): MineSweeperSta
     ...state,
     flagged,
     flaggedCount: state.flaggedCount + (wasFlagged ? -1 : 1),
+    elapsedMs: state.cursor < state.moves.length ? 0 : state.elapsedMs,
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
@@ -245,6 +249,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
       revealed,
       status: "lose",
       explodedIdx: hitMineIdx,
+      elapsedMs: state.cursor < state.moves.length ? 0 : state.elapsedMs,
       clicks: state.clicks + 1,
       moves: nextMoves,
       cursor: nextMoves.length,
@@ -287,6 +292,7 @@ export function chordCell(state: MineSweeperState, idx: number): MineSweeperStat
     flaggedCount: nextFlaggedCount,
     revealedCount,
     status: isWin ? "win" : "playing",
+    elapsedMs: state.cursor < state.moves.length ? 0 : state.elapsedMs,
     clicks: state.clicks + 1,
     moves: nextMoves,
     cursor: nextMoves.length,
@@ -351,10 +357,7 @@ export function replayMineSweeperMoves(
     ...cur,
     moves: moves.slice(),
     cursor: target,
-    elapsedMs:
-      target === moves.length && (cur.status === "win" || cur.status === "lose")
-        ? base.elapsedMs
-        : 0,
+    elapsedMs: base.elapsedMs,
   };
 }
 

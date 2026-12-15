@@ -61,7 +61,7 @@ export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryP
           {history.map((item) => {
             const parText =
               item.parMoves !== null
-                ? item.moves === item.parMoves
+                ? item.moves <= item.parMoves
                   ? "Optimal!"
                   : `Par ${item.parMoves}`
                 : "";

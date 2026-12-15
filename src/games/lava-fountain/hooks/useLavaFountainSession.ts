@@ -100,7 +100,8 @@ export function useLavaFountainSession({
     clearHistory,
   } = base;
 
-  const recordedWinRef = useRef<string | null>(null);
+  const savedForgedBoardsRef = useRef(savedForgedBoards);
+  savedForgedBoardsRef.current = savedForgedBoards;
 
   // Preload SFX bytes early so first click plays with zero fetch delay.
   useEffect(() => {
@@ -129,19 +130,6 @@ export function useLavaFountainSession({
 
   const solving = false;
 
-  // Record win to IndexedDB history
-  useEffect(() => {
-    if (state.status !== "won") {
-      recordedWinRef.current = null;
-      return;
-    }
-    const winKey = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.finishedAt ?? 0}`;
-    if (recordedWinRef.current === winKey) return;
-    recordedWinRef.current = winKey;
-    setHintMode("off");
-    recordCompletedGame(state);
-  }, [recordCompletedGame, state]);
-
   const handleToggleCell = useCallback(
     (index: number) => {
       const cur = stateRef.current;
@@ -152,13 +140,16 @@ export function useLavaFountainSession({
       playTotemToggleSound(wasFire, soundEnabled);
       if (cur.status !== "won" && next.status === "won") {
         playShamanTriumphSound(soundEnabled);
+        setHintMode("off");
+        setHintSolutionIndex(0);
+        recordCompletedGame(next);
       }
       // Forge edits change the encoded board; otherwise pushing keeps the seed shareable. The
       // URL codec is move-agnostic, so the pushed search is stable across moves and the seam
       // suppresses the echo.
       commitState(next, true);
     },
-    [commitState, stateRef],
+    [commitState, recordCompletedGame, stateRef],
   );
 
   const handleUndo = useCallback(() => {
@@ -172,8 +163,13 @@ export function useLavaFountainSession({
     const cur = stateRef.current;
     const next = redoMove(cur);
     if (next === cur) return;
+    if (cur.status !== "won" && next.status === "won") {
+      setHintMode("off");
+      setHintSolutionIndex(0);
+      recordCompletedGame(next);
+    }
     commitState(next, false);
-  }, [commitState, stateRef]);
+  }, [commitState, recordCompletedGame, stateRef]);
 
   const handleReset = useCallback(() => {
     setHintMode("off");
@@ -235,12 +231,11 @@ export function useLavaFountainSession({
       }
       setHintMode("off");
       setHintSolutionIndex(0);
-      const cfg = prefsRef.current;
-      const nextPreset = overrides.preset ?? cfg.preset;
-      const nextRows = overrides.customRows ?? cfg.customRows;
-      const nextCols = overrides.customCols ?? cfg.customCols;
-      const nextTopo = overrides.topology ?? cfg.topology;
-      const nextWrap = overrides.wrap ?? cfg.wrap;
+      const nextPreset = overrides.preset ?? cur.preset;
+      const nextRows = overrides.customRows ?? cur.config.rows;
+      const nextCols = overrides.customCols ?? cur.config.cols;
+      const nextTopo = overrides.topology ?? cur.config.topology;
+      const nextWrap = overrides.wrap ?? cur.config.wrap;
       updatePrefs({
         preset: nextPreset,
         customRows: nextRows,
@@ -251,7 +246,7 @@ export function useLavaFountainSession({
       const nextConfig = configFromPreset(nextPreset, nextRows, nextCols, nextTopo, nextWrap);
       commitState(resizeForgeBoard(cur, nextConfig));
     },
-    [commitState, prefsRef, startNewRandomGame, stateRef, updatePrefs],
+    [commitState, startNewRandomGame, stateRef, updatePrefs],
   );
 
   const editBoardInForge = useCallback(
@@ -339,11 +334,10 @@ export function useLavaFountainSession({
         createdAt: Date.now(),
       };
       setForgeBaseName(name);
-      setSavedForgedBoards((prev) => {
-        const next = [entry, ...prev].slice(0, 50);
-        void persistSavedForgedBoards(next);
-        return next;
-      });
+      const next = [entry, ...savedForgedBoardsRef.current].slice(0, 50);
+      savedForgedBoardsRef.current = next;
+      setSavedForgedBoards(next);
+      void persistSavedForgedBoards(next);
     },
     [
       savedForgedBoards.length,
@@ -385,11 +379,10 @@ export function useLavaFountainSession({
   ]);
 
   const deleteSavedForgedBoard = useCallback((id: string) => {
-    setSavedForgedBoards((prev) => {
-      const next = prev.filter((item) => item.id !== id);
-      void persistSavedForgedBoards(next);
-      return next;
-    });
+    const next = savedForgedBoardsRef.current.filter((item) => item.id !== id);
+    savedForgedBoardsRef.current = next;
+    setSavedForgedBoards(next);
+    void persistSavedForgedBoards(next);
   }, []);
 
   const startMode = useCallback(
@@ -439,12 +432,13 @@ export function useLavaFountainSession({
     if (hintMode !== "optimal") {
       setHintMode("optimal");
       setHintSolutionIndex(0);
-    } else if (solverResult && solverResult.optimalSolutions.length > 1) {
-      setHintSolutionIndex((prev) => (prev + 1) % solverResult.optimalSolutions.length);
+    } else if (solverResult && hintSolutionIndex + 1 < solverResult.optimalSolutions.length) {
+      setHintSolutionIndex((prev) => prev + 1);
     } else {
       setHintMode("off");
+      setHintSolutionIndex(0);
     }
-  }, [hintMode, solverResult, state.mode, state.status]);
+  }, [hintMode, hintSolutionIndex, solverResult, state.mode, state.status]);
 
   useGameShortcuts({
     z: handleUndo,
@@ -463,11 +457,6 @@ export function useLavaFountainSession({
 
   const dailyStreak = useMemo(() => computeDailyStreak(history), [history]);
 
-  const shareUrl = useMemo(() => {
-    if (typeof window === "undefined") return "";
-    return window.location.href;
-  }, [state]);
-
   return {
     state,
     prefs,
@@ -484,7 +473,6 @@ export function useLavaFountainSession({
     solverResult,
     solving,
     activeOptimalSolution,
-    shareUrl,
     updatePrefs,
     handleToggleCell,
     handleUndo,

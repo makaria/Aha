@@ -23,5 +23,12 @@ describe("Lava Fountain topology", () => {
     forEachAffectedIndex(0, cfg2x2, (ni) => visited.push(ni));
     expect(visited).toEqual(getAffectedIndices(0, cfg2x2));
     expect(getCachedNeighborTable(cfg2x2)[0]).toEqual(getAffectedIndices(0, cfg2x2));
+
+    // Programmatic thin wrap board > 32 cells must not collide modulo 32
+    const cfg2x32: TotemBoardConfig = { rows: 2, cols: 32, topology: "cross", wrap: true };
+    const visited32: number[] = [];
+    forEachAffectedIndex(0, cfg2x32, (ni) => visited32.push(ni));
+    expect(visited32).toEqual(getAffectedIndices(0, cfg2x32));
+    expect(visited32).toContain(32);
   });
 });

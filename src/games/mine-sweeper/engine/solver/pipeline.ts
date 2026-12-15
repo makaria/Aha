@@ -136,13 +136,13 @@ export function runDeductionPass(
     mineCells.add(m);
     stage3Mines.push(m);
   }
-  if (s3.interiorProbability === 0) {
+  if (s3.interiorExact && s3.interiorProbability === 0) {
     for (const iv of ext3.interiorVars) {
       safeCells.add(iv);
       probabilities.set(iv, 0);
       stage3Safe.push(iv);
     }
-  } else if (s3.interiorProbability === 1) {
+  } else if (s3.interiorExact && s3.interiorProbability === 1) {
     for (const iv of ext3.interiorVars) {
       mineCells.add(iv);
       probabilities.set(iv, 1);

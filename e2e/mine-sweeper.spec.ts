@@ -303,6 +303,58 @@ test.describe("Mine Sweeper E2E smoke", () => {
       expect(overflow).toBeLessThanOrEqual(0);
     }
 
+    // Verify ?ng=0 loads Classic mode (no "No-Guess" pill and switch unchecked)
+    await page.goto("Mine-Sweeper?p=beginner&s=123456&ng=0");
+    await expect(page.getByText("No-Guess", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.getByRole("switch", { name: /No-Guess Mode/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await page.keyboard.press("Escape");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("keeps elapsed timer monotonic across flag, reveal, and resets on New Game", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    const timerLcd = page.locator('[title="Elapsed seconds"]');
+    await expect(timerLcd).toHaveText("000");
+
+    // First click starts the timer
+    await page.locator('[role="grid"] [data-cell-idx="40"]').click();
+    await expect
+      .poll(async () => Number(await timerLcd.textContent()), { timeout: 5000 })
+      .toBeGreaterThanOrEqual(1);
+    const secBeforeFlag = Number(await timerLcd.textContent());
+
+    // Flag a hidden tile -> timer must NOT reset to 000
+    await page.getByRole("button", { name: "Flag", exact: true }).click();
+    const hiddenCell = page
+      .locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]')
+      .first();
+    await hiddenCell.click();
+    await page.waitForTimeout(350);
+    const secAfterFlag = Number(await timerLcd.textContent());
+    expect(secAfterFlag).toBeGreaterThanOrEqual(secBeforeFlag);
+
+    // Reveal another tile -> timer must NOT reset to 000
+    await page.getByRole("button", { name: "Reveal", exact: true }).click();
+    await page.getByRole("button", { name: "Hint", exact: true }).click();
+    const hinted = page.locator('[role="grid"] .ms-hint-ring').first();
+    await hinted.click();
+    await page.waitForTimeout(350);
+    const secAfterReveal = Number(await timerLcd.textContent());
+    expect(secAfterReveal).toBeGreaterThanOrEqual(secAfterFlag);
+
+    // New Game resets timer to 000
+    await page.getByRole("button", { name: "Start new game" }).click();
+    await expect(timerLcd).toHaveText("000");
+
     expect(errors).toEqual([]);
   });
 });

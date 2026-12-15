@@ -264,9 +264,17 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
 
     const onControllerChange = () => {
       hadController = true;
-      setState({ offlineStatus: "ready" });
       if (userRequestedUpdate) {
+        setState({ offlineStatus: "ready" });
         triggerReloadOnce();
+      } else {
+        setState({
+          offlineStatus: "ready",
+          updateAvailable: false,
+          promptVisible: false,
+          updating: false,
+          checkStatus: state.checkStatus === "update-available" ? "up-to-date" : state.checkStatus,
+        });
       }
     };
     serviceWorker?.addEventListener("controllerchange", onControllerChange);
@@ -405,7 +413,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
 
       if (!getOnline()) {
         setState({ isOnline: false });
-        if (isManual) {
+        if (activeCheckIsManual) {
           setState({ checkStatus: "offline" });
         }
         return;
@@ -415,12 +423,12 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
         await initPromise;
       }
       if (!registration) {
-        if (isManual) setState({ checkStatus: "error" });
+        if (activeCheckIsManual) setState({ checkStatus: "error" });
         return;
       }
 
       if (registration.waiting) {
-        markUpdateWaiting(isManual);
+        markUpdateWaiting(activeCheckIsManual);
         recordCheckedAt();
         return;
       }
@@ -430,7 +438,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
       try {
         await registration.update();
         if (registration.waiting) {
-          markUpdateWaiting(isManual);
+          markUpdateWaiting(activeCheckIsManual);
           recordCheckedAt();
           return;
         }
@@ -441,7 +449,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
             return;
           }
           if (registration.waiting || state.updateAvailable) {
-            markUpdateWaiting(isManual);
+            markUpdateWaiting(activeCheckIsManual);
             recordCheckedAt();
             return;
           }

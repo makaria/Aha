@@ -47,7 +47,7 @@ export function generateNoGuessMines(
       if (pass.safeCells.size > 0 || pass.mineCells.size > 0) {
         for (const m of pass.mineCells) flagged[m] = 1;
         for (const s of pass.safeCells) {
-          revealedCount += floodReveal(s, rows, cols, counts, revealed);
+          revealedCount += floodReveal(s, rows, cols, counts, revealed, flagged, mines);
         }
         continue;
       }

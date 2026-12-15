@@ -140,7 +140,7 @@
 }
 
 .animate-miao-float {
-  animation: miao-float 1.4s ease-out forwards;
+  animation: miao-float 1.4s ease-out both;
 }
 
 .animate-wall-pop {

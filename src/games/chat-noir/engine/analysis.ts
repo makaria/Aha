@@ -51,6 +51,15 @@ export function computeWhatIfPreview(
     };
   }
 
+  const prevCatIdx =
+    state.cursor > 0 && state.history[state.cursor - 1]
+      ? toIndex(
+          state.history[state.cursor - 1].catBefore.x,
+          state.history[state.cursor - 1].catBefore.y,
+          state.cols,
+        )
+      : undefined;
+
   const nextCatIdx = chooseCatMove(
     state.cat,
     state.rows,
@@ -60,6 +69,7 @@ export function computeWhatIfPreview(
     state.seed,
     state.cursor,
     nextField,
+    prevCatIdx,
   );
 
   if (nextCatIdx === null) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components";
 import { cn } from "@/lib";
 import {
@@ -70,10 +70,12 @@ export function SettingsPanel({
   onSelectGridSize,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const [prevRows, setPrevRows] = useState(state.rows);
   const [customSize, setCustomSize] = useState(String(state.rows));
-  useEffect(() => {
+  if (state.rows !== prevRows) {
+    setPrevRows(state.rows);
     setCustomSize(String(state.rows));
-  }, [state.rows]);
+  }
   const activeStrategy = AI_STRATEGIES[state.difficulty];
   let wallCount = 0;
   for (let i = 0; i < state.initialBlocked.length; i++) {

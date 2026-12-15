@@ -6,6 +6,7 @@ const MAX_SOLUTIONS_PER_COMP = 40_000;
 export interface TankResult {
   probabilities: Map<number, number>;
   interiorProbability: number | null;
+  interiorExact: boolean;
   safe: Set<number>;
   mines: Set<number>;
   budgetExceeded: boolean;
@@ -197,7 +198,14 @@ export function runStage3Tank(
   if (solved.length === 0) {
     const interiorProbability =
       interiorCount > 0 ? Math.max(0, Math.min(1, remainingMines / interiorCount)) : null;
-    return { probabilities, interiorProbability, safe, mines, budgetExceeded };
+    return {
+      probabilities,
+      interiorProbability,
+      interiorExact: !budgetExceeded,
+      safe,
+      mines,
+      budgetExceeded,
+    };
   }
 
   // If any component exceeded budget, evaluate solved components independently (exact per-component).
@@ -218,7 +226,14 @@ export function runStage3Tank(
     }
     const interiorProbability =
       interiorCount > 0 ? Math.max(0, Math.min(1, remainingMines / interiorCount)) : null;
-    return { probabilities, interiorProbability, safe, mines, budgetExceeded };
+    return {
+      probabilities,
+      interiorProbability,
+      interiorExact: false,
+      safe,
+      mines,
+      budgetExceeded,
+    };
   }
 
   // Full global coupling across all solved components + interior binomial weights.
@@ -252,7 +267,14 @@ export function runStage3Tank(
     // Player may have misplaced a flag causing an inconsistent equation; fall back gracefully.
     const interiorProbability =
       interiorCount > 0 ? Math.max(0, Math.min(1, remainingMines / interiorCount)) : null;
-    return { probabilities, interiorProbability, safe, mines, budgetExceeded: false };
+    return {
+      probabilities,
+      interiorProbability,
+      interiorExact: false,
+      safe,
+      mines,
+      budgetExceeded: false,
+    };
   }
 
   let grandTotalWeight = 0;
@@ -270,7 +292,14 @@ export function runStage3Tank(
   }
 
   if (grandTotalWeight <= 0) {
-    return { probabilities, interiorProbability: null, safe, mines, budgetExceeded: false };
+    return {
+      probabilities,
+      interiorProbability: null,
+      interiorExact: false,
+      safe,
+      mines,
+      budgetExceeded: false,
+    };
   }
 
   // Exact marginal probability for every cell in every solved component.
@@ -336,5 +365,12 @@ export function runStage3Tank(
         : Math.max(0, Math.min(1, rawInteriorP));
   }
 
-  return { probabilities, interiorProbability, safe, mines, budgetExceeded: false };
+  return {
+    probabilities,
+    interiorProbability,
+    interiorExact: true,
+    safe,
+    mines,
+    budgetExceeded: false,
+  };
 }

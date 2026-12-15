@@ -28,7 +28,7 @@ export function GameOverBanner({
         (CAMPAIGN_LEVELS.findIndex((l) => l.id === activeLevel.id) + 1) % CAMPAIGN_LEVELS.length
       ]
     : undefined;
-  const isOptimal = state.parMoves !== null && state.moves.length === state.parMoves;
+  const isOptimal = state.parMoves !== null && state.moves.length <= state.parMoves;
 
   return (
     <div

@@ -16,6 +16,10 @@ export interface HistoryRecord {
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
 
+export function resetIdbCacheForTests(): void {
+  dbPromise = null;
+}
+
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") {
     return Promise.resolve(null);
@@ -68,45 +72,59 @@ function openDb(): Promise<IDBDatabase | null> {
   return dbPromise;
 }
 
+async function runTx<T>(
+  storeNames: string | string[],
+  mode: IDBTransactionMode,
+  fallback: T,
+  execute: (tx: IDBTransaction, resolve: (value: T) => void) => void,
+): Promise<T> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const db = await openDb();
+    if (!db) return fallback;
+
+    let tx: IDBTransaction;
+    try {
+      tx = db.transaction(storeNames, mode);
+    } catch {
+      // Closed/evicted IDBDatabase (e.g. iOS Safari PWA resume): clear cache and reopen once.
+      dbPromise = null;
+      continue;
+    }
+
+    return new Promise<T>((resolve) => {
+      try {
+        execute(tx, resolve);
+      } catch {
+        resolve(fallback);
+      }
+    });
+  }
+  return fallback;
+}
+
 export async function isIdbAvailable(): Promise<boolean> {
   const db = await openDb();
   return db !== null;
 }
 
 export async function idbGetConfig<T>(key: string): Promise<T | null> {
-  const db = await openDb();
-  if (!db) return null;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction("config", "readonly");
-      const req = tx.objectStore("config").get(key);
-      req.onsuccess = () => {
-        const rec = req.result as ConfigRecord<T> | undefined;
-        resolve(rec ? rec.value : null);
-      };
-      req.onerror = () => resolve(null);
-      tx.onabort = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
+  return runTx<T | null>("config", "readonly", null, (tx, resolve) => {
+    const req = tx.objectStore("config").get(key);
+    req.onsuccess = () => {
+      const rec = req.result as ConfigRecord<T> | undefined;
+      resolve(rec ? rec.value : null);
+    };
+    req.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
   });
 }
 
 export async function idbSetConfig<T>(key: string, value: T): Promise<void> {
-  const db = await openDb();
-  if (!db) return;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction("config", "readwrite");
-      tx.objectStore("config").put({ key, value, updatedAt: Date.now() } satisfies ConfigRecord<T>);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
+  return runTx<void>("config", "readwrite", undefined, (tx, resolve) => {
+    tx.objectStore("config").put({ key, value, updatedAt: Date.now() } satisfies ConfigRecord<T>);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    tx.onabort = () => resolve();
   });
 }
 
@@ -115,36 +133,28 @@ export async function idbAddHistory<T>(
   data: T,
   maxEntries = 100,
 ): Promise<number | null> {
-  const db = await openDb();
-  if (!db) return null;
+  return runTx<number | null>("history", "readwrite", null, (tx, resolve) => {
+    const store = tx.objectStore("history");
+    const addReq = store.add({ game, playedAt: Date.now(), data } satisfies HistoryRecord);
 
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction("history", "readwrite");
-      const store = tx.objectStore("history");
-      const addReq = store.add({ game, playedAt: Date.now(), data } satisfies HistoryRecord);
-
-      let insertedId: number | null = null;
-      addReq.onsuccess = () => {
-        insertedId = typeof addReq.result === "number" ? addReq.result : null;
-        const idxReq = store.index("byGame").getAllKeys(game);
-        idxReq.onsuccess = () => {
-          const keys = idxReq.result as number[];
-          if (keys.length > maxEntries) {
-            const toDelete = keys.slice(0, keys.length - maxEntries);
-            for (const key of toDelete) {
-              store.delete(key);
-            }
+    let insertedId: number | null = null;
+    addReq.onsuccess = () => {
+      insertedId = typeof addReq.result === "number" ? addReq.result : null;
+      const idxReq = store.index("byGame").getAllKeys(game);
+      idxReq.onsuccess = () => {
+        const keys = idxReq.result as number[];
+        if (keys.length > maxEntries) {
+          const toDelete = keys.slice(0, keys.length - maxEntries);
+          for (const key of toDelete) {
+            store.delete(key);
           }
-        };
+        }
       };
+    };
 
-      tx.oncomplete = () => resolve(insertedId);
-      tx.onerror = () => resolve(null);
-      tx.onabort = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
+    tx.oncomplete = () => resolve(insertedId);
+    tx.onerror = () => resolve(null);
+    tx.onabort = () => resolve(null);
   });
 }
 
@@ -152,12 +162,11 @@ export async function idbListHistory<T>(
   game: string,
   limit = 50,
 ): Promise<Array<{ id: number; playedAt: number; data: T }>> {
-  const db = await openDb();
-  if (!db) return [];
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction("history", "readonly");
+  return runTx<Array<{ id: number; playedAt: number; data: T }>>(
+    "history",
+    "readonly",
+    [],
+    (tx, resolve) => {
       const req = tx.objectStore("history").index("byGame").getAll(game);
       req.onsuccess = () => {
         const records = (req.result as Array<HistoryRecord & { id: number }>)
@@ -168,31 +177,21 @@ export async function idbListHistory<T>(
       };
       req.onerror = () => resolve([]);
       tx.onabort = () => resolve([]);
-    } catch {
-      resolve([]);
-    }
-  });
+    },
+  );
 }
 
 export async function idbClearHistory(game: string): Promise<void> {
-  const db = await openDb();
-  if (!db) return;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction("history", "readwrite");
-      const store = tx.objectStore("history");
-      const req = store.index("byGame").getAllKeys(game);
-      req.onsuccess = () => {
-        for (const key of req.result) {
-          store.delete(key);
-        }
-      };
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
+  return runTx<void>("history", "readwrite", undefined, (tx, resolve) => {
+    const store = tx.objectStore("history");
+    const req = store.index("byGame").getAllKeys(game);
+    req.onsuccess = () => {
+      for (const key of req.result) {
+        store.delete(key);
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    tx.onabort = () => resolve();
   });
 }

@@ -70,7 +70,14 @@ test.describe("Lava Fountain E2E smoke", () => {
     await sidebar.getByRole("button", { name: "Custom" }).click();
     await sidebar.getByLabel("Rows").fill("14");
     await sidebar.getByLabel("Cols").fill("14");
+    await sidebar.getByRole("button", { name: "Apply" }).click();
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(196);
+
+    // Custom 12x10 can be typed and applied cleanly
+    await sidebar.getByLabel("Rows").fill("12");
+    await sidebar.getByLabel("Cols").fill("10");
+    await sidebar.getByRole("button", { name: "Apply" }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(120);
 
     // Switch back to 3x3 and start Campaign Trial via Boards dialog
     await sidebar.getByRole("button", { name: "3×3", exact: true }).click();
@@ -166,6 +173,42 @@ test.describe("Lava Fountain E2E smoke", () => {
       );
       expect(overflow).toBeLessThanOrEqual(0);
     }
+
+    expect(errors).toEqual([]);
+  });
+
+  test("cycles Hint off on multi-solution board and shares fresh New Game URL immediately", async ({
+    page,
+    context,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("Lava-Fountain?m=campaign&lvl=ragnaros-crown-5x5");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+
+    const hintBtn = page.getByRole("button", { name: /^Hint/ });
+    await hintBtn.click();
+    await expect(hintBtn).toHaveText(/^Hint 1\/\d+/);
+    const match = /^Hint 1\/(\d+)/.exec((await hintBtn.textContent()) ?? "");
+    const total = Number(match![1]);
+    expect(total).toBeGreaterThan(1);
+
+    for (let i = 1; i < total; i++) {
+      await hintBtn.click();
+    }
+    await hintBtn.click();
+    await expect(hintBtn).toHaveText("Hint");
+
+    // Clicking New Game then Share immediately copies the new seed URL
+    await page.getByRole("button", { name: "New Game" }).click();
+    await expect(page).toHaveURL(/m=random.*s=\d+/);
+    const expectedUrl = page.url();
+    const expectedSeed = new URL(expectedUrl).searchParams.get("s");
+    expect(expectedSeed).toBeTruthy();
+
+    await page.getByRole("button", { name: "Share" }).first().click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain(`s=${expectedSeed}`);
 
     expect(errors).toEqual([]);
   });
