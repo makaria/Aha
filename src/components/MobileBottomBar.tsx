@@ -4,6 +4,7 @@ export interface MobileBottomBarProps {
   storageAvailable: boolean;
   historyCount: number;
   copied: boolean;
+  activeSheet?: "settings" | "history" | null;
   onShare: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
@@ -16,14 +17,19 @@ export function MobileBottomBar({
   storageAvailable,
   historyCount,
   copied,
+  activeSheet = null,
   onShare,
   onOpenHistory,
   onOpenSettings,
   alwaysVisible = false,
   className,
 }: MobileBottomBarProps) {
+  const historyActive = activeSheet === "history";
+  const settingsActive = activeSheet === "settings";
+
   return (
     <div
+      data-game-slot="bottom-bar"
       className={cn(
         "flex items-center justify-around gap-1 rounded-2xl border border-line bg-surface px-2 py-1.5 shadow-xs",
         !alwaysVisible && "lg:hidden",
@@ -49,14 +55,18 @@ export function MobileBottomBar({
       {storageAvailable && (
         <button
           type="button"
+          aria-pressed={historyActive}
           onClick={onOpenHistory}
-          className="flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium text-ink-secondary active:bg-subtle"
+          className={cn(
+            "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors",
+            historyActive ? "bg-brand-soft text-brand-ink" : "text-ink-secondary active:bg-subtle",
+          )}
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 20 20"
             fill="currentColor"
-            className="h-4 w-4 text-ink-muted"
+            className={cn("h-4 w-4", historyActive ? "text-brand-ink" : "text-ink-muted")}
           >
             <path
               fillRule="evenodd"
@@ -70,14 +80,18 @@ export function MobileBottomBar({
 
       <button
         type="button"
+        aria-pressed={settingsActive}
         onClick={onOpenSettings}
-        className="flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium text-ink-secondary active:bg-subtle"
+        className={cn(
+          "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors",
+          settingsActive ? "bg-brand-soft text-brand-ink" : "text-ink-secondary active:bg-subtle",
+        )}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
           fill="currentColor"
-          className="h-4 w-4 text-ink-muted"
+          className={cn("h-4 w-4", settingsActive ? "text-brand-ink" : "text-ink-muted")}
         >
           <path
             fillRule="evenodd"

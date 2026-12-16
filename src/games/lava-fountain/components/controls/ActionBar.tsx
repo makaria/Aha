@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button } from "@/components";
+import { Button, GameActionBar } from "@/components";
 import { useShare } from "@/hooks/useShare";
 import { cn } from "@/lib";
 import type { LavaFountainState, SolverResult } from "../../engine";
@@ -47,7 +47,7 @@ export function ActionBar({
   const [boardName, setBoardName] = useState("");
   const [justSaved, setJustSaved] = useState(false);
   const justSavedTimerRef = useRef<number | null>(null);
-  const shareState = useShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
 
   const boardIdentity = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.dailyDate ?? ""}`;
   const [prevIdentity, setPrevIdentity] = useState(boardIdentity);
@@ -96,10 +96,9 @@ export function ActionBar({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Left: Play/Forge controls & Undo/Redo/Retry */}
-        <div className="flex flex-wrap items-center gap-1.5">
+    <GameActionBar
+      left={
+        <>
           <div
             role="group"
             aria-label="Board mode"
@@ -214,10 +213,10 @@ export function ActionBar({
               )}
             </>
           )}
-        </div>
-
-        {/* Right: Hints, Save (Play mode) & Share */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        </>
+      }
+      right={
+        <>
           {!isForge && (
             <>
               {state.status !== "won" && (
@@ -256,41 +255,42 @@ export function ActionBar({
               </span>
             </Button>
           </div>
-        </div>
-      </div>
-
-      {saveOpen && (
-        <form
-          onSubmit={handleSaveSubmit}
-          className="flex flex-wrap items-center gap-2 border-t border-line pt-2"
-        >
-          <input
-            type="text"
-            value={boardName}
-            onChange={(e) => setBoardName(e.target.value)}
-            placeholder="Board name..."
-            aria-label="Forged board name"
-            maxLength={48}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"
-          />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={!canSave}
-            className="h-7 px-2.5 py-0 text-xs"
+        </>
+      }
+      footer={
+        saveOpen ? (
+          <form
+            onSubmit={handleSaveSubmit}
+            className="flex flex-wrap items-center gap-2 border-t border-line pt-2"
           >
-            Save Board
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-7 px-2 py-0 text-xs"
-            onClick={() => setSaveOpen(false)}
-          >
-            Cancel
-          </Button>
-        </form>
-      )}
-    </div>
+            <input
+              type="text"
+              value={boardName}
+              onChange={(e) => setBoardName(e.target.value)}
+              placeholder="Board name..."
+              aria-label="Forged board name"
+              maxLength={48}
+              className="min-w-0 flex-1 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!canSave}
+              className="h-7 px-2.5 py-0 text-xs"
+            >
+              Save Board
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-7 px-2 py-0 text-xs"
+              onClick={() => setSaveOpen(false)}
+            >
+              Cancel
+            </Button>
+          </form>
+        ) : undefined
+      }
+    />
   );
 }

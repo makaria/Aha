@@ -1,9 +1,20 @@
 export { Button, type ButtonProps } from "./Button";
 export { DesktopSidebar, type DesktopSidebarProps, type SidebarTab } from "./DesktopSidebar";
+export { DesktopSidebarToggles } from "./DesktopSidebarToggles";
+export type { DesktopSidebarTogglesProps } from "./DesktopSidebarToggles.types";
 export { Footer } from "./Footer";
-export { GameHeader, type GameHeaderProps } from "./GameHeader";
+export { GameActionBar } from "./GameActionBar";
+export type { GameActionBarProps } from "./GameActionBar.types";
+export { GameOverBanner } from "./GameOverBanner";
+export type { GameOverBannerAction, GameOverBannerProps } from "./GameOverBanner.types";
 export { GamePageFrame } from "./GamePageFrame";
-export type { GamePageFrameProps, GamePageTopBarLayout } from "./GamePageFrame.types";
+export type {
+  GamePageFrameProps,
+  GamePageGuideConfig,
+  GamePageTopBarConfig,
+} from "./GamePageFrame.types";
+export { GameTopBar } from "./GameTopBar";
+export type { GameTopBarProps } from "./GameTopBar.types";
 export {
   GameHistoryPanel,
   type GameHistoryPanelProps,

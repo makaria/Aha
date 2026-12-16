@@ -54,6 +54,7 @@ export function ReplayBar({
 
   return (
     <div
+      data-game-slot="replay-bar"
       className={cn(
         "flex w-full items-center gap-1.5 rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs text-ink-secondary shadow-xs",
         className,

@@ -1,0 +1,24 @@
+import type { ReactNode } from "react";
+import type { SidebarTab } from "./DesktopSidebar";
+
+export interface GameTopBarProps {
+  title: string;
+  standalone?: boolean;
+  badges?: ReactNode;
+  seedLabel?: string;
+  extraActions?: ReactNode;
+  isDaily: boolean;
+  dailyTitle?: string;
+  onStartDaily: () => void;
+  newGameTitle?: string;
+  onNewGame: () => void;
+  guideAriaLabel?: string;
+  guideTooltip?: string;
+  onOpenGuide: () => void;
+  showDesktopSidebarToggles: boolean;
+  storageAvailable: boolean;
+  historyCount: number;
+  sidebarOpen: boolean;
+  sidebarTab: SidebarTab;
+  onToggleSidebarTab: (tab: SidebarTab) => void;
+}

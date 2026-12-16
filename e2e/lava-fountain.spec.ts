@@ -56,8 +56,13 @@ test.describe("Lava Fountain E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Lava-Fountain");
 
-    // On desktop (>= 1024px), Settings is open in the right DesktopSidebar
+    // On desktop (>= 1024px), DesktopSidebar starts closed; open Settings via TopBar toggle
     const sidebar = page.locator("aside").filter({ hasText: "Board Size" });
+    await expect(sidebar).toBeHidden();
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
     await expect(sidebar).toBeVisible();
 
     // Enable Totem Mind
@@ -262,6 +267,66 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.getByRole("button", { name: "Play replay" }).click();
     await expect(page.getByText("1/1", { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-replay-step", "true");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("prefers navigator.share on ActionBar and GameOverBanner when supported", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.addInitScript(() => {
+      const payloads: unknown[] = [];
+      (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads = payloads;
+      Object.defineProperty(navigator, "canShare", {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: unknown) => {
+          payloads.push(data);
+        },
+      });
+    });
+
+    await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+    // Desktop ActionBar Share uses navigator.share and keeps label "Share"
+    const actionShareBtn = page.getByRole("button", { name: "Share" }).first();
+    await actionShareBtn.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(1);
+    await expect(actionShareBtn.locator("span:not(.invisible)").last()).toHaveText("Share");
+
+    // Win and click Share inside GameOverBanner -> also uses navigator.share
+    await page.getByTestId("totem-1-1").click();
+    const banner = page.getByRole("status");
+    await expect(banner).toContainText("Totems Calmed!");
+    await banner.getByRole("button", { name: "Share" }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(2);
+
+    const payloads = await page.evaluate(
+      () =>
+        (window as unknown as { __sharedPayloads: Array<{ text?: string; url?: string }> })
+          .__sharedPayloads,
+    );
+    expect(payloads[0]?.text).toContain("Lava Fountain");
+    expect(payloads[0]?.url).toMatch(/^http/);
+    expect(payloads[1]?.text).toContain("Lava Fountain");
+    expect(payloads[1]?.url).toMatch(/^http/);
 
     expect(errors).toEqual([]);
   });
