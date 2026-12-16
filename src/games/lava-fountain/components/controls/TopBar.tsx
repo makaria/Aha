@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Button, type SidebarTab } from "@/components";
+import { Button, DesktopSidebarToggles, type SidebarTab } from "@/components";
 import { cn } from "@/lib";
 import { findCampaignLevel, type LavaFountainState } from "../../engine";
 
@@ -27,7 +27,7 @@ const TOPOLOGY_SHORT: Record<LavaFountainState["config"]["topology"], string> = 
 /**
  * Consistent Aha! session header matching Chat Noir & Mine Sweeper:
  * Left: H1 (hidden on mobile & standalone/PWA) + config pill + status pill + seed.
- * Right: Daily + New + Guide (?) + Desktop collapsible Settings/History panel toggles.
+ * Right: Daily + New + Guide (?) + Desktop collapsible History/Settings panel toggles.
  */
 export function TopBar({
   state,
@@ -141,30 +141,13 @@ export function TopBar({
         </div>
 
         {/* Desktop collapsible panel toggles */}
-        <div className="hidden items-center gap-1 border-l border-line pl-2 lg:flex">
-          <Button
-            variant="ghost"
-            className={cn(
-              "px-2.5 py-1.5 text-xs",
-              sidebarOpen && sidebarTab === "settings" && "bg-subtle text-ink",
-            )}
-            onClick={() => onToggleSidebarTab("settings")}
-          >
-            Settings
-          </Button>
-          {storageAvailable && (
-            <Button
-              variant="ghost"
-              className={cn(
-                "px-2.5 py-1.5 text-xs",
-                sidebarOpen && sidebarTab === "history" && "bg-subtle text-ink",
-              )}
-              onClick={() => onToggleSidebarTab("history")}
-            >
-              History{historyCount > 0 ? ` (${historyCount})` : ""}
-            </Button>
-          )}
-        </div>
+        <DesktopSidebarToggles
+          storageAvailable={storageAvailable}
+          historyCount={historyCount}
+          sidebarOpen={sidebarOpen}
+          sidebarTab={sidebarTab}
+          onToggleSidebarTab={onToggleSidebarTab}
+        />
       </div>
     </div>
   );

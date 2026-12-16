@@ -54,7 +54,7 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect(targetCell).toHaveAttribute("aria-label", /, open,/);
 
     const urlBeforeNew = page.url();
-    await page.getByRole("button", { name: "New", exact: true }).click();
+    await page.getByRole("button", { name: "New Game", exact: true }).click();
     await expect(page).not.toHaveURL(urlBeforeNew);
     await expect(cells).toHaveCount(121);
 
@@ -107,6 +107,34 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect(hintBtn).toBeVisible();
     await hintBtn.click();
     await expect(page.locator("svg .animate-hint-pulse")).toHaveCount(1);
+
+    // TopBar History/Settings toggles reflect pressed state visually and DesktopSidebar has no duplicate tabs
+    const topBar = page.locator('section[data-game="chat-noir"] > div').first();
+    const topBarSettingsBtn = topBar.getByRole("button", { name: "Settings" });
+    const topBarHistoryBtn = topBar.getByRole("button", { name: /^History/ });
+    const sidebar = page.locator("aside");
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: /^History/ })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveCount(0);
+    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "true");
+    const pressedStyles = await topBarSettingsBtn.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, border: s.borderColor, color: s.color };
+    });
+
+    await topBarSettingsBtn.click();
+    await expect(sidebar).toBeHidden();
+    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(topBarSettingsBtn).not.toHaveCSS("background-color", pressedStyles.bg);
+    await expect(topBarSettingsBtn).not.toHaveCSS("border-color", pressedStyles.border);
+    await expect(topBarSettingsBtn).not.toHaveCSS("color", pressedStyles.color);
+
+    await topBarHistoryBtn.click();
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole("heading", { name: /^Play History/ })).toBeVisible();
+    await expect(topBarHistoryBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "false");
 
     expect(errors).toEqual([]);
   });
@@ -387,6 +415,54 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: /Copy Step Link/ }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/[?&]s=\d+/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("prefers navigator.share on GameOverBanner when supported", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.addInitScript(() => {
+      const payloads: unknown[] = [];
+      (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads = payloads;
+      Object.defineProperty(navigator, "canShare", {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: unknown) => {
+          payloads.push(data);
+        },
+      });
+    });
+
+    await page.goto("Chat-Noir?r=7&c=7&s=1");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
+
+    const bannerHeading = page.getByText(/Neko escaped! Free at last!|Poor Neko! Trapped/);
+    for (let i = 0; i < 15; i++) {
+      if (await bannerHeading.isVisible()) break;
+      await page.locator('svg [role="gridcell"][aria-disabled="false"]').first().click();
+    }
+    await expect(bannerHeading).toBeVisible();
+
+    const banner = bannerHeading.locator("../..");
+    await banner.getByRole("button", { name: "Share" }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(1);
+
+    const payloads = await page.evaluate(
+      () =>
+        (window as unknown as { __sharedPayloads: Array<{ text?: string; url?: string }> })
+          .__sharedPayloads,
+    );
+    expect(payloads[0]?.text).toContain("Chat Noir");
+    expect(payloads[0]?.url).toMatch(/^http/);
 
     expect(errors).toEqual([]);
   });

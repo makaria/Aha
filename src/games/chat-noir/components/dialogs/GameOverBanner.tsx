@@ -18,7 +18,7 @@ export function GameOverBanner({
   getShareSummary,
 }: GameOverBannerProps) {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const shareState = useShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const bannerKey = `${state.seed}:${state.cursor}:${state.status}`;
 
   if (state.status === "playing" && dismissedKey !== null) {

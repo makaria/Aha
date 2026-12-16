@@ -47,7 +47,7 @@ export function ActionBar({
   const [boardName, setBoardName] = useState("");
   const [justSaved, setJustSaved] = useState(false);
   const justSavedTimerRef = useRef<number | null>(null);
-  const shareState = useShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
 
   const boardIdentity = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.dailyDate ?? ""}`;
   const [prevIdentity, setPrevIdentity] = useState(boardIdentity);

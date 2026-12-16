@@ -1,5 +1,7 @@
 export { Button, type ButtonProps } from "./Button";
 export { DesktopSidebar, type DesktopSidebarProps, type SidebarTab } from "./DesktopSidebar";
+export { DesktopSidebarToggles } from "./DesktopSidebarToggles";
+export type { DesktopSidebarTogglesProps } from "./DesktopSidebarToggles.types";
 export { Footer } from "./Footer";
 export { GameHeader, type GameHeaderProps } from "./GameHeader";
 export { GamePageFrame } from "./GamePageFrame";

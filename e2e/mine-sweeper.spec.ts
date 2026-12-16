@@ -54,6 +54,11 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await page.getByRole("button", { name: "Start new game" }).click();
     await expect(page).not.toHaveURL(urlBefore);
 
+    // TopBar New Game button also starts a new game with a fresh seed
+    const urlBeforeTopNew = page.url();
+    await page.getByRole("button", { name: "New Game", exact: true }).click();
+    await expect(page).not.toHaveURL(urlBeforeTopNew);
+
     expect(errors).toEqual([]);
   });
 
@@ -428,6 +433,114 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await page.locator(`[role="grid"] [data-cell-idx="${targetIdx}"]`).click();
     await expect(page.getByText("4/4", { exact: true })).toBeVisible();
     await expect(page.locator('[role="grid"] [data-replay-action]')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("matches GamePageFrame bottom-bar width on iPad (768px) and stays centered on Desktop (1280px)", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+
+    // iPad portrait (768px): MobileBottomBar spans full frame width (matching top bar) with zero overflow
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto("Mine-Sweeper?p=expert&s=123456");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+
+    const topBarWidth = await page
+      .locator('section[data-game="mine-sweeper"] > div')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().width);
+    const bottomBar = page.getByRole("button", { name: "Settings" }).locator("..");
+    const ipadBottomBarWidth = await bottomBar.evaluate((el) => el.getBoundingClientRect().width);
+    expect(Math.abs(ipadBottomBarWidth - topBarWidth)).toBeLessThanOrEqual(1);
+
+    const ipadOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(ipadOverflow).toBeLessThanOrEqual(0);
+
+    // Desktop (1280px): bottom bar remains visible, centered (<= 672px / max-w-2xl), and Settings dialog stays open
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect(bottomBar).toBeVisible();
+    const desktopBottomBarWidth = await bottomBar.evaluate(
+      (el) => el.getBoundingClientRect().width,
+    );
+    expect(desktopBottomBarWidth).toBeLessThanOrEqual(672);
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    const settingsDialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(settingsDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settingsDialog).toBeHidden();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("shows non-centered GameOverBanner with native Share and Dismiss on mobile", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.addInitScript(() => {
+      const payloads: unknown[] = [];
+      (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads = payloads;
+      Object.defineProperty(navigator, "canShare", {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: unknown) => {
+          payloads.push(data);
+        },
+      });
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("Mine-Sweeper?p=custom&r=5&c=5&m=8&s=1&ng=0");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+
+    await page.locator('[role="grid"] [data-cell-idx="12"]').click();
+
+    const banner = page.getByRole("status");
+    for (let i = 0; i < 16; i++) {
+      if (await banner.isVisible()) break;
+      await page.locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]').first().click();
+    }
+    await expect(banner).toBeVisible();
+
+    const bannerClass = (await banner.getAttribute("class")) ?? "";
+    expect(bannerClass).toMatch(/\b(top-3|bottom-3)\b/);
+    expect(bannerClass).not.toContain("top-1/2");
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+
+    await banner.getByRole("button", { name: "Share" }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(1);
+
+    const payloads = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __sharedPayloads: Array<{ title?: string; text?: string; url?: string }>;
+          }
+        ).__sharedPayloads,
+    );
+    expect(payloads[0]?.title).toBeTruthy();
+    expect(payloads[0]?.text).toBeTruthy();
+    expect(payloads[0]?.url).toMatch(/^http/);
+
+    await banner.getByRole("button", { name: "Dismiss banner" }).click();
+    await expect(banner).toBeHidden();
 
     expect(errors).toEqual([]);
   });

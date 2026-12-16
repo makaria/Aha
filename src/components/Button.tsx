@@ -14,6 +14,13 @@ const variantStyles: Record<ButtonVariant, string> = {
   ghost: "text-ink-secondary hover:bg-subtle active:bg-hover",
 };
 
+const activeVariantStyles: Record<ButtonVariant, string> = {
+  primary:
+    "bg-brand text-white hover:bg-brand-hover active:opacity-90 ring-2 ring-brand ring-offset-1 ring-offset-surface",
+  secondary: "border border-brand bg-brand-soft text-brand-ink hover:opacity-90 active:opacity-80",
+  ghost: "border border-brand bg-brand-soft text-brand-ink hover:opacity-90 active:opacity-80",
+};
+
 export function Button({
   variant = "secondary",
   active = false,
@@ -28,8 +35,7 @@ export function Button({
         "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        variantStyles[variant],
-        active && "ring-2 ring-brand ring-offset-1 ring-offset-surface",
+        (active ? activeVariantStyles : variantStyles)[variant],
         className,
       )}
       {...props}

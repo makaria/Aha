@@ -265,4 +265,64 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("prefers navigator.share on ActionBar and GameOverBanner when supported", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.addInitScript(() => {
+      const payloads: unknown[] = [];
+      (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads = payloads;
+      Object.defineProperty(navigator, "canShare", {
+        configurable: true,
+        value: () => true,
+      });
+      Object.defineProperty(navigator, "share", {
+        configurable: true,
+        value: async (data: unknown) => {
+          payloads.push(data);
+        },
+      });
+    });
+
+    await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+    // Desktop ActionBar Share uses navigator.share and keeps label "Share"
+    const actionShareBtn = page.getByRole("button", { name: "Share" }).first();
+    await actionShareBtn.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(1);
+    await expect(actionShareBtn.locator("span:not(.invisible)").last()).toHaveText("Share");
+
+    // Win and click Share inside GameOverBanner -> also uses navigator.share
+    await page.getByTestId("totem-1-1").click();
+    const banner = page.getByRole("status");
+    await expect(banner).toContainText("Totems Calmed!");
+    await banner.getByRole("button", { name: "Share" }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(2);
+
+    const payloads = await page.evaluate(
+      () =>
+        (window as unknown as { __sharedPayloads: Array<{ text?: string; url?: string }> })
+          .__sharedPayloads,
+    );
+    expect(payloads[0]?.text).toContain("Lava Fountain");
+    expect(payloads[0]?.url).toMatch(/^http/);
+    expect(payloads[1]?.text).toContain("Lava Fountain");
+    expect(payloads[1]?.url).toMatch(/^http/);
+
+    expect(errors).toEqual([]);
+  });
 });

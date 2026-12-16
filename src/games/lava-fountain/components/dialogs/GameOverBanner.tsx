@@ -17,7 +17,7 @@ export function GameOverBanner({
   getShareSummary,
 }: GameOverBannerProps) {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
-  const shareState = useShare<"summary">(getShareSummary);
+  const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const bannerKey = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.finishedAt ?? 0}`;
 
   if (state.status !== "won" || state.mode === "forge" || dismissedKey === bannerKey) return null;

@@ -12,6 +12,7 @@ import { SheetDialog } from "./SheetDialog";
  */
 export function GamePageFrame({
   dataGame,
+  desktopSidebar = true,
   storageAvailable,
   historyCount,
   getShareSummary,
@@ -21,15 +22,8 @@ export function GamePageFrame({
   liveAnnouncement,
   children,
 }: GamePageFrameProps) {
-  const {
-    activeSheet,
-    setActiveSheet,
-    sidebarOpen,
-    setSidebarOpen,
-    sidebarTab,
-    setSidebarTab,
-    toggleSidebarTab,
-  } = useGamePageLayout();
+  const { activeSheet, setActiveSheet, sidebarOpen, setSidebarOpen, sidebarTab, toggleSidebarTab } =
+    useGamePageLayout({ desktopSidebar });
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
 
@@ -38,28 +32,34 @@ export function GamePageFrame({
 
   return (
     <section data-game={dataGame} className="flex flex-1 flex-col gap-2.5 sm:gap-3">
-      {renderTopBar({ sidebarOpen, sidebarTab, toggleSidebarTab })}
+      {renderTopBar({ sidebarOpen, sidebarTab: effectiveSidebarTab, toggleSidebarTab })}
 
-      <div className="flex flex-1 flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-        {children}
+      {desktopSidebar ? (
+        <div className="flex flex-1 flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
+          {children}
 
-        <DesktopSidebar
-          open={sidebarOpen}
-          tab={sidebarTab}
-          onTabChange={setSidebarTab}
-          onClose={() => setSidebarOpen(false)}
-          storageAvailable={storageAvailable}
-          historyCount={historyCount}
-          settingsContent={
-            sidebarOpen && effectiveSidebarTab === "settings" ? renderSettings() : null
-          }
-          historyContent={
-            sidebarOpen && effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null
-          }
-        />
-      </div>
+          <DesktopSidebar
+            open={sidebarOpen}
+            tab={effectiveSidebarTab}
+            onClose={() => setSidebarOpen(false)}
+            storageAvailable={storageAvailable}
+            historyCount={historyCount}
+            settingsContent={
+              sidebarOpen && effectiveSidebarTab === "settings" ? renderSettings() : null
+            }
+            historyContent={
+              sidebarOpen && effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null
+            }
+          />
+        </div>
+      ) : (
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-3">{children}</div>
+      )}
 
       <MobileBottomBar
+        alwaysVisible={!desktopSidebar}
+        className={!desktopSidebar ? "w-full lg:mx-auto lg:max-w-2xl" : undefined}
+        activeSheet={activeSheet}
         storageAvailable={storageAvailable}
         historyCount={historyCount}
         copied={Boolean(shareState.copiedMode)}

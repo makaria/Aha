@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, type SidebarTab } from "@/components";
+import { Button, DesktopSidebarToggles, type SidebarTab } from "@/components";
 import { cn } from "@/lib";
 import { AI_STRATEGIES, type ChatNoirState, type Difficulty } from "../../engine";
 import { GuideDialog } from "../dialogs/GuideDialog";
@@ -93,7 +93,7 @@ export function TopBar({
   const difficultyLabel = AI_STRATEGIES[state.difficulty].label;
 
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
         {!standalone && (
           <h1 className="hidden text-2xl font-bold tracking-tight text-ink sm:block [@media(display-mode:standalone)]:hidden">
@@ -161,44 +161,31 @@ export function TopBar({
             className="min-h-9 px-2.5 py-1 text-xs sm:min-h-0 sm:px-3 sm:py-1.5"
             onClick={onNewGame}
           >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              className="hidden h-3.5 w-3.5 sm:block"
+            >
               <path
                 fillRule="evenodd"
                 d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.989a.75.75 0 00-.75.75v4.242a.75.75 0 001.5 0v-2.43l.31.31a7 7 0 0011.712-3.138.75.75 0 00-1.449-.39zm1.23-3.723a.75.75 0 00.219-.53V2.929a.75.75 0 00-1.5 0V5.36l-.31-.31A7 7 0 003.239 8.188a.75.75 0 101.448.389A5.5 5.5 0 0113.89 6.11l.311.31h-2.432a.75.75 0 000 1.5h4.243a.75.75 0 00.53-.219z"
                 clipRule="evenodd"
               />
             </svg>
-            <span>New</span>
+            <span>New Game</span>
           </Button>
           <ChatNoirGuideButton />
         </div>
 
-        {/* Desktop sidebar restore buttons (only shown when sidebar is collapsed so tabs aren't duplicated) */}
-        {!sidebarOpen && (
-          <div className="hidden items-center gap-1.5 lg:flex">
-            <span className="mx-1 h-4 w-px bg-line" aria-hidden="true" />
-            {storageAvailable && (
-              <Button
-                variant="secondary"
-                active={sidebarOpen && sidebarTab === "history"}
-                className="px-2.5 py-1.5 text-xs"
-                onClick={() => onToggleSidebarTab("history")}
-                aria-expanded={false}
-              >
-                History{historyCount > 0 ? ` (${historyCount})` : ""}
-              </Button>
-            )}
-            <Button
-              variant="secondary"
-              active={sidebarOpen && sidebarTab === "settings"}
-              className="px-2.5 py-1.5 text-xs"
-              onClick={() => onToggleSidebarTab("settings")}
-              aria-expanded={false}
-            >
-              Settings
-            </Button>
-          </div>
-        )}
+        {/* Desktop collapsible panel toggles */}
+        <DesktopSidebarToggles
+          storageAvailable={storageAvailable}
+          historyCount={historyCount}
+          sidebarOpen={sidebarOpen}
+          sidebarTab={sidebarTab}
+          onToggleSidebarTab={onToggleSidebarTab}
+        />
       </div>
     </div>
   );
