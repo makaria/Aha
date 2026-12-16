@@ -67,6 +67,23 @@ test.describe("Chat Noir E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Chat-Noir");
 
+    // On desktop (>= 1024px), DesktopSidebar starts closed; open Settings via TopBar toggle
+    const topBar = page.locator('[data-game-slot="top-bar"]');
+    const topBarSettingsBtn = topBar.getByRole("button", { name: "Settings" });
+    const topBarHistoryBtn = topBar.getByRole("button", { name: /^History/ });
+    const sidebar = page.locator("aside");
+    await expect(sidebar).toBeHidden();
+    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "false");
+    const idleBg = await topBarSettingsBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await topBarSettingsBtn.click();
+    await expect(sidebar).toBeVisible();
+    await expect(sidebar.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: /^History/ })).toHaveCount(0);
+    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveCount(0);
+    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "true");
+    await expect(topBarSettingsBtn).not.toHaveCSS("background-color", idleBg);
+
     // Verify grid size presets are 7x7, 9x9, 11x11 (no 13x13/15x15/20x20)
     await expect(page.getByRole("button", { name: "7×7" })).toBeVisible();
     await expect(page.getByRole("button", { name: "9×9" })).toBeVisible();
@@ -108,33 +125,16 @@ test.describe("Chat Noir E2E smoke", () => {
     await hintBtn.click();
     await expect(page.locator("svg .animate-hint-pulse")).toHaveCount(1);
 
-    // TopBar History/Settings toggles reflect pressed state visually and DesktopSidebar has no duplicate tabs
-    const topBar = page.locator('section[data-game="chat-noir"] > div').first();
-    const topBarSettingsBtn = topBar.getByRole("button", { name: "Settings" });
-    const topBarHistoryBtn = topBar.getByRole("button", { name: /^History/ });
-    const sidebar = page.locator("aside");
-    await expect(sidebar).toBeVisible();
-    await expect(sidebar.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await expect(sidebar.getByRole("button", { name: /^History/ })).toHaveCount(0);
-    await expect(sidebar.getByRole("button", { name: "Settings" })).toHaveCount(0);
-    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "true");
-    const pressedStyles = await topBarSettingsBtn.evaluate((el) => {
-      const s = getComputedStyle(el);
-      return { bg: s.backgroundColor, border: s.borderColor, color: s.color };
-    });
-
-    await topBarSettingsBtn.click();
-    await expect(sidebar).toBeHidden();
-    await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "false");
-    await expect(topBarSettingsBtn).not.toHaveCSS("background-color", pressedStyles.bg);
-    await expect(topBarSettingsBtn).not.toHaveCSS("border-color", pressedStyles.border);
-    await expect(topBarSettingsBtn).not.toHaveCSS("color", pressedStyles.color);
-
+    // TopBar History/Settings toggles switch & close <aside> in place
     await topBarHistoryBtn.click();
     await expect(sidebar).toBeVisible();
     await expect(sidebar.getByRole("heading", { name: /^Play History/ })).toBeVisible();
     await expect(topBarHistoryBtn).toHaveAttribute("aria-pressed", "true");
     await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "false");
+
+    await topBarHistoryBtn.click();
+    await expect(sidebar).toBeHidden();
+    await expect(topBarHistoryBtn).toHaveAttribute("aria-pressed", "false");
 
     expect(errors).toEqual([]);
   });

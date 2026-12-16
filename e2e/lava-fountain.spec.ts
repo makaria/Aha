@@ -56,8 +56,13 @@ test.describe("Lava Fountain E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Lava-Fountain");
 
-    // On desktop (>= 1024px), Settings is open in the right DesktopSidebar
+    // On desktop (>= 1024px), DesktopSidebar starts closed; open Settings via TopBar toggle
     const sidebar = page.locator("aside").filter({ hasText: "Board Size" });
+    await expect(sidebar).toBeHidden();
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
     await expect(sidebar).toBeVisible();
 
     // Enable Totem Mind

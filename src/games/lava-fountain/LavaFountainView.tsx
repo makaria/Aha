@@ -1,21 +1,23 @@
 import { useCallback, useState } from "react";
-import { Button, GamePageFrame, ReplayBar, SheetDialog } from "@/components";
+import { Button, GamePageFrame, SheetDialog } from "@/components";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useShareMeta } from "@/hooks/useShareMeta";
+import { cn } from "@/lib";
 import { TotemBoard } from "./components/board/TotemBoard";
 import { ActionBar } from "./components/controls/ActionBar";
-import { TopBar } from "./components/controls/TopBar";
 import { BoardsDialog } from "./components/dialogs/BoardsDialog";
-import { GameOverBanner } from "./components/dialogs/GameOverBanner";
 import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import { TotemMindPanel } from "./components/panels/TotemMindPanel";
 import {
   buildLavaFountainShareUrl,
+  CAMPAIGN_LEVELS,
+  findCampaignLevel,
   type GameMode,
   type LavaFountainSearchParams,
+  type LavaFountainState,
   type SavedForgedBoard,
   type TotemBoardConfig,
 } from "./engine";
@@ -26,6 +28,12 @@ export interface LavaFountainViewProps {
   urlAdapter: UrlSyncAdapter<LavaFountainSearchParams>;
   standalone?: boolean;
 }
+
+const TOPOLOGY_SHORT: Record<LavaFountainState["config"]["topology"], string> = {
+  cross: "Cross",
+  diagonal: "Diag",
+  burst: "3×3",
+};
 
 function LavaFountainBoardsButton({
   activeCampaignId,
@@ -101,34 +109,6 @@ function LavaFountainBoardsButton({
   );
 }
 
-function LavaFountainGuideButton() {
-  const [guideOpen, setGuideOpen] = useState(false);
-
-  return (
-    <>
-      <Button
-        variant="ghost"
-        className="min-h-9 min-w-9 px-2 py-1 text-xs font-bold text-ink-secondary sm:min-h-0 sm:min-w-0 sm:py-1.5"
-        onClick={() => setGuideOpen(true)}
-        aria-label="How to play and rules guide"
-        title="Rules & Guide"
-      >
-        ?
-      </Button>
-
-      <SheetDialog
-        open={guideOpen}
-        title="Lava Fountain Guide"
-        onClose={() => setGuideOpen(false)}
-        size="lg"
-        mobileOnly={false}
-      >
-        <GuideDialog />
-      </SheetDialog>
-    </>
-  );
-}
-
 export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountainViewProps) {
   useDocumentTitle("Lava Fountain · Aha!");
 
@@ -185,6 +165,37 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       ? `All totems calmed in ${state.cursor} moves!`
       : `${litCount} Fire totems remaining.`;
 
+  const isDaily = state.mode === "daily";
+  const activeLevel = state.campaignId ? findCampaignLevel(state.campaignId) : undefined;
+  const nextCampaignLevel = activeLevel
+    ? CAMPAIGN_LEVELS[
+        (CAMPAIGN_LEVELS.findIndex((l) => l.id === activeLevel.id) + 1) % CAMPAIGN_LEVELS.length
+      ]
+    : undefined;
+  const isOptimal = state.parMoves !== null && state.cursor <= state.parMoves;
+
+  const configLabel = activeLevel
+    ? activeLevel.name
+    : `${state.config.rows}×${state.config.cols} · ${TOPOLOGY_SHORT[state.config.topology]}${state.config.wrap ? " · Wrap" : ""}`;
+  const statusTone =
+    state.status === "won" && state.mode !== "forge"
+      ? "bg-brand-soft text-brand-ink border-brand-line"
+      : state.mode === "forge"
+        ? "bg-warn-soft text-warn-ink border-warn-line"
+        : "bg-subtle text-ink-secondary border-line";
+  const statusText =
+    state.mode === "forge"
+      ? `Forge · ${litCount} lit`
+      : state.status === "won"
+        ? `Calmed in ${state.cursor}m`
+        : `Fire: ${litCount} · Moves: ${state.cursor}${state.parMoves !== null ? ` / ${state.parMoves}` : ""}`;
+  const statusShort =
+    state.mode === "forge"
+      ? "Forge"
+      : state.status === "won"
+        ? `Win · ${state.cursor}m`
+        : `${litCount} Fire · ${state.cursor}m`;
+
   return (
     <GamePageFrame
       dataGame="lava-fountain"
@@ -192,58 +203,54 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       historyCount={history.length}
       getShareSummary={getShareSummary}
       liveAnnouncement={liveAnnouncement}
-      renderTopBar={({ sidebarOpen, sidebarTab, toggleSidebarTab }) => (
-        <TopBar
-          state={state}
-          litCount={litCount}
-          standalone={standalone}
-          storageAvailable={storageAvailable}
-          historyCount={history.length}
-          sidebarOpen={sidebarOpen}
-          sidebarTab={sidebarTab}
-          boardsTrigger={
-            <LavaFountainBoardsButton
-              activeCampaignId={state.campaignId}
-              config={state.config}
-              savedForgedBoards={savedForgedBoards}
-              storageAvailable={storageAvailable}
-              onPlayTrial={startMode}
-              onEditTrial={editBoardInForge}
-              onPlaySaved={playSavedBoard}
-              onEditSaved={editBoardInForge}
-              onDeleteSaved={deleteSavedForgedBoard}
-            />
-          }
-          guideTrigger={<LavaFountainGuideButton />}
-          onNewGame={() => startNewRandomGame()}
-          onStartDaily={() => startMode("daily")}
-          onToggleSidebarTab={toggleSidebarTab}
-        />
-      )}
-      renderSettings={() => (
-        <SettingsPanel
-          state={state}
-          prefs={prefs}
-          onSelectPreset={(preset, customRows, customCols) =>
-            updateBoardConfig({ preset, customRows, customCols })
-          }
-          onSelectTopology={(topology, wrap) => updateBoardConfig({ topology, wrap })}
-          onTogglePref={updatePrefs}
-        />
-      )}
-      renderHistory={(closeSheet) => (
-        <HistoryPanel
-          history={history}
-          onClearHistory={clearHistory}
-          onReplaySeed={(rec) => {
-            loadFromHistory(rec);
-            closeSheet();
-          }}
-        />
-      )}
-    >
-      <div className="flex flex-1 flex-col gap-2">
-        {/* Centerpiece: Bespoke WoW Shaman Volcanic Basalt Altar */}
+      topBar={{
+        title: "Lava Fountain",
+        standalone,
+        isDaily,
+        dailyTitle: isDaily
+          ? "Playing today's Daily Trial (click to restart)"
+          : "Play today's shared Daily Trial",
+        onStartDaily: () => startMode("daily"),
+        newGameTitle: "Start a fresh random board (Shortcut: N)",
+        onNewGame: () => startNewRandomGame(),
+        seedLabel: state.seed > 0 ? `#${state.seed}${isDaily ? " · Daily" : ""}` : undefined,
+        badges: (
+          <>
+            <span className="inline-flex shrink-0 items-center rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
+              {configLabel}
+            </span>
+            <span
+              className={cn(
+                "inline-flex items-center truncate rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
+                statusTone,
+              )}
+            >
+              <span className="sm:hidden">{statusShort}</span>
+              <span className="hidden sm:inline">{statusText}</span>
+            </span>
+          </>
+        ),
+        extraActions: (
+          <LavaFountainBoardsButton
+            activeCampaignId={state.campaignId}
+            config={state.config}
+            savedForgedBoards={savedForgedBoards}
+            storageAvailable={storageAvailable}
+            onPlayTrial={startMode}
+            onEditTrial={editBoardInForge}
+            onPlaySaved={playSavedBoard}
+            onEditSaved={editBoardInForge}
+            onDeleteSaved={deleteSavedForgedBoard}
+          />
+        ),
+      }}
+      guide={{
+        title: "Lava Fountain Guide",
+        ariaLabel: "How to play and rules guide",
+        tooltip: "Rules & Guide",
+        render: () => <GuideDialog />,
+      }}
+      board={
         <div className="lf-altar relative mx-auto flex w-full max-w-[548px] flex-col gap-2.5 rounded-2xl p-2.5 sm:p-3.5">
           {/* Integrated Shamanic Shrine Rune Header */}
           <div className="flex items-center justify-between gap-2 px-1 text-xs">
@@ -286,15 +293,28 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             replayHighlightIdx={replayHighlightIdx}
             onToggleCell={handleToggleCell}
           />
-
-          <GameOverBanner
-            state={state}
-            onNewGame={() => startNewRandomGame()}
-            onNextTrial={(id) => startMode("campaign", id)}
-            getShareSummary={getShareSummary}
-          />
         </div>
-
+      }
+      gameOverBanner={{
+        visible: state.status === "won" && state.mode !== "forge",
+        tone: "win",
+        placement: "bottom",
+        dismissKey: `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.finishedAt ?? 0}`,
+        title: `Totems Calmed! ${isOptimal ? "Optimal Par!" : ""}`,
+        subtitle: (
+          <>
+            Solved in <strong>{state.cursor}</strong> moves
+            {state.parMoves !== null ? ` (Par ${state.parMoves})` : ""} ·{" "}
+            {(state.elapsedMs / 1000).toFixed(1)}s
+          </>
+        ),
+        getSharePayload: getShareSummary,
+        primaryAction:
+          state.mode === "campaign" && nextCampaignLevel
+            ? { label: "Next Trial", onClick: () => startMode("campaign", nextCampaignLevel.id) }
+            : { label: "New Game", onClick: () => startNewRandomGame() },
+      }}
+      actionBar={
         <ActionBar
           state={state}
           litCount={litCount}
@@ -313,15 +333,15 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
           onCycleOptimalHint={cycleOptimalHint}
           getShareSummary={getShareSummary}
         />
-
-        <ReplayBar
-          cursor={state.mode === "forge" ? 0 : state.cursor}
-          totalMoves={state.mode === "forge" ? 0 : state.moves.length}
-          replayKey={`${state.mode}:${state.seed}:${state.dailyDate ?? ""}:${state.campaignId ?? ""}:${state.config.rows}x${state.config.cols}:${state.config.topology}:${state.config.wrap}:${state.moves[0]?.index ?? -1}`}
-          onSeekStep={handleSeek}
-        />
-
-        {prefs.showTotemMind && (
+      }
+      replay={{
+        cursor: state.mode === "forge" ? 0 : state.cursor,
+        totalMoves: state.mode === "forge" ? 0 : state.moves.length,
+        replayKey: `${state.mode}:${state.seed}:${state.dailyDate ?? ""}:${state.campaignId ?? ""}:${state.config.rows}x${state.config.cols}:${state.config.topology}:${state.config.wrap}:${state.moves[0]?.index ?? -1}`,
+        onSeekStep: handleSeek,
+      }}
+      inspector={
+        prefs.showTotemMind ? (
           <TotemMindPanel
             config={state.config}
             status={state.status}
@@ -330,8 +350,29 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             hintMode={hintMode}
             onSelectHintMode={setHintMode}
           />
-        )}
-      </div>
-    </GamePageFrame>
+        ) : undefined
+      }
+      renderSettings={() => (
+        <SettingsPanel
+          state={state}
+          prefs={prefs}
+          onSelectPreset={(preset, customRows, customCols) =>
+            updateBoardConfig({ preset, customRows, customCols })
+          }
+          onSelectTopology={(topology, wrap) => updateBoardConfig({ topology, wrap })}
+          onTogglePref={updatePrefs}
+        />
+      )}
+      renderHistory={(closeSheet) => (
+        <HistoryPanel
+          history={history}
+          onClearHistory={clearHistory}
+          onReplaySeed={(rec) => {
+            loadFromHistory(rec);
+            closeSheet();
+          }}
+        />
+      )}
+    />
   );
 }

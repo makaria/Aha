@@ -1,14 +1,19 @@
-import { useCallback } from "react";
-import { useShare } from "@/hooks/useShare";
+import { useCallback, useState } from "react";
 import { useGamePageLayout } from "@/hooks/useGamePageLayout";
+import { useShare } from "@/hooks/useShare";
+import { cn } from "@/lib";
 import { DesktopSidebar } from "./DesktopSidebar";
+import { GameOverBanner } from "./GameOverBanner";
 import type { GamePageFrameProps } from "./GamePageFrame.types";
+import { GameTopBar } from "./GameTopBar";
 import { MobileBottomBar } from "./MobileBottomBar";
+import { ReplayBar } from "./ReplayBar";
 import { SheetDialog } from "./SheetDialog";
 
 /**
- * Shared game-page frame owning sidebar/sheet layout and mobile share feedback
- * so toggling panels or copying a summary never re-renders the lifted board column (`children`).
+ * Shared game-page skeleton owning TopBar, uniform play column (board stage, GameOverBanner,
+ * ActionBar, ReplayBar, optional Inspector), collapsible DesktopSidebar, MobileBottomBar,
+ * and Settings / Play History / Guide dialogs so all games share identical geometry.
  */
 export function GamePageFrame({
   dataGame,
@@ -16,14 +21,20 @@ export function GamePageFrame({
   storageAvailable,
   historyCount,
   getShareSummary,
-  renderTopBar,
+  topBar,
+  guide,
+  board,
+  gameOverBanner,
+  actionBar,
+  replay,
+  inspector,
   renderSettings,
   renderHistory,
   liveAnnouncement,
-  children,
 }: GamePageFrameProps) {
   const { activeSheet, setActiveSheet, sidebarOpen, setSidebarOpen, sidebarTab, toggleSidebarTab } =
     useGamePageLayout({ desktopSidebar });
+  const [guideOpen, setGuideOpen] = useState(false);
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
 
@@ -32,12 +43,41 @@ export function GamePageFrame({
 
   return (
     <section data-game={dataGame} className="flex flex-1 flex-col gap-2.5 sm:gap-3">
-      {renderTopBar({ sidebarOpen, sidebarTab: effectiveSidebarTab, toggleSidebarTab })}
+      <GameTopBar
+        {...topBar}
+        guideAriaLabel={guide.ariaLabel}
+        guideTooltip={guide.tooltip}
+        onOpenGuide={() => setGuideOpen(true)}
+        showDesktopSidebarToggles={desktopSidebar}
+        storageAvailable={storageAvailable}
+        historyCount={historyCount}
+        sidebarOpen={sidebarOpen}
+        sidebarTab={effectiveSidebarTab}
+        onToggleSidebarTab={toggleSidebarTab}
+      />
 
-      {desktopSidebar ? (
-        <div className="flex flex-1 flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-          {children}
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col gap-3",
+          desktopSidebar && "lg:flex-row lg:items-start lg:gap-4",
+        )}
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="relative flex w-full flex-col items-center">
+            {board}
+            {gameOverBanner && <GameOverBanner {...gameOverBanner} />}
+          </div>
 
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+            {actionBar}
+
+            <ReplayBar {...replay} />
+
+            {inspector}
+          </div>
+        </div>
+
+        {desktopSidebar && (
           <DesktopSidebar
             open={sidebarOpen}
             tab={effectiveSidebarTab}
@@ -51,14 +91,12 @@ export function GamePageFrame({
               sidebarOpen && effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null
             }
           />
-        </div>
-      ) : (
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-3">{children}</div>
-      )}
+        )}
+      </div>
 
       <MobileBottomBar
         alwaysVisible={!desktopSidebar}
-        className={!desktopSidebar ? "w-full lg:mx-auto lg:max-w-2xl" : undefined}
+        className="mx-auto w-full max-w-3xl"
         activeSheet={activeSheet}
         storageAvailable={storageAvailable}
         historyCount={historyCount}
@@ -67,6 +105,16 @@ export function GamePageFrame({
         onOpenHistory={() => setActiveSheet("history")}
         onOpenSettings={() => setActiveSheet("settings")}
       />
+
+      <SheetDialog
+        open={guideOpen}
+        title={guide.title}
+        onClose={() => setGuideOpen(false)}
+        size="lg"
+        mobileOnly={false}
+      >
+        {guideOpen ? guide.render() : null}
+      </SheetDialog>
 
       <SheetDialog
         open={activeSheet === "settings"}

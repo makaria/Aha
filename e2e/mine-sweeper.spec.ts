@@ -437,36 +437,57 @@ test.describe("Mine Sweeper E2E smoke", () => {
     expect(errors).toEqual([]);
   });
 
-  test("matches GamePageFrame bottom-bar width on iPad (768px) and stays centered on Desktop (1280px)", async ({
+  test("matches uniform GamePageFrame bar widths on iPad (768px) and Desktop (1280px)", async ({
     page,
   }) => {
     const errors = trackRuntimeErrors(page);
 
-    // iPad portrait (768px): MobileBottomBar spans full frame width (matching top bar) with zero overflow
+    // iPad portrait (768px): all bars span full frame width (matching top-bar) with zero overflow
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto("Mine-Sweeper?p=expert&s=123456");
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
 
-    const topBarWidth = await page
-      .locator('section[data-game="mine-sweeper"] > div')
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().width);
-    const bottomBar = page.getByRole("button", { name: "Settings" }).locator("..");
-    const ipadBottomBarWidth = await bottomBar.evaluate((el) => el.getBoundingClientRect().width);
-    expect(Math.abs(ipadBottomBarWidth - topBarWidth)).toBeLessThanOrEqual(1);
+    const ipadWidths = await Promise.all([
+      page.locator('[data-game-slot="top-bar"]').evaluate((el) => el.getBoundingClientRect().width),
+      page
+        .locator('[data-game-slot="action-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+      page
+        .locator('[data-game-slot="replay-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+      page
+        .locator('[data-game-slot="bottom-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+    ]);
+    for (const w of ipadWidths) {
+      expect(Math.abs(w - ipadWidths[0])).toBeLessThanOrEqual(1);
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
 
-    const ipadOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - window.innerWidth,
-    );
-    expect(ipadOverflow).toBeLessThanOrEqual(0);
-
-    // Desktop (1280px): bottom bar remains visible, centered (<= 672px / max-w-2xl), and Settings dialog stays open
+    // Desktop (1280px): action/replay/bottom bars share uniform max-w-3xl (<= 768px) width,
+    // narrower than the Expert cabinet, with zero overflow
     await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(bottomBar).toBeVisible();
-    const desktopBottomBarWidth = await bottomBar.evaluate(
-      (el) => el.getBoundingClientRect().width,
-    );
-    expect(desktopBottomBarWidth).toBeLessThanOrEqual(672);
+    const [aw, rw, bw, cabinetW] = await Promise.all([
+      page
+        .locator('[data-game-slot="action-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+      page
+        .locator('[data-game-slot="replay-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+      page
+        .locator('[data-game-slot="bottom-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width),
+      page.locator(".ms-cabinet").evaluate((el) => el.getBoundingClientRect().width),
+    ]);
+    expect(aw).toBeLessThanOrEqual(768);
+    expect(aw).toBeLessThan(cabinetW);
+    expect(Math.abs(rw - aw)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bw - aw)).toBeLessThanOrEqual(1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
 
     await page.getByRole("button", { name: "Settings" }).click();
     const settingsDialog = page.getByRole("dialog", { name: "Settings" });

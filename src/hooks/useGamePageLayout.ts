@@ -13,7 +13,7 @@ export function useGamePageLayout(options: { desktopSidebar?: boolean } = {}) {
   const desktopSidebar = options.desktopSidebar ?? true;
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [activeSheet, setActiveSheet] = useState<GamePageSheet | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(desktopSidebar);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("settings");
 
   // Close the mobile modal sheet cleanly when resizing across `lg` so `<dialog>` isn't hidden while modal.

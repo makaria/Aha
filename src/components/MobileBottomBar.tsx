@@ -29,6 +29,7 @@ export function MobileBottomBar({
 
   return (
     <div
+      data-game-slot="bottom-bar"
       className={cn(
         "flex items-center justify-around gap-1 rounded-2xl border border-line bg-surface px-2 py-1.5 shadow-xs",
         !alwaysVisible && "lg:hidden",
