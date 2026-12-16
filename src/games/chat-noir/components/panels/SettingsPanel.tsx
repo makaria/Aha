@@ -6,7 +6,9 @@ import {
   AI_STRATEGY_LIST,
   clampGridSize,
   DEFAULT_GRID_SIZE,
+  getTargetWallCount,
   MAX_GRID_SIZE,
+  mayAddExtraWalls,
   MIN_GRID_SIZE,
   type ChatNoirConfig,
   type ChatNoirState,
@@ -78,10 +80,11 @@ export function SettingsPanel({
     setCustomSize(String(state.rows));
   }
   const activeStrategy = AI_STRATEGIES[state.difficulty];
-  let wallCount = 0;
-  for (let i = 0; i < state.initialBlocked.length; i++) {
-    if (state.initialBlocked[i] === 1) wallCount++;
-  }
+  // Show the difficulty's fixed base wall count rather than the seed-dependent actual count:
+  // on boards where the engine runs the canOptimalPlayerCatchCat tightening pass, extra walls
+  // may be added on top of the target, so the count is displayed as a floor ("N+ walls").
+  const wallCount = getTargetWallCount(state.rows, state.cols, state.difficulty);
+  const mayAddWalls = mayAddExtraWalls(state.rows, state.cols);
 
   return (
     <div className="flex flex-col gap-4">
@@ -111,8 +114,16 @@ export function SettingsPanel({
         <div className="mt-2 rounded-xl border border-line bg-subtle p-2.5 text-xs">
           <div className="flex items-center justify-between gap-2 font-semibold text-ink">
             <span>{activeStrategy.algorithmName}</span>
-            <span className="shrink-0 font-mono text-[11px] font-normal text-ink-muted">
-              {wallCount} walls
+            <span
+              className="shrink-0 font-mono text-[11px] font-normal text-ink-muted"
+              title={
+                mayAddWalls
+                  ? "Base wall count. On small boards, extra walls are added as decided by the canOptimalPlayerCatchCat check to keep the board winnable."
+                  : undefined
+              }
+            >
+              {wallCount}
+              {mayAddWalls ? "+" : ""} walls
             </span>
           </div>
           <p className="mt-1 leading-relaxed text-ink-secondary">{activeStrategy.howItWorks}</p>

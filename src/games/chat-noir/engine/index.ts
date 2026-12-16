@@ -35,6 +35,7 @@ export {
   DEFAULT_GRID_SIZE,
   generateStartBlocked,
   getTargetWallCount,
+  mayAddExtraWalls,
   MAX_GRID_SIZE,
   MIN_GRID_SIZE,
   playTurn,
