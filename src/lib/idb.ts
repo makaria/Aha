@@ -128,6 +128,15 @@ export async function idbSetConfig<T>(key: string, value: T): Promise<void> {
   });
 }
 
+export async function idbDeleteConfig(key: string): Promise<void> {
+  return runTx<void>("config", "readwrite", undefined, (tx, resolve) => {
+    tx.objectStore("config").delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    tx.onabort = () => resolve();
+  });
+}
+
 export async function idbAddHistory<T>(
   game: string,
   data: T,

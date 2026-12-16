@@ -312,26 +312,10 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       await autoSwitch.click();
       await expect(autoSwitch).toHaveAttribute("aria-checked", "true");
       await expect
-        .poll(
-          () =>
-            page.evaluate(
-              () =>
-                new Promise<boolean | null>((resolve) => {
-                  const req = indexedDB.open("aha-games-db", 1);
-                  req.onsuccess = () => {
-                    const tx = req.result.transaction("config", "readonly");
-                    const getReq = tx.objectStore("config").get("app:pwa-auto-check-updates");
-                    getReq.onsuccess = () => {
-                      resolve((getReq.result as { value?: boolean } | undefined)?.value ?? null);
-                    };
-                    getReq.onerror = () => resolve(null);
-                  };
-                  req.onerror = () => resolve(null);
-                }),
-            ),
-          { timeout: 5000 },
-        )
-        .toBe(true);
+        .poll(() => page.evaluate(() => localStorage.getItem("app:pwa-auto-check-updates")), {
+          timeout: 5000,
+        })
+        .toBe("true");
       await page.keyboard.press("Escape");
 
       await page.reload();

@@ -228,9 +228,6 @@ test.describe("Cross-game unified skeleton consistency", () => {
     await expect(page.locator('[data-game-slot="action-bar"]')).toHaveCount(0);
     await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
 
-    // Allow queued IndexedDB config writes to commit before reloading
-    await page.waitForTimeout(200);
-
     // Reload and verify persistence + Game Over Banner suppression on win
     await page.reload();
     await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);

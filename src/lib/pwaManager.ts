@@ -1,4 +1,4 @@
-import { idbKeyValueStore } from "./kvStore";
+import { localStorageKeyValueStore } from "./kvStore";
 import type {
   PWAManagerDeps,
   PWARegistrationLike,
@@ -60,7 +60,7 @@ function defaultVisibilityListener(listener: (visible: boolean) => void): () => 
 }
 
 export function createPWAManager(deps: PWAManagerDeps = {}) {
-  const kvStore = deps.kvStore ?? idbKeyValueStore;
+  const kvStore = deps.kvStore ?? localStorageKeyValueStore;
   const serviceWorker =
     deps.serviceWorker !== undefined
       ? deps.serviceWorker
