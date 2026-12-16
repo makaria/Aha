@@ -105,7 +105,6 @@ export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
           <code>{stack}</code>
         </pre>
       ) : null}
-
     </div>
   );
 }
