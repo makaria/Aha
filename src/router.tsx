@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  type ErrorComponentProps,
   lazyRouteComponent,
   Navigate,
   type RouterHistory,
@@ -20,10 +21,75 @@ function PageFallback() {
   );
 }
 
-function RouteErrorFallback() {
+export function formatRouteError(
+  error: unknown,
+  componentStack?: string,
+): { message: string; stack: string | null } {
+  let message = "Unknown error";
+
+  if (error instanceof Error) {
+    const rawMsg = error.message.trim();
+    const rawName = error.name.trim();
+    if (rawMsg) {
+      message = rawName && rawName !== "Error" ? `${rawName}: ${rawMsg}` : rawMsg;
+    } else {
+      message = rawName || "Unknown error";
+    }
+  } else if (typeof error === "string") {
+    message = error.trim() || "Unknown error";
+  } else if (
+    error != null &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof (error as { message?: unknown }).message === "string"
+  ) {
+    message = (error as { message: string }).message.trim() || "Unknown error";
+  } else if (error != null) {
+    const str = String(error).trim();
+    if (str === "[object Object]") {
+      try {
+        message = JSON.stringify(error, null, 2) || "Unknown error";
+      } catch {
+        message = str;
+      }
+    } else {
+      message = str || "Unknown error";
+    }
+  }
+
+  const stackParts: string[] = [];
+  if (
+    error != null &&
+    typeof error === "object" &&
+    "stack" in error &&
+    typeof (error as { stack?: unknown }).stack === "string"
+  ) {
+    const rawStack = (error as { stack: string }).stack.trim();
+    if (rawStack) {
+      stackParts.push(rawStack);
+    }
+  }
+
+  const trimmedComponentStack = componentStack?.trim();
+  if (trimmedComponentStack) {
+    stackParts.push(`Component stack:\n${trimmedComponentStack}`);
+  }
+
+  return {
+    message,
+    stack: stackParts.length > 0 ? stackParts.join("\n\n") : null,
+  };
+}
+
+export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
+  const { message, stack } = formatRouteError(error, info?.componentStack);
+
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
-      <p className="text-sm font-medium text-ink-secondary">
+    <div
+      role="alert"
+      className="flex min-h-[calc(100dvh-8rem)] flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center"
+    >
+      <p className="text-sm font-medium text-ink">
         Unable to load this game right now (you may be offline).
       </p>
       <button
@@ -33,6 +99,13 @@ function RouteErrorFallback() {
       >
         Retry
       </button>
+      <p className="max-w-2xl wrap-break-word text-xs font-medium text-ink-secondary">{message}</p>
+      {stack ? (
+        <pre className="w-full overflow-auto rounded-lg border border-line bg-subtle p-3 text-left font-mono text-xs leading-relaxed text-ink-secondary">
+          <code>{stack}</code>
+        </pre>
+      ) : null}
+
     </div>
   );
 }
