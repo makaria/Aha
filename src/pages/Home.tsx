@@ -24,7 +24,7 @@ export function Home() {
             <button
               type="button"
               onClick={() => void installApp()}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               <span>Install Aha! App (All Games)</span>
             </button>
@@ -42,7 +42,7 @@ export function Home() {
           <Link
             key={game.to}
             to={game.to}
-            className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-6 shadow-xs transition hover:-translate-y-0.5 hover:border-brand-line hover:shadow-md"
+            className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-6 shadow-xs transition hover:border-brand-line hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:hover:-translate-y-0.5"
           >
             <div>
               <span className="inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand-ink">
@@ -54,7 +54,7 @@ export function Home() {
               <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{game.description}</p>
             </div>
             <span className="mt-5 inline-flex items-center text-sm font-medium text-brand-ink transition-transform group-hover:translate-x-0.5">
-              Play &rarr;
+              Play <span aria-hidden="true">&rarr;</span>
             </span>
           </Link>
         ))}

@@ -16,16 +16,16 @@
 
   /* Borders */
   --aha-line: #e5e6eb;
-  --aha-line-strong: #c9cdd4;
+  --aha-line-strong: #878f9b;
 
   /* Typography (WCAG AA >= 4.5:1 against canvas & surface) */
   --aha-ink: #1d2129;
   --aha-ink-secondary: #4e5969;
-  --aha-ink-muted: #6b7785;
+  --aha-ink-muted: #5c6673;
 
   /* Brand accent (overridable per game via CSS variables) */
-  --aha-brand: #059669;
-  --aha-brand-hover: #047857;
+  --aha-brand: #047857;
+  --aha-brand-hover: #065f46;
   --aha-brand-soft: #d1fae5;
   --aha-brand-ink: #065f46;
   --aha-brand-line: #6ee7b7;
@@ -46,14 +46,14 @@
     --aha-surface-popover: #2a2a2c;
 
     --aha-line: #333335;
-    --aha-line-strong: #484849;
+    --aha-line-strong: #737376;
 
     --aha-ink: #f2f3f5;
     --aha-ink-secondary: #c9cdd4;
     --aha-ink-muted: #9ca3af;
 
-    --aha-brand: #10b981;
-    --aha-brand-hover: #34d399;
+    --aha-brand: #0a8664;
+    --aha-brand-hover: #087f61;
     --aha-brand-soft: #064e3b;
     --aha-brand-ink: #a7f3d0;
     --aha-brand-line: #059669;
@@ -73,16 +73,16 @@
     --aha-surface-popover: light-dark(#ffffff, #2a2a2c);
 
     --aha-line: light-dark(#e5e6eb, #333335);
-    --aha-line-strong: light-dark(#c9cdd4, #484849);
+    --aha-line-strong: light-dark(#878f9b, #737376);
 
     --aha-ink: light-dark(#1d2129, #f2f3f5);
     --aha-ink-secondary: light-dark(#4e5969, #c9cdd4);
-    --aha-ink-muted: light-dark(#6b7785, #9ca3af);
+    --aha-ink-muted: light-dark(#5c6673, #9ca3af);
 
-    --aha-brand: light-dark(#059669, #10b981);
-    --aha-brand-hover: light-dark(#047857, #34d399);
+    --aha-brand: light-dark(#047857, #0a8664);
+    --aha-brand-hover: light-dark(#065f46, #087f61);
     --aha-brand-soft: light-dark(#ecfdf5, #0b3b2c);
-    --aha-brand-ink: light-dark(#047857, #34d399);
+    --aha-brand-ink: light-dark(#065f46, #34d399);
     --aha-brand-line: light-dark(#a7f3d0, #065f46);
 
     --aha-warn-soft: light-dark(#fffbeb, #36250b);

@@ -5,7 +5,11 @@ import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import type { PersistenceAdapter } from "@/lib/gamePersistence";
 import {
   analyzeBoard,
+  buildMineActionAnnouncement,
+  buildMineWinAnnouncement,
   chordCell,
+  describeMineCellName,
+  summarizeMineBoard,
   clampDim,
   clampMines,
   createMineSweeperGame,
@@ -143,7 +147,15 @@ export function useMineSweeperSession({
         resetTimer();
       }
       const rawNext = kind === "reveal" ? revealCell(cur, idx) : chordCell(cur, idx);
-      if (rawNext === cur) return;
+      if (rawNext === cur) {
+        if (kind === "chord") {
+          const cellName = describeMineCellName(idx, cur.cols);
+          setAnnouncement(
+            `Chord on ${cellName} did nothing: adjacent flags do not match ${cur.counts[idx]}.`,
+          );
+        }
+        return;
+      }
 
       setActiveHint(null);
       setReplayMode(false);
@@ -157,13 +169,11 @@ export function useMineSweeperSession({
         else playChordSound();
       }
       if (next.status === "win") {
-        setAnnouncement(`Board cleared in ${(next.elapsedMs / 1000).toFixed(2)} seconds.`);
+        setAnnouncement(buildMineWinAnnouncement(next));
       } else if (next.status === "lose") {
-        setAnnouncement(
-          kind === "reveal"
-            ? (next.lossDiagnosis?.summary ?? "Hit a mine.")
-            : (next.lossDiagnosis?.summary ?? "Hit a mine while chording."),
-        );
+        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind));
+      } else {
+        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind));
       }
     },
     [stateRef, commitState, finalizeIfEnded],
@@ -191,6 +201,9 @@ export function useMineSweeperSession({
       setActiveHint(null);
       setReplayMode(false);
       commitState(next, wasReviewing);
+      setAnnouncement(
+        buildMineActionAnnouncement(cur, next, idx, next.flagged[idx] === 1 ? "flag" : "unflag"),
+      );
       if (getSoundEnabled()) {
         playFlagSound(next.flagged[idx] === 1);
       }
@@ -342,7 +355,7 @@ export function useMineSweeperSession({
     return analyzeBoard(state);
   }, [inspectorActive, state]);
 
-  const requestHint = useCallback(() => {
+  const requestHint = useCallback((): SolverHint | null => {
     const cur = stateRef.current;
     if (cur.status === "ready") {
       const centerIdx = Math.floor(cur.rows / 2) * cur.cols + Math.floor(cur.cols / 2);
@@ -354,16 +367,25 @@ export function useMineSweeperSession({
         reason: "First click is always a guaranteed safe 3×3 opening — try the center!",
       };
       setActiveHint(hint);
-      setAnnouncement(hint.reason);
-      return;
+      setAnnouncement(`Hint at ${describeMineCellName(hint.cellIdx, cur.cols)}: ${hint.reason}`);
+      return hint;
     }
-    if (cur.status !== "playing") return;
+    if (cur.status !== "playing") return null;
     const result = analysis ?? analyzeBoard(cur);
     if (result.hint) {
       setActiveHint(result.hint);
-      setAnnouncement(result.hint.reason);
+      setAnnouncement(
+        `Hint at ${describeMineCellName(result.hint.cellIdx, cur.cols)}: ${result.hint.reason}`,
+      );
+      return result.hint;
     }
+    setAnnouncement("No hint available for this board.");
+    return null;
   }, [stateRef, analysis]);
+
+  const describeBoard = useCallback(() => {
+    setAnnouncement(summarizeMineBoard(stateRef.current));
+  }, [stateRef]);
 
   const isDaily = isDailyState(state.seed);
 
@@ -396,5 +418,6 @@ export function useMineSweeperSession({
     loadFromHistory,
     clearHistory: base.clearHistory,
     requestHint,
+    describeBoard,
   };
 }

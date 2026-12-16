@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { GamePageFrame } from "@/components";
 import type { SharePayload } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
@@ -6,7 +6,12 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
 import { cn } from "@/lib";
 import "./mine-sweeper.css";
-import { MineBoard, shouldUseCanvas, type MineBoardProps } from "./components/board/MineBoard";
+import {
+  MineBoard,
+  shouldUseCanvas,
+  type BoardFocusRequest,
+  type MineBoardProps,
+} from "./components/board/MineBoard";
 import { ActionBar } from "./components/controls/ActionBar";
 import {
   CabinetPressingProvider,
@@ -20,6 +25,7 @@ import { SolverMindPanel } from "./components/panels/SolverMindPanel";
 import {
   buildMineSweeperShareUrl,
   buildMineSweeperSummaryText,
+  buildMineWinAnnouncement,
   computeBestTimeMs,
   computeDailyStreak,
   computeEfficiencyPct,
@@ -64,13 +70,26 @@ export function MineSweeperView({
   const { state, config } = session;
   const effectiveHint = config.showHintButton ? session.activeHint : null;
 
-  useGameShortcuts({
-    r: handleNewGame,
-    h: () => {
-      if (config.showHintButton) session.requestHint();
+  const [focusRequest, setFocusRequest] = useState<BoardFocusRequest | null>(null);
+  const requestFocus = useCallback((idx: number) => {
+    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  useGameShortcuts(
+    {
+      r: handleNewGame,
+      h: () => {
+        if (config.showHintButton) session.requestHint();
+      },
+      f: handleToggleMode,
+      d: session.describeBoard,
+      j: () => {
+        const hint = session.requestHint();
+        if (hint) requestFocus(hint.cellIdx);
+      },
     },
-    f: handleToggleMode,
-  });
+    { enabled: config.keyboardShortcuts !== false },
+  );
 
   const shareMeta = useMemo(() => formatMineSweeperShareMeta(state), [state]);
   useShareMeta(shareMeta);
@@ -154,6 +173,7 @@ export function MineSweeperView({
               onReveal={session.reveal}
               onFlag={session.flag}
               onChord={session.chord}
+              focusRequest={focusRequest}
             />
           </div>
         </CabinetPressingProvider>
@@ -169,6 +189,9 @@ export function MineSweeperView({
         subtitle: isWin
           ? `3BV ${state.threeBv} · ${computeThreeBvPerSec(state.threeBv, state.elapsedMs).toFixed(2)}/s · ${computeEfficiencyPct(state.threeBv, state.clicks)}% efficiency`
           : (state.lossDiagnosis?.summary ?? "Hit a mine — retry the same board or start fresh."),
+        announcement: isWin
+          ? buildMineWinAnnouncement(state)
+          : `Boom! Mine detonated. ${state.lossDiagnosis?.summary ?? "Hit a mine."}`,
         getSharePayload,
         secondaryAction: !isWin ? { label: "Retry", onClick: session.retry } : undefined,
         primaryAction: { label: "New Game", onClick: handleNewGame },

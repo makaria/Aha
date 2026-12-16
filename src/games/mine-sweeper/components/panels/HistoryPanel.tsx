@@ -30,7 +30,7 @@ export function HistoryPanel({
           value: bestTimeMs !== undefined ? formatExactTime(bestTimeMs) : "—",
           tone: "warn",
         },
-        { label: "Daily", value: dailyStreak, tone: "warn" },
+        { label: "Daily streak", value: dailyStreak, tone: "warn" },
       ]}
       items={history.map((entry) => ({
         id: entry.id,

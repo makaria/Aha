@@ -65,6 +65,18 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
   const [installReadyAfterReload, setInstallReadyAfterReload] = useState(false);
   const popoverId = useId();
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const onToggle = (event: Event) => {
+      const next = (event as ToggleEvent).newState === "open";
+      setPopoverOpen(next);
+    };
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, []);
 
   const currentRoutePath = currentGame ? currentGame.to : "/";
 
@@ -132,8 +144,10 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
       <button
         type="button"
         popoverTarget={popoverId}
+        aria-expanded={popoverOpen}
+        aria-controls={popoverId}
         onClick={() => setShowBrowserHint(false)}
-        className="relative inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-0"
+        className="relative inline-flex min-h-9 min-w-9 cursor-pointer items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <svg
           aria-hidden="true"
@@ -146,17 +160,15 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
         </svg>
         <span>Offline</span>
         {updateAvailable ? (
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-brand"
-            title="Update available"
-          />
+          <>
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-brand" />
+            <span className="sr-only">, update available</span>
+          </>
         ) : !isOnline ? (
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full bg-amber-500"
-            title="Offline"
-          />
+          <>
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            <span className="sr-only">, offline</span>
+          </>
         ) : null}
       </button>
 
@@ -164,11 +176,14 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
         id={popoverId}
         ref={popoverRef}
         popover="auto"
+        role="region"
         aria-label="Offline and install options"
         className="aha-popover w-72 max-w-[calc(100vw-1.5rem)]"
       >
         {offlineCopy && (
           <div
+            role="status"
+            aria-live="polite"
             className={`mb-1.5 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${
               !isOnline
                 ? "bg-warn-soft text-warn-ink"
@@ -255,12 +270,16 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
                 className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-55"
               >
                 <span>Check for Updates</span>
-                <span className="text-[11px] text-ink-muted">
+                <span aria-hidden="true" className="text-[11px] text-ink-muted">
                   {checkStatus === "checking" ? "..." : "↻"}
                 </span>
               </button>
 
-              <div className="flex h-4 items-center px-2.5 text-[11px] text-ink-muted">
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex min-h-4 items-center px-2.5 text-[11px] text-ink-muted"
+              >
                 {updateCopy ?? "Manual check or opt in below"}
               </div>
 
@@ -302,7 +321,9 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
               className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink hover:bg-subtle"
             >
               <span>Save Local HTML File</span>
-              <span className="text-ink-muted">&darr;</span>
+              <span aria-hidden="true" className="text-ink-muted">
+                &darr;
+              </span>
             </a>
           </>
         )}
@@ -319,7 +340,9 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
                 className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-subtle"
               >
                 <span>Open All Games in Browser</span>
-                <span className="text-ink-muted">&#8599;</span>
+                <span aria-hidden="true" className="text-ink-muted">
+                  &#8599;
+                </span>
               </a>
             ) : (
               <a
@@ -328,7 +351,9 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
                 className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-subtle"
               >
                 <span>All Games Home (Install Suite)</span>
-                <span className="text-ink-muted">&rarr;</span>
+                <span aria-hidden="true" className="text-ink-muted">
+                  &rarr;
+                </span>
               </a>
             )}
           </>

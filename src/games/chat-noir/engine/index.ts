@@ -1,3 +1,4 @@
+export * from "./a11y";
 export {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,
@@ -34,6 +35,7 @@ export {
   DEFAULT_GRID_SIZE,
   generateStartBlocked,
   getTargetWallCount,
+  mayAddExtraWalls,
   MAX_GRID_SIZE,
   MIN_GRID_SIZE,
   playTurn,

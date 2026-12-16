@@ -6,6 +6,11 @@ import {
   idbSetConfig,
   isIdbAvailable,
 } from "./idb";
+import { createLocalStore } from "./localStore";
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export interface PersistenceAdapter<TConfig, THistory, TState> {
   isAvailable: () => Promise<boolean>;
@@ -60,16 +65,21 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
   const { gameId, configKey, defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
   const sessionKey = `${gameId}:active-session`;
+  const configStore = createLocalStore<TConfig>({
+    key: configKey,
+    defaultValue: defaultConfig,
+    parse: (raw) =>
+      isPlainRecord(raw) ? { ...defaultConfig, ...(raw as Partial<TConfig>) } : defaultConfig,
+    legacyIdbKey: configKey,
+  });
 
   return {
     isAvailable: isIdbAvailable,
     async loadConfig(): Promise<TConfig> {
-      const saved = await idbGetConfig<Partial<TConfig>>(configKey);
-      if (!saved) return defaultConfig;
-      return { ...defaultConfig, ...saved };
+      return configStore.getSnapshot();
     },
     async saveConfig(config: TConfig): Promise<void> {
-      await idbSetConfig(configKey, config);
+      configStore.set(config);
     },
     async loadActiveSession(): Promise<unknown | null> {
       return idbGetConfig<unknown>(sessionKey);

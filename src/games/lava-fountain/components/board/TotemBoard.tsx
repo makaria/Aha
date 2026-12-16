@@ -1,7 +1,17 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import { cn } from "@/lib";
 import { unlockAudioContext } from "@/lib/audio";
+import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import totemFireSvg from "../../assets/totem-fire.svg";
 import totemWaterSvg from "../../assets/totem-water.svg";
 import { getCachedNeighborTable, type GameStatus, type TotemBoardConfig } from "../../engine";
@@ -19,6 +29,7 @@ export interface TotemBoardProps {
   showClickParity: boolean;
   replayHighlightIdx?: number | null;
   onToggleCell: (index: number) => void;
+  focusRequest?: { idx: number; nonce: number } | null;
 }
 
 interface TotemCellProps {
@@ -32,8 +43,11 @@ interface TotemCellProps {
   hasParityDot: boolean;
   isInteractive: boolean;
   dense: boolean;
+  isFocusStop: boolean;
+  footprintSummary?: string;
   onToggle: (idx: number) => void;
   onHover?: (idx: number) => void;
+  onFocusCell?: (idx: number) => void;
   onKeyDown: (e: KeyboardEvent<HTMLButtonElement>, idx: number) => void;
   registerRef: (idx: number, el: HTMLButtonElement | null) => void;
 }
@@ -49,19 +63,30 @@ const TotemCell = memo(function TotemCell({
   hasParityDot,
   isInteractive,
   dense,
+  isFocusStop,
+  footprintSummary,
   onToggle,
   onHover,
+  onFocusCell,
   onKeyDown,
   registerRef,
 }: TotemCellProps) {
+  const overlayNotes: string[] = [];
+  if (isHint) overlayNotes.push("recommended move");
+  if (hasParityDot) overlayNotes.push("pressed odd number of times");
+  if (isReplayStep) overlayNotes.push("current replay step");
+  if (inFootprint) overlayNotes.push("in toggle footprint");
+  if (footprintSummary) overlayNotes.push(footprintSummary);
+  const extra = overlayNotes.length > 0 ? `, ${overlayNotes.join(", ")}` : "";
   return (
     <button
       ref={(el) => registerRef(idx, el)}
       type="button"
       role="gridcell"
-      tabIndex={idx === 0 ? 0 : -1}
+      aria-colindex={col + 1}
+      tabIndex={isFocusStop ? 0 : -1}
       disabled={!isInteractive}
-      aria-label={`Row ${row + 1} Column ${col + 1}: ${isFire ? "Fire Totem (lit)" : "Water Totem (extinguished)"}${isHint ? ", recommended move" : ""}`}
+      aria-label={`Row ${row + 1} Column ${col + 1}: ${isFire ? "Fire Totem (lit)" : "Water Totem (extinguished)"}${extra}`}
       data-testid={`totem-${row}-${col}`}
       data-state={isFire ? "fire" : "water"}
       data-replay-step={isReplayStep ? "true" : undefined}
@@ -69,6 +94,7 @@ const TotemCell = memo(function TotemCell({
         if (isInteractive) onToggle(idx);
       }}
       onMouseEnter={onHover ? () => onHover(idx) : undefined}
+      onFocus={onFocusCell ? () => onFocusCell(idx) : undefined}
       onKeyDown={(e) => onKeyDown(e, idx)}
       className={cn(
         "lf-totem-cell relative flex items-center justify-center overflow-hidden border",
@@ -115,10 +141,13 @@ export function TotemBoard({
   showClickParity,
   replayHighlightIdx = null,
   onToggleCell,
+  focusRequest,
 }: TotemBoardProps) {
   const { rows, cols } = config;
   const isInteractive = isForge || status !== "won";
   const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const instructionsId = useId();
+  const [focusIdx, setFocusIdx] = useState(0);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const hoverResetKey = `${rows}x${cols}:${config.topology}:${config.wrap}:${showHoverFootprint}`;
   const [prevHoverResetKey, setPrevHoverResetKey] = useState(hoverResetKey);
@@ -153,31 +182,62 @@ export function TotemBoard({
     setHoveredIdx(idx);
   }, []);
 
+  const focusCell = useCallback(
+    (target: number, scroll = false) => {
+      const clamped = Math.max(0, Math.min(target, rows * cols - 1));
+      setFocusIdx(clamped);
+      const el = cellRefs.current[clamped];
+      el?.focus();
+      if (scroll) el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    },
+    [rows, cols],
+  );
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    focusCell(focusRequest.idx, true);
+    // Only re-run when a new focus request arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest?.nonce]);
+
+  const handleZoneFocus = useCallback((idx: number) => {
+    setFocusIdx(idx);
+    setHoveredIdx(idx);
+  }, []);
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-      const r = Math.floor(index / cols);
-      const c = index % cols;
-      let nextIndex: number | null = null;
-
-      if (e.key === "ArrowUp") nextIndex = ((r - 1 + rows) % rows) * cols + c;
-      else if (e.key === "ArrowDown") nextIndex = ((r + 1) % rows) * cols + c;
-      else if (e.key === "ArrowLeft") nextIndex = r * cols + ((c - 1 + cols) % cols);
-      else if (e.key === "ArrowRight") nextIndex = r * cols + ((c + 1) % cols);
-
+      if (e.metaKey || e.altKey) return;
+      const isHomeEnd = e.key === "Home" || e.key === "End";
+      if (e.ctrlKey && !isHomeEnd) return;
+      if (!GRID_NAV_KEYS.includes(e.key)) return;
+      const nextIndex = getGridNavTarget(e.key, index, rows, cols, {
+        wrap: config.wrap,
+        ctrlKey: e.ctrlKey,
+      });
       if (nextIndex !== null) {
         e.preventDefault();
-        cellRefs.current[nextIndex]?.focus();
+        focusCell(nextIndex);
       }
     },
-    [cols, rows],
+    [cols, config.wrap, rows, focusCell],
   );
 
   const dense = Math.max(rows, cols) >= 10;
 
   return (
     <div className="lf-well flex w-full items-center justify-center rounded-xl p-1.5 sm:p-2.5">
+      <p id={instructionsId} className="sr-only">
+        Lava Fountain board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost
+        column. Use arrow keys to move between totems, Home and End for the start and end of a row,
+        and Page Up or Page Down to jump five rows. Enter or Space presses the focused totem. Press
+        D to describe the whole board and J to jump to a recommended totem.
+      </p>
       <div
         role="grid"
+        aria-rowcount={rows}
+        aria-colcount={cols}
+        aria-describedby={instructionsId}
         aria-label={`Lava Fountain ${rows} by ${cols} totem board`}
         className="grid max-w-[min(92vw,500px)] select-none"
         style={{
@@ -198,6 +258,7 @@ export function TotemBoard({
           <div
             key={r}
             role="row"
+            aria-rowindex={r + 1}
             className="grid"
             style={{
               gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
@@ -210,6 +271,13 @@ export function TotemBoard({
               const isOptimalHint = hintMode === "optimal" && activeOptimalSolution?.[idx] === 1;
               const inFootprint = footprintIndices?.includes(idx) ?? false;
               const hasParityDot = showClickParity && clickedParity[idx] === 1;
+              const isFocusedCell = idx === hoveredIdx || idx === focusIdx;
+              const footprintSummary =
+                showHoverFootprint && isFocusedCell && footprintIndices && idx === hoveredIdx
+                  ? `pressing toggles ${footprintIndices
+                      .map((i) => `Row ${Math.floor(i / cols) + 1} Column ${(i % cols) + 1}`)
+                      .join(", ")}`
+                  : undefined;
 
               return (
                 <TotemCell
@@ -224,8 +292,11 @@ export function TotemBoard({
                   hasParityDot={hasParityDot}
                   isInteractive={isInteractive}
                   dense={dense}
+                  isFocusStop={idx === focusIdx}
+                  footprintSummary={footprintSummary}
                   onToggle={onToggleCell}
                   onHover={showHoverFootprint ? handleHover : undefined}
+                  onFocusCell={handleZoneFocus}
                   onKeyDown={handleKeyDown}
                   registerRef={registerRef}
                 />

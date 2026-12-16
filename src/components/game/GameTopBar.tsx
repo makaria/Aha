@@ -1,6 +1,6 @@
 import { cn } from "@/lib";
-import { Button } from "./Button";
-import { DesktopSidebarToggles } from "./DesktopSidebarToggles";
+import { Button } from "../primitives/Button";
+import { DesktopSidebarToggles } from "../panels/DesktopSidebarToggles";
 import type { GameTopBarProps } from "./GameTopBar.types";
 
 /**
@@ -35,11 +35,7 @@ export function GameTopBar({
       className="flex w-full flex-nowrap items-center justify-between gap-1.5 sm:gap-2"
     >
       <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-1.5 md:gap-2">
-        {!standalone && (
-          <h1 className="hidden shrink-0 whitespace-nowrap text-xl font-bold tracking-tight text-ink md:block lg:text-2xl [@media(display-mode:standalone)]:hidden">
-            {title}
-          </h1>
-        )}
+        {!standalone && <h1 className="game-h1">{title}</h1>}
         {badges}
       </div>
 
@@ -53,7 +49,7 @@ export function GameTopBar({
               aria-pressed={isDaily}
               title={dailyTitle}
               className={cn(
-                "min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1.5",
+                "min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:px-2.5 sm:py-1.5",
                 isDaily && "border-warn-line bg-warn-soft text-warn-ink hover:opacity-90",
               )}
               onClick={onStartDaily}
@@ -80,7 +76,7 @@ export function GameTopBar({
             variant="primary"
             aria-label="New Game"
             title={newGameTitle}
-            className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1.5"
+            className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:px-2.5 sm:py-1.5"
             onClick={onNewGame}
           >
             <svg
@@ -99,7 +95,7 @@ export function GameTopBar({
           </Button>
           <Button
             variant="ghost"
-            className="min-h-9 min-w-9 shrink-0 px-2 py-1 text-xs text-ink-secondary sm:min-h-0 sm:min-w-0 sm:py-1.5"
+            className="min-h-9 min-w-9 shrink-0 px-2 py-1 text-xs text-ink-secondary sm:py-1.5"
             onClick={onOpenGuide}
             aria-label={guideAriaLabel}
             title={guideTooltip}

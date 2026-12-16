@@ -8,10 +8,10 @@ body:has([data-game="chat-noir"]) {
 }
 
 [data-game="chat-noir"] {
-  --aha-brand: light-dark(#059669, #10b981);
-  --aha-brand-hover: light-dark(#047857, #34d399);
+  --aha-brand: light-dark(#047857, #0a8664);
+  --aha-brand-hover: light-dark(#065f46, #087f61);
   --aha-brand-soft: light-dark(#ecfdf5, #0b3b2c);
-  --aha-brand-ink: light-dark(#047857, #34d399);
+  --aha-brand-ink: light-dark(#065f46, #34d399);
   --aha-brand-line: light-dark(#a7f3d0, #065f46);
 
   --color-brand: var(--aha-brand);

@@ -39,6 +39,8 @@ export function ActionBar({
             className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
             onClick={onUndo}
             disabled={cursor === 0}
+            title={cursor === 0 ? "Nothing to undo yet" : "Undo last wall (Shortcut: U or Z)"}
+            aria-keyshortcuts="U Z"
           >
             Undo
           </Button>
@@ -48,7 +50,12 @@ export function ActionBar({
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
               onClick={onHint}
               disabled={!canHint}
-              title="Highlight a recommended wall to block Neko"
+              title={
+                canHint
+                  ? "Highlight a recommended wall to block Neko (Shortcut: H)"
+                  : "Hint unavailable once the game is over"
+              }
+              aria-keyshortcuts="H"
             >
               Hint
             </Button>

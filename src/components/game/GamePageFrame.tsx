@@ -1,14 +1,14 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useGamePageLayout } from "@/hooks/useGamePageLayout";
 import { useShare } from "@/hooks/useShare";
 import { cn } from "@/lib";
-import { DesktopSidebar } from "./DesktopSidebar";
+import { DesktopSidebar } from "../panels/DesktopSidebar";
 import { GameOverBanner } from "./GameOverBanner";
 import type { GamePageFrameProps } from "./GamePageFrame.types";
 import { GameTopBar } from "./GameTopBar";
-import { MobileBottomBar } from "./MobileBottomBar";
+import { MobileBottomBar } from "../panels/MobileBottomBar";
 import { ReplayBar } from "./ReplayBar";
-import { SheetDialog } from "./SheetDialog";
+import { SheetDialog } from "../shell/SheetDialog";
 
 /**
  * Shared game-page skeleton owning TopBar, uniform play column (board stage, GameOverBanner,
@@ -39,6 +39,21 @@ export function GamePageFrame({
   const [guideOpen, setGuideOpen] = useState(false);
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
+  const closeDesktopSidebar = useCallback(() => {
+    const tab = sidebarTabRef.current;
+    setSidebarOpen(false);
+    window.requestAnimationFrame(() => {
+      const selector =
+        tab === "history" && storageAvailableRef.current
+          ? '[data-sidebar-toggle="history"]'
+          : '[data-sidebar-toggle="settings"]';
+      document.querySelector<HTMLElement>(selector)?.focus();
+    });
+  }, [setSidebarOpen]);
+  const sidebarTabRef = useRef(sidebarTab);
+  sidebarTabRef.current = sidebarTab;
+  const storageAvailableRef = useRef(storageAvailable);
+  storageAvailableRef.current = storageAvailable;
 
   const effectiveSidebarTab =
     !storageAvailable && sidebarTab === "history" ? "settings" : sidebarTab;
@@ -107,10 +122,11 @@ export function GamePageFrame({
         {desktopSidebar && sidebarOpen && (
           <div className="hidden lg:relative lg:col-start-2 lg:row-start-1 lg:block lg:h-full lg:w-80 lg:self-stretch">
             <DesktopSidebar
+              id="game-desktop-sidebar"
               className="lg:absolute lg:inset-0"
               open={sidebarOpen}
               tab={effectiveSidebarTab}
-              onClose={() => setSidebarOpen(false)}
+              onClose={closeDesktopSidebar}
               storageAvailable={storageAvailable}
               historyCount={historyCount}
               settingsContent={effectiveSidebarTab === "settings" ? renderSettingsContent() : null}
@@ -124,6 +140,8 @@ export function GamePageFrame({
         alwaysVisible={!desktopSidebar}
         className="mx-auto w-full max-w-3xl"
         activeSheet={activeSheet}
+        settingsControlsId="game-settings-dialog"
+        historyControlsId="game-history-dialog"
         storageAvailable={storageAvailable}
         historyCount={historyCount}
         copied={Boolean(shareState.copiedMode)}
@@ -134,6 +152,7 @@ export function GamePageFrame({
 
       <SheetDialog
         open={guideOpen}
+        id="game-guide-dialog"
         title={guide.title}
         onClose={() => setGuideOpen(false)}
         size="lg"
@@ -144,6 +163,7 @@ export function GamePageFrame({
 
       <SheetDialog
         open={activeSheet === "settings"}
+        id="game-settings-dialog"
         title="Settings"
         onClose={closeSheet}
         mobileOnly={false}
@@ -154,6 +174,7 @@ export function GamePageFrame({
       {storageAvailable && (
         <SheetDialog
           open={activeSheet === "history"}
+          id="game-history-dialog"
           title="Play History"
           onClose={closeSheet}
           mobileOnly={false}
@@ -162,7 +183,13 @@ export function GamePageFrame({
         </SheetDialog>
       )}
 
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
+      <div
+        data-live-announcement="game"
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {liveAnnouncement}
       </div>
     </section>

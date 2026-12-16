@@ -47,6 +47,15 @@ export function getTargetWallCount(rows: number, cols: number, difficulty: Diffi
 }
 
 /**
+ * Whether `generateStartBlocked` runs the `canOptimalPlayerCatchCat` winnability tightening
+ * pass. When true, the final wall count is decided by that search and may exceed
+ * `getTargetWallCount`; when false, the generated board always has exactly the target count.
+ */
+export function mayAddExtraWalls(rows: number, cols: number): boolean {
+  return Math.max(rows, cols) <= 7;
+}
+
+/**
  * Carves a guaranteed loop-free outward escape corridor from `cat` to a border cell.
  * Every step strictly increases hex distance from the center, guaranteeing O(max(R, C))
  * termination and 100% valid escape path on any grid size (including 100x100).
@@ -211,7 +220,7 @@ export function generateStartBlocked(
   // On 7x7 boards (radius 3), verify with Maker-Breaker game-tree search that an optimal
   // player can provably catch even a perfect cat. If not, tighten non-protected min-cut
   // cells (preferring closer cells) until the board is guaranteed winnable.
-  if (Math.max(rows, cols) <= 7) {
+  if (mayAddExtraWalls(rows, cols)) {
     for (let guard = 0; guard < total; guard++) {
       if (canOptimalPlayerCatchCat(cat, rows, cols, blocked, 5)) break;
       const minCut = computeMinVertexCut(cat, rows, cols, blocked);

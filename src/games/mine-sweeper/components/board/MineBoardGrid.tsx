@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -9,6 +10,7 @@ import {
   type PointerEvent,
 } from "react";
 import { cn } from "@/lib";
+import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import { vibrate } from "@/lib/haptics";
 import {
   forEachNeighbor,
@@ -24,6 +26,7 @@ import {
   createInitialBoardStepTransition,
   getAnimationBoardKey,
 } from "./boardAnimation";
+import type { BoardFocusRequest } from "./MineBoard";
 
 export interface MineBoardGridProps {
   state: MineSweeperState;
@@ -37,6 +40,7 @@ export interface MineBoardGridProps {
   onFlag: (idx: number) => void;
   onChord: (idx: number) => void;
   onPressingChange?: (pressing: boolean) => void;
+  focusRequest?: BoardFocusRequest | null;
 }
 
 const NUMBER_COLORS: Record<number, string> = {
@@ -103,10 +107,12 @@ export function MineBoardGrid({
   onFlag,
   onChord,
   onPressingChange,
+  focusRequest,
 }: MineBoardGridProps) {
   const { rows, cols, mines, counts, revealed, flagged, status, explodedIdx } = state;
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
+  const instructionsId = useId();
   const [focusIdx, setFocusIdx] = useState(
     () => Math.floor(rows / 2) * cols + Math.floor(cols / 2),
   );
@@ -337,39 +343,50 @@ export function MineBoardGrid({
     else if (action === "chord") onChord(idx);
   };
 
-  const handleKeyDown = (
-    e: KeyboardEvent<HTMLButtonElement>,
-    x: number,
-    y: number,
-    idx: number,
-  ) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    let nx = x;
-    let ny = y;
-    if (e.key === "ArrowRight") nx = Math.min(cols - 1, x + 1);
-    else if (e.key === "ArrowLeft") nx = Math.max(0, x - 1);
-    else if (e.key === "ArrowDown") ny = Math.min(rows - 1, y + 1);
-    else if (e.key === "ArrowUp") ny = Math.max(0, y - 1);
-    else if (e.key === "Enter" || e.key === " ") {
+  const focusCellByIndex = useCallback(
+    (targetIdx: number, scroll = false) => {
+      const clamped = Math.max(0, Math.min(targetIdx, rows * cols - 1));
+      setFocusIdx(clamped);
+      const el = gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell-idx="${clamped}"]`);
+      el?.focus();
+      if (scroll) el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    },
+    [rows, cols],
+  );
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    focusCellByIndex(focusRequest.idx, true);
+    // Only re-run when a new focus request (nonce) arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest?.nonce]);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.metaKey || e.altKey) return;
+    const isHomeEnd = e.key === "Home" || e.key === "End";
+    if (e.ctrlKey && !isHomeEnd) return;
+    if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       const action = resolveTapIntent(state, mode, idx);
       if (action === "reveal") onReveal(idx);
       else if (action === "flag") onFlag(idx);
       else if (action === "chord") onChord(idx);
       return;
-    } else if (e.key.toLowerCase() === "f") {
+    }
+    if (e.key.toLowerCase() === "f") {
       e.preventDefault();
       e.stopPropagation();
-      if (revealed[idx] === 0) onFlag(idx);
-      return;
-    } else {
+      if (status !== "win" && status !== "lose" && revealed[idx] === 0) onFlag(idx);
       return;
     }
-
-    e.preventDefault();
-    const nextIdx = ny * cols + nx;
-    setFocusIdx(nextIdx);
-    gridRef.current?.querySelector<HTMLButtonElement>(`[data-cell-idx="${nextIdx}"]`)?.focus();
+    if (GRID_NAV_KEYS.includes(e.key)) {
+      const target = getGridNavTarget(e.key, idx, rows, cols, { ctrlKey: e.ctrlKey });
+      if (target !== null) {
+        e.preventDefault();
+        focusCellByIndex(target);
+      }
+      return;
+    }
   };
 
   const gridSizeTier = getGridSizeTier(cols);
@@ -379,139 +396,169 @@ export function MineBoardGrid({
   const isLost = status === "lose";
 
   return (
-    <div ref={scrollContainerRef} className="ms-well w-full overflow-x-auto">
-      <div
-        ref={gridRef}
-        role="grid"
-        data-size={gridSizeTier}
-        aria-label={`Mine Sweeper ${cols} by ${rows} board`}
-        onContextMenu={(e) => e.preventDefault()}
-        className="ms-grid mx-auto flex w-fit flex-col select-none"
-      >
-        {rowIndices.map((y) => (
-          <div key={y} role="row" className="flex">
-            {colIndices.map((x) => {
-              const idx = y * cols + x;
-              const isRevealed = revealed[idx] === 1;
-              const isFlagged = flagged[idx] === 1;
-              const isMine = mines[idx] === 1;
-              const count = counts[idx];
-              const isDetonated = idx === explodedIdx;
-              const isWrongFlag = isLost && isFlagged && !isMine;
-              const isRevealedMine = isLost && isMine && !isFlagged && !isDetonated;
-              const isPressed = pressedCells.has(idx);
-              const isHint = activeHint?.cellIdx === idx;
-              const revealDelay =
-                isRevealed && !isDetonated ? transition.revealedDelays.get(idx) : undefined;
-              const isNewlyFlagged = isFlagged && transition.newlyFlagged.has(idx);
-              const isNewlyUnflagged =
-                !isFlagged && !isRevealed && transition.newlyUnflagged.has(idx);
-              const isBoomPop = isDetonated && transition.justExplodedIdx === idx;
-              const isChordOrigin = isRevealed && transition.chordOriginIdx === idx;
-              const isReplayAction =
-                showReplayAction && transition.actionIdx === idx && transition.actionKind !== null;
+    <>
+      <p id={instructionsId} className="sr-only">
+        Mine Sweeper board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost column.
+        Use arrow keys to move between tiles, Home and End for the start and end of a row, and Page
+        Up or Page Down to jump five rows. Enter or Space reveals the tile, flags it in Flag mode,
+        or chords a revealed number. Press F to toggle flagging on the current tile. Press D to
+        describe the whole board and J to jump to the hint.
+      </p>
+      <div ref={scrollContainerRef} className="ms-well w-full overflow-x-auto">
+        <div
+          ref={gridRef}
+          role="grid"
+          aria-rowcount={rows}
+          aria-colcount={cols}
+          aria-describedby={instructionsId}
+          data-size={gridSizeTier}
+          aria-label={`Mine Sweeper ${cols} by ${rows} board`}
+          onContextMenu={(e) => e.preventDefault()}
+          className="ms-grid mx-auto flex w-fit flex-col select-none"
+        >
+          {rowIndices.map((y) => (
+            <div key={y} role="row" aria-rowindex={y + 1} className="flex">
+              {colIndices.map((x) => {
+                const idx = y * cols + x;
+                const isRevealed = revealed[idx] === 1;
+                const isFlagged = flagged[idx] === 1;
+                const isMine = mines[idx] === 1;
+                const count = counts[idx];
+                const isDetonated = idx === explodedIdx;
+                const isWrongFlag = isLost && isFlagged && !isMine;
+                const isRevealedMine = isLost && isMine && !isFlagged && !isDetonated;
+                const isPressed = pressedCells.has(idx);
+                const isHint = activeHint?.cellIdx === idx;
+                const revealDelay =
+                  isRevealed && !isDetonated ? transition.revealedDelays.get(idx) : undefined;
+                const isNewlyFlagged = isFlagged && transition.newlyFlagged.has(idx);
+                const isNewlyUnflagged =
+                  !isFlagged && !isRevealed && transition.newlyUnflagged.has(idx);
+                const isBoomPop = isDetonated && transition.justExplodedIdx === idx;
+                const isChordOrigin = isRevealed && transition.chordOriginIdx === idx;
+                const isReplayAction =
+                  showReplayAction &&
+                  transition.actionIdx === idx &&
+                  transition.actionKind !== null;
 
-              const isDeducedSafe =
-                showDeduced && !isRevealed && !isFlagged && analysis?.safeCells.has(idx);
-              const isDeducedMine =
-                showDeduced && !isRevealed && !isFlagged && analysis?.mineCells.has(idx);
-              const prob =
-                showProbabilities && !isRevealed && !isFlagged
-                  ? analysis?.probabilities.get(idx)
-                  : undefined;
+                const isDeducedSafe =
+                  showDeduced && !isRevealed && !isFlagged && analysis?.safeCells.has(idx);
+                const isDeducedMine =
+                  showDeduced && !isRevealed && !isFlagged && analysis?.mineCells.has(idx);
+                const prob =
+                  showProbabilities && !isRevealed && !isFlagged
+                    ? analysis?.probabilities.get(idx)
+                    : undefined;
 
-              let ariaLabel = `Row ${y + 1}, Column ${x + 1}, hidden`;
-              if (isDetonated) ariaLabel = `Row ${y + 1}, Column ${x + 1}, detonated mine`;
-              else if (isWrongFlag) ariaLabel = `Row ${y + 1}, Column ${x + 1}, wrong flag`;
-              else if (isRevealedMine) ariaLabel = `Row ${y + 1}, Column ${x + 1}, mine`;
-              else if (isFlagged) ariaLabel = `Row ${y + 1}, Column ${x + 1}, flagged`;
-              else if (isRevealed)
-                ariaLabel = `Row ${y + 1}, Column ${x + 1}, ${count === 0 ? "empty" : `${count} adjacent mines`}`;
+                let ariaLabel = `Row ${y + 1}, Column ${x + 1}, hidden`;
+                if (isDetonated) ariaLabel = `Row ${y + 1}, Column ${x + 1}, detonated mine`;
+                else if (isWrongFlag) ariaLabel = `Row ${y + 1}, Column ${x + 1}, wrong flag`;
+                else if (isRevealedMine) ariaLabel = `Row ${y + 1}, Column ${x + 1}, mine`;
+                else if (isFlagged) ariaLabel = `Row ${y + 1}, Column ${x + 1}, flagged`;
+                else if (isRevealed)
+                  ariaLabel = `Row ${y + 1}, Column ${x + 1}, ${count === 0 ? "empty" : `${count} adjacent mines`}`;
 
-              let cellClass = "ms-cell ";
-              if (isDetonated) cellClass += "ms-cell-boom";
-              else if (isRevealed || isRevealedMine) cellClass += "ms-cell-open";
-              else if (isPressed) cellClass += "ms-cell-pressed";
-              else cellClass += "ms-cell-covered";
-              if (revealDelay !== undefined) cellClass += " ms-cell-just-revealed";
-              if (isBoomPop) cellClass += " ms-cell-boom-pop";
-              if (isChordOrigin) cellClass += " ms-cell-chord-origin";
-              if (isDeducedSafe) cellClass += " ms-cell-safe";
-              else if (isDeducedMine) cellClass += " ms-cell-mine";
-              if (isHint) cellClass += " ms-hint-ring";
+                // Assistance overlays only appear in labels when the player enabled that overlay.
+                const overlayNotes: string[] = [];
+                if (isHint) {
+                  overlayNotes.push(
+                    activeHint?.action === "flag" ? "hint: flag this mine" : "hint: safe to reveal",
+                  );
+                }
+                if (isDeducedSafe) overlayNotes.push("deduced safe");
+                if (isDeducedMine) overlayNotes.push("deduced mine");
+                if (!isRevealed && !isFlagged && prob !== undefined) {
+                  overlayNotes.push(`${Math.round(prob * 100)} percent mine chance`);
+                }
+                if (isReplayAction) overlayNotes.push("current replay action");
+                if (overlayNotes.length > 0) ariaLabel += `, ${overlayNotes.join(", ")}`;
 
-              const cellStyle: CSSProperties | undefined =
-                revealDelay !== undefined && revealDelay > 0
-                  ? ({ "--ms-reveal-delay": `${revealDelay}ms` } as CSSProperties)
-                  : undefined;
+                let cellClass = "ms-cell ";
+                if (isDetonated) cellClass += "ms-cell-boom";
+                else if (isRevealed || isRevealedMine) cellClass += "ms-cell-open";
+                else if (isPressed) cellClass += "ms-cell-pressed";
+                else cellClass += "ms-cell-covered";
+                if (revealDelay !== undefined) cellClass += " ms-cell-just-revealed";
+                if (isBoomPop) cellClass += " ms-cell-boom-pop";
+                if (isChordOrigin) cellClass += " ms-cell-chord-origin";
+                if (isDeducedSafe) cellClass += " ms-cell-safe";
+                else if (isDeducedMine) cellClass += " ms-cell-mine";
+                if (isHint) cellClass += " ms-hint-ring";
 
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  role="gridcell"
-                  data-cell-idx={idx}
-                  data-replay-action={isReplayAction ? transition.actionKind : undefined}
-                  disabled={isGameOver}
-                  tabIndex={idx === focusIdx ? 0 : -1}
-                  aria-label={ariaLabel}
-                  style={cellStyle}
-                  onPointerDown={(e) => handlePointerDown(e, idx)}
-                  onPointerMove={handlePointerMove}
-                  onPointerLeave={clearLongPress}
-                  onPointerUp={(e) => handlePointerUp(e, idx)}
-                  onKeyDown={(e) => handleKeyDown(e, x, y, idx)}
-                  onFocus={() => setFocusIdx(idx)}
-                  className={cellClass}
-                >
-                  {isDetonated && <MineIcon detonated />}
-                  {!isDetonated && isWrongFlag && <FlagIcon crossed />}
-                  {!isDetonated && !isWrongFlag && isFlagged && (
-                    <FlagIcon className={isNewlyFlagged ? "ms-flag-enter" : undefined} />
-                  )}
-                  {!isDetonated && isNewlyUnflagged && (
-                    <FlagIcon key={`unflag-${transition.seq}`} className="ms-flag-exit" />
-                  )}
-                  {!isDetonated && isRevealedMine && <MineIcon />}
-                  {!isDetonated && isRevealed && !isMine && count > 0 && (
-                    <span className={cn("ms-cell-num", NUMBER_COLORS[count])}>{count}</span>
-                  )}
-                  {isReplayAction && (
-                    <>
+                const cellStyle: CSSProperties | undefined =
+                  revealDelay !== undefined && revealDelay > 0
+                    ? ({ "--ms-reveal-delay": `${revealDelay}ms` } as CSSProperties)
+                    : undefined;
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    role="gridcell"
+                    aria-colindex={x + 1}
+                    data-cell-idx={idx}
+                    data-replay-action={isReplayAction ? transition.actionKind : undefined}
+                    disabled={isGameOver}
+                    tabIndex={idx === focusIdx ? 0 : -1}
+                    aria-label={ariaLabel}
+                    style={cellStyle}
+                    onPointerDown={(e) => handlePointerDown(e, idx)}
+                    onPointerMove={handlePointerMove}
+                    onPointerLeave={clearLongPress}
+                    onPointerUp={(e) => handlePointerUp(e, idx)}
+                    onKeyDown={(e) => handleKeyDown(e, idx)}
+                    onFocus={() => setFocusIdx(idx)}
+                    className={cellClass}
+                  >
+                    {isDetonated && <MineIcon detonated />}
+                    {!isDetonated && isWrongFlag && <FlagIcon crossed />}
+                    {!isDetonated && !isWrongFlag && isFlagged && (
+                      <FlagIcon className={isNewlyFlagged ? "ms-flag-enter" : undefined} />
+                    )}
+                    {!isDetonated && isNewlyUnflagged && (
+                      <FlagIcon key={`unflag-${transition.seq}`} className="ms-flag-exit" />
+                    )}
+                    {!isDetonated && isRevealedMine && <MineIcon />}
+                    {!isDetonated && isRevealed && !isMine && count > 0 && (
+                      <span className={cn("ms-cell-num", NUMBER_COLORS[count])}>{count}</span>
+                    )}
+                    {isReplayAction && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "ms-action-ring",
+                            transition.actionKind === "unflag" && "ms-action-ring-unflag",
+                          )}
+                        />
+                        <span
+                          key={`pulse-${transition.seq}`}
+                          aria-hidden="true"
+                          className="ms-action-pulse"
+                        />
+                      </>
+                    )}
+                    {!isRevealed && !isFlagged && !isRevealedMine && prob !== undefined && (
                       <span
-                        aria-hidden="true"
                         className={cn(
-                          "ms-action-ring",
-                          transition.actionKind === "unflag" && "ms-action-ring-unflag",
+                          "pointer-events-none text-[9px] font-semibold tracking-tighter",
+                          prob === 0
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : prob === 1
+                              ? "text-red-700 dark:text-red-300"
+                              : "text-ink-secondary",
                         )}
-                      />
-                      <span
-                        key={`pulse-${transition.seq}`}
-                        aria-hidden="true"
-                        className="ms-action-pulse"
-                      />
-                    </>
-                  )}
-                  {!isRevealed && !isFlagged && !isRevealedMine && prob !== undefined && (
-                    <span
-                      className={cn(
-                        "pointer-events-none text-[9px] font-semibold tracking-tighter",
-                        prob === 0
-                          ? "text-emerald-700 dark:text-emerald-300"
-                          : prob === 1
-                            ? "text-red-700 dark:text-red-300"
-                            : "text-ink-secondary",
-                      )}
-                    >
-                      {Math.round(prob * 100)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        ))}
+                      >
+                        {Math.round(prob * 100)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

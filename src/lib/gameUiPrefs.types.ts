@@ -4,4 +4,5 @@ export interface GameUiPreferences {
   showHintButton: boolean;
   showReplayBar: boolean;
   showGameOverBanner: boolean;
+  keyboardShortcuts: boolean;
 }

@@ -1,4 +1,4 @@
-import { Button } from "./Button";
+import { Button } from "../primitives/Button";
 import type { DesktopSidebarTogglesProps } from "./DesktopSidebarToggles.types";
 
 /**
@@ -22,6 +22,8 @@ export function DesktopSidebarToggles({
           variant="secondary"
           active={historyActive}
           aria-pressed={historyActive}
+          aria-controls="game-desktop-sidebar game-history-dialog"
+          data-sidebar-toggle="history"
           className="px-2.5 py-1.5 text-xs"
           onClick={() => onToggleSidebarTab("history")}
         >
@@ -32,6 +34,8 @@ export function DesktopSidebarToggles({
         variant="secondary"
         active={settingsActive}
         aria-pressed={settingsActive}
+        aria-controls="game-desktop-sidebar game-settings-dialog"
+        data-sidebar-toggle="settings"
         className="px-2.5 py-1.5 text-xs"
         onClick={() => onToggleSidebarTab("settings")}
       >

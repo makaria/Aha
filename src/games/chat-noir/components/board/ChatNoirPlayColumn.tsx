@@ -10,7 +10,7 @@ import {
   type WhatIfPreview,
 } from "../../engine";
 import type { MindPhase } from "../panels/CatMindPanel";
-import { HexBoard } from "./HexBoard";
+import { HexBoard, type ChatNoirFocusRequest } from "./HexBoard";
 
 export interface ChatNoirBoardStageProps {
   state: ChatNoirState;
@@ -23,6 +23,7 @@ export interface ChatNoirBoardStageProps {
   mindPhase: MindPhase;
   hintCellIdx: number | null;
   onCellClick: (x: number, y: number) => void;
+  focusRequest?: ChatNoirFocusRequest | null;
 }
 
 /**
@@ -40,6 +41,7 @@ export function ChatNoirBoardStage({
   mindPhase,
   hintCellIdx,
   onCellClick,
+  focusRequest,
 }: ChatNoirBoardStageProps) {
   const boardKey = `${state.seed}:${state.cursor}:${state.rows}:${state.cols}`;
   const [hover, setHover] = useState<{ key: string; cell: HexCoord } | null>(null);
@@ -83,6 +85,7 @@ export function ChatNoirBoardStage({
         onCellClick={onCellClick}
         onCellHover={handleCellHover}
         onCellLeave={whatIfEnabled ? handleCellLeave : undefined}
+        focusRequest={focusRequest}
       />
     </div>
   );

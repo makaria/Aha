@@ -73,7 +73,9 @@ test.describe("Lava Fountain E2E smoke", () => {
     await expect(sidebar).toBeVisible();
 
     // Enable Totem Mind
-    await sidebar.getByLabel(/Totem Mind/).check();
+    const totemMind = sidebar.getByRole("switch", { name: /Totem Mind/ });
+    await totemMind.click();
+    await expect(totemMind).toHaveAttribute("aria-checked", "true");
     await expect(
       page.getByRole("complementary", { name: "Totem Mind GF(2) Inspector" }),
     ).toBeVisible();
@@ -102,6 +104,11 @@ test.describe("Lava Fountain E2E smoke", () => {
     // Solve I. Ember Spark in 1 optimal click (center cell 1,1)!
     await page.getByTestId("totem-1-1").click();
     await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
+
+    // Game-over status renders inside the board rune header between the Fire and Moves counters
+    const altar = page.locator(".lf-altar");
+    await expect(altar).toContainText("Calmed in 1m");
+    await expect(altar.locator(".lf-shrine-title")).toHaveCount(0);
 
     // Forge IV. Molten Core, save it, then load & delete from Forged Boards tab
     await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
@@ -160,7 +167,7 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     const offlinePath = path.resolve("dist/offline/lava-fountain.html");
     await page.goto(pathToFileURL(offlinePath).href);
-    await expect(page.getByRole("heading", { level: 1, name: "Lava Fountain" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /Lava Fountain/ })).toBeVisible();
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
     await page.getByTestId("totem-0-0").click();
 
@@ -178,8 +185,20 @@ test.describe("Lava Fountain E2E smoke", () => {
       { width: 768, height: 1024 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto("Lava-Fountain");
-      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+      await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+      // Win the trial: the game-over status pill renders in the board rune header and
+      // the topbar board-size badge must not truncate.
+      await page.getByTestId("totem-1-1").click();
+      await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
+      await expect(page.locator(".lf-altar")).toContainText(/Win · 1m|Calmed in 1m/);
+      const badgeTruncated = await page
+        .locator('[data-game-slot="top-bar"] span.truncate')
+        .first()
+        .evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(badgeTruncated).toBe(false);
+
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
@@ -335,7 +354,7 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     // Win and click Share inside GameOverBanner -> also uses navigator.share
     await page.getByTestId("totem-1-1").click();
-    const banner = page.getByRole("status");
+    const banner = page.locator("[data-game-over-banner]");
     await expect(banner).toContainText("Totems Calmed!");
     await banner.getByRole("button", { name: "Share" }).click();
     await expect

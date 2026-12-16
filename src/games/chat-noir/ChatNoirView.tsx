@@ -8,6 +8,7 @@ import { cn } from "@/lib";
 import "./chat-noir.css";
 import { shouldUseCanvas } from "./components/board/boardModel";
 import { ChatNoirBoardStage } from "./components/board/ChatNoirPlayColumn";
+import type { ChatNoirFocusRequest } from "./components/board/HexBoard";
 import { ActionBar } from "./components/controls/ActionBar";
 import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { CatMindPanel, type MindPhase } from "./components/panels/CatMindPanel";
@@ -47,6 +48,10 @@ export function ChatNoirView({
   const isMobile = useMediaQuery("(max-width: 640px)");
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [mindPhase, setMindPhase] = useState<MindPhase>(1);
+  const [focusRequest, setFocusRequest] = useState<ChatNoirFocusRequest | null>(null);
+  const requestFocus = useCallback((idx: number) => {
+    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
 
   const session = useChatNoirSession({
     urlAdapter,
@@ -57,13 +62,22 @@ export function ChatNoirView({
     session.startNewGame();
   }, [session.startNewGame]);
 
-  useGameShortcuts({
-    z: session.undo,
-    u: session.undo,
-    r: handleNewGame,
-  });
-
   const { state, config, catDist } = session;
+
+  useGameShortcuts(
+    {
+      z: session.undo,
+      u: session.undo,
+      r: handleNewGame,
+      d: session.describeBoard,
+      j: () => requestFocus(state.cat.y * state.cols + state.cat.x),
+      k: () => {
+        const hint = session.requestHint();
+        if (hint !== null) requestFocus(hint);
+      },
+    },
+    { enabled: config.keyboardShortcuts !== false },
+  );
   const shareMeta = useMemo(() => formatChatNoirShareMeta(state), [state]);
   useShareMeta(shareMeta);
   const useCanvas = shouldUseCanvas(state.rows, state.cols, isMobile);
@@ -161,6 +175,7 @@ export function ChatNoirView({
           mindPhase={mindPhase}
           hintCellIdx={config.showHintButton ? session.hintCellIdx : null}
           onCellClick={session.playCell}
+          focusRequest={focusRequest}
         />
       }
       gameOverBanner={{
@@ -174,6 +189,9 @@ export function ChatNoirView({
         subtitle: isWin
           ? "Every escape route on the board is sealed."
           : `Neko bounded off the edge after ${state.cursor} moves.`,
+        announcement: isWin
+          ? `Poor Neko! Trapped in ${state.cursor} moves.`
+          : `Neko escaped after ${state.cursor} moves.`,
         getSharePayload: getShareSummary,
         secondaryAction: !isWin
           ? { label: "Retry", onClick: () => session.startNewGame({ seed: state.seed }) }

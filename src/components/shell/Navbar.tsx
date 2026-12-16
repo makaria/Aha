@@ -4,7 +4,7 @@ import { findGameByPath, GAMES, type GameMeta } from "@/config/games";
 import { versionedPublicAsset } from "@/config/publicAssets";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { OfflineMenu } from "./OfflineMenu";
-import { SoundToggleButton } from "./SoundToggleButton";
+import { SoundToggleButton } from "../primitives/SoundToggleButton";
 
 export interface NavbarProps {
   lockedGame?: GameMeta;
@@ -30,6 +30,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const drawerTitleId = useId();
+  const drawerId = useId();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isSmUp = useMediaQuery("(min-width: 640px)");
   const [prevPathname, setPrevPathname] = useState(pathname);
@@ -158,6 +159,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
               aria-expanded={menuOpen}
+              aria-controls={drawerId}
               aria-label={menuOpen ? "Close games menu" : "Open games menu"}
               className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:hidden"
             >
@@ -173,6 +175,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
       {/* Native modal <dialog> for Mobile Games Navigation */}
       <dialog
         ref={dialogRef}
+        id={drawerId}
         aria-labelledby={drawerTitleId}
         {...({ closedby: "any" } as Record<string, string>)}
         onClose={() => setMenuOpen(false)}
@@ -190,7 +193,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
               to="/"
               activeOptions={{ exact: true }}
               onClick={() => setMenuOpen(false)}
-              className="rounded-md px-2 py-1 text-xs font-medium"
+              className="rounded-md px-2 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               inactiveProps={{
                 className: "text-ink-secondary hover:bg-subtle",
               }}
@@ -204,7 +207,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              className="min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle"
+              className="min-h-9 cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-ink-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               Close
             </button>
@@ -216,7 +219,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
               <Link
                 to={game.to}
                 onClick={() => setMenuOpen(false)}
-                className="flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors"
+                className="flex items-center justify-between rounded-xl border px-3 py-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 inactiveProps={{
                   className: "border-line bg-subtle text-ink hover:bg-hover",
                 }}
@@ -228,7 +231,9 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
                   <div className="text-sm font-semibold">{game.title}</div>
                   <div className="text-[11px] text-ink-muted">{game.tag}</div>
                 </div>
-                <span className="text-xs text-ink-muted">&rarr;</span>
+                <span aria-hidden="true" className="text-xs text-ink-muted">
+                  &rarr;
+                </span>
               </Link>
             </li>
           ))}

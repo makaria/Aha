@@ -1,3 +1,4 @@
+export * from "./a11y";
 export * from "./board";
 export * from "./daily";
 export * from "./game";

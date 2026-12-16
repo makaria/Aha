@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { OfflineGameShell } from "@/components/OfflineGameShell";
+import { OfflineGameShell } from "@/components/shell/OfflineGameShell";
 import "@/index.css";
 import { ChatNoirView } from "./ChatNoirView";
 import { NOOP_URL_ADAPTER } from "./hooks/useChatNoirSession";

@@ -9,10 +9,10 @@ body:has([data-game="lava-fountain"]) {
 }
 
 [data-game="lava-fountain"] {
-  --aha-brand: light-dark(#d9480f, #f97316);
-  --aha-brand-hover: light-dark(#b9380b, #fb923c);
+  --aha-brand: light-dark(#b9380b, #c2410c);
+  --aha-brand-hover: light-dark(#9a2c08, #b9380b);
   --aha-brand-soft: light-dark(#fff4eb, #3a190a);
-  --aha-brand-ink: light-dark(#b9380b, #fdba74);
+  --aha-brand-ink: light-dark(#9a2c08, #fdba74);
   --aha-brand-line: light-dark(#fdba74, #9a3412);
 
   --color-brand: var(--aha-brand);
@@ -30,7 +30,7 @@ body:has([data-game="lava-fountain"]) {
   --lf-counter-bg: light-dark(#f5ede4, #130d0b);
   --lf-counter-border: light-dark(#cbb69f, rgba(180, 120, 80, 0.28));
   --lf-shrine-title: light-dark(#7c5a3e, rgba(254, 243, 199, 0.75));
-  --lf-fire-counter-ink: light-dark(#b9380b, #fde68a);
+  --lf-fire-counter-ink: light-dark(#9a2c08, #fde68a);
   --lf-water-counter-ink: light-dark(#0369a1, #bae6fd);
 
   /* Tile Surfaces */

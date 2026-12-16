@@ -8,6 +8,11 @@ import {
 import { MineBoardCanvas } from "./MineBoardCanvas";
 import { MineBoardGrid } from "./MineBoardGrid";
 
+export interface BoardFocusRequest {
+  idx: number;
+  nonce: number;
+}
+
 export interface MineBoardProps {
   state: MineSweeperState;
   mode: InteractionMode;
@@ -21,6 +26,7 @@ export interface MineBoardProps {
   onFlag: (idx: number) => void;
   onChord: (idx: number) => void;
   onPressingChange?: (pressing: boolean) => void;
+  focusRequest?: BoardFocusRequest | null;
 }
 
 export function shouldUseCanvas(rows: number, cols: number): boolean {
