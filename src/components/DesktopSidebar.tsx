@@ -53,6 +53,7 @@ export function DesktopSidebar({
       </div>
 
       <div
+        key={activeTab}
         data-sidebar-scroll=""
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-1.5 [scrollbar-gutter:stable]"
       >

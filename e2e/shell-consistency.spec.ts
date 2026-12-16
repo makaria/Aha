@@ -351,15 +351,24 @@ test.describe("Cross-game unified skeleton consistency", () => {
       expect(settingsMetrics.overflowY).toBe("auto");
       expect(settingsMetrics.scrollHeight).toBeGreaterThan(settingsMetrics.clientHeight);
 
-      // Switch to History: sidebar still matches board height and page height stays unchanged
+      // Scroll Settings down, then switch to History: scrollTop must reset to 0
+      await sidebar.locator("[data-sidebar-scroll]").evaluate((el) => {
+        el.scrollTop = 200;
+      });
       await topBar.getByRole("button", { name: /^History/ }).click();
       const historyMetrics = await page.evaluate(() => ({
         asideHeight: document.querySelector("aside")!.getBoundingClientRect().height,
         pageHeight: document.documentElement.scrollHeight,
+        scrollTop: document.querySelector("aside [data-sidebar-scroll]")!.scrollTop,
       }));
 
       expect(Math.abs(historyMetrics.asideHeight - before.boardHeight)).toBeLessThanOrEqual(1);
       expect(Math.abs(historyMetrics.pageHeight - before.pageHeight)).toBeLessThanOrEqual(1);
+      expect(historyMetrics.scrollTop).toBe(0);
+
+      // Switching back to Settings also starts at scrollTop === 0
+      await topBar.getByRole("button", { name: "Settings" }).click();
+      expect(await sidebar.locator("[data-sidebar-scroll]").evaluate((el) => el.scrollTop)).toBe(0);
     }
 
     expect(errors).toEqual([]);

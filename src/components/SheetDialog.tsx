@@ -100,6 +100,7 @@ export function SheetDialog({
           </Button>
         </div>
         <div
+          key={open ? "open" : "closed"}
           data-sheet-scroll=""
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] sm:pb-5"
         >
