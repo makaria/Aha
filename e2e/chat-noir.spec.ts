@@ -451,6 +451,18 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.goto("Chat-Noir?r=7&c=7&s=1");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
 
+    // ActionBar Share uses navigator.share directly (not the copy popover menu) and keeps label
+    const actionShareBtn = page.getByRole("button", { name: "Share" }).first();
+    await actionShareBtn.click();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
+        ),
+      )
+      .toBe(1);
+    await expect(actionShareBtn.locator("span:not(.invisible)").last()).toHaveText("Share");
+
     const bannerHeading = page.getByText(/Neko escaped! Free at last!|Poor Neko! Trapped/);
     for (let i = 0; i < 15; i++) {
       if (await bannerHeading.isVisible()) break;
@@ -466,7 +478,7 @@ test.describe("Chat Noir E2E smoke", () => {
           () => (window as unknown as { __sharedPayloads: unknown[] }).__sharedPayloads.length,
         ),
       )
-      .toBe(1);
+      .toBe(2);
 
     const payloads = await page.evaluate(
       () =>
@@ -475,6 +487,8 @@ test.describe("Chat Noir E2E smoke", () => {
     );
     expect(payloads[0]?.text).toContain("Chat Noir");
     expect(payloads[0]?.url).toMatch(/^http/);
+    expect(payloads[1]?.text).toContain("Chat Noir");
+    expect(payloads[1]?.url).toMatch(/^http/);
 
     expect(errors).toEqual([]);
   });

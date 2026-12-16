@@ -6,14 +6,38 @@ export interface ShareMenuProps {
   getShareText: (mode: ShareMode) => string;
 }
 
+function supportsNativeShare(): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.share === "function";
+}
+
 /**
- * Non-shifting Share trigger backed by a native `popover="auto"` action panel
+ * Share trigger: uses the native Web Share sheet directly when available (matching the
+ * other games' ActionBar Share), falling back to a native `popover="auto"` copy menu
  * with CSS Anchor Positioning and native light-dismiss / Esc handling.
  */
 export function ShareMenu({ getShareText }: ShareMenuProps) {
   const popoverId = useId();
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const { copiedMode, share } = useShare<ShareMode>(getShareText);
+  const { copiedMode, share } = useShare<ShareMode>(getShareText, { preferNativeShare: true });
+
+  const label = (
+    <span className="inline-grid items-center justify-items-center">
+      <span className="invisible col-start-1 row-start-1">Copied!</span>
+      <span className="col-start-1 row-start-1">{copiedMode ? "Copied!" : "Share"}</span>
+    </span>
+  );
+
+  if (supportsNativeShare()) {
+    return (
+      <Button
+        variant="ghost"
+        className="px-2.5 py-1.5 text-xs"
+        onClick={() => void share("summary")}
+      >
+        {label}
+      </Button>
+    );
+  }
 
   const handleSelect = (mode: ShareMode) => {
     void share(mode);
@@ -23,10 +47,7 @@ export function ShareMenu({ getShareText }: ShareMenuProps) {
   return (
     <div className="relative">
       <Button variant="ghost" className="px-2.5 py-1.5 text-xs" popoverTarget={popoverId}>
-        <span className="inline-grid items-center justify-items-center">
-          <span className="invisible col-start-1 row-start-1">Copied!</span>
-          <span className="col-start-1 row-start-1">{copiedMode ? "Copied!" : "Share"}</span>
-        </span>
+        {label}
       </Button>
 
       <div
