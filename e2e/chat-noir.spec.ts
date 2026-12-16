@@ -84,15 +84,17 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect(topBarSettingsBtn).toHaveAttribute("aria-pressed", "true");
     await expect(topBarSettingsBtn).not.toHaveCSS("background-color", idleBg);
 
-    // Verify grid size presets are 7x7, 9x9, 11x11 (no 13x13/15x15/20x20)
+    // Verify board size presets are 7x7, 9x9, 11x11, 13x13, Custom (no 15x15/20x20)
     await expect(page.getByRole("button", { name: "7×7" })).toBeVisible();
     await expect(page.getByRole("button", { name: "9×9" })).toBeVisible();
     await expect(page.getByRole("button", { name: "11×11" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "13×13" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "13×13" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Custom", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "15×15" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "20×20" })).toHaveCount(0);
+    await expect(page.getByLabel("Size", { exact: true })).toHaveCount(0);
 
-    // Switch difficulty to Hard and verify wall count updates across 9x9 -> 11x11
+    // Switch difficulty to Hard and verify wall count updates across 9x9 -> 11x11 -> 13x13
     await page
       .getByRole("group", { name: "Difficulty" })
       .getByRole("button", { name: "Hard" })
@@ -103,18 +105,23 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect(page.getByText("5 walls")).toBeVisible();
     await page.getByRole("button", { name: "11×11" }).click();
     await expect(page.getByText("8 walls")).toBeVisible();
+    await page.getByRole("button", { name: "13×13" }).click();
+    await expect(page.getByText("11 walls")).toBeVisible();
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(169);
 
-    // Switch to 25x25 via custom grid size -> Canvas renderer
-    await page.getByLabel("Custom grid size").fill("25");
-    await page.getByRole("button", { name: "Set Custom" }).click();
+    // Switch to 25x25 via Custom board size -> Canvas renderer
+    await page.getByRole("button", { name: "Custom", exact: true }).click();
+    await page.getByLabel("Size", { exact: true }).fill("25");
+    await page.getByRole("button", { name: "Apply" }).click();
     const canvas = page.locator("canvas");
     await expect(canvas).toBeVisible();
     const box = await canvas.boundingBox();
     expect(box && box.width > 200 && box.height > 200).toBe(true);
 
-    // Switch back to 11x11 -> SVG renderer
+    // Switch back to 11x11 -> SVG renderer and custom form hides
     await page.getByRole("button", { name: "11×11" }).click();
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+    await expect(page.getByLabel("Size", { exact: true })).toHaveCount(0);
 
     // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();

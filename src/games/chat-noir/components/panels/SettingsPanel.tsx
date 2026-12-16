@@ -1,11 +1,10 @@
-import { useId, useState } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,
   clampGridSize,
-  DEFAULT_GRID_SIZE,
   getTargetWallCount,
   MAX_GRID_SIZE,
   mayAddExtraWalls,
@@ -15,7 +14,7 @@ import {
   type Difficulty,
 } from "../../engine";
 
-const GRID_PRESETS = [7, 9, 11];
+const GRID_PRESETS = [7, 9, 11, 13];
 
 interface InspectorOption {
   key: "showHeatmap" | "showPaths" | "showWhatIf" | "showMindSteps" | "showCoords";
@@ -73,11 +72,15 @@ export function SettingsPanel({
   onUpdateConfig,
 }: SettingsPanelProps) {
   const baseId = useId();
-  const [prevRows, setPrevRows] = useState(state.rows);
-  const [customSize, setCustomSize] = useState(String(state.rows));
-  if (state.rows !== prevRows) {
-    setPrevRows(state.rows);
-    setCustomSize(String(state.rows));
+  const dimsKey = `${state.rows}x${state.cols}`;
+  const isPresetBoard = state.rows === state.cols && GRID_PRESETS.includes(state.rows);
+  const [prevDimsKey, setPrevDimsKey] = useState(dimsKey);
+  const [sizeDraft, setSizeDraft] = useState(String(state.rows));
+  const [customOpen, setCustomOpen] = useState(!isPresetBoard);
+  if (dimsKey !== prevDimsKey) {
+    setPrevDimsKey(dimsKey);
+    setSizeDraft(String(state.rows));
+    setCustomOpen(!isPresetBoard);
   }
   const activeStrategy = AI_STRATEGIES[state.difficulty];
   // Show the difficulty's fixed base wall count rather than the seed-dependent actual count:
@@ -85,6 +88,13 @@ export function SettingsPanel({
   // may be added on top of the target, so the count is displayed as a floor ("N+ walls").
   const wallCount = getTargetWallCount(state.rows, state.cols, state.difficulty);
   const mayAddWalls = mayAddExtraWalls(state.rows, state.cols);
+
+  const handleCustomSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const size = clampGridSize(Number(sizeDraft) || state.rows);
+    setSizeDraft(String(size));
+    onSelectGridSize(size);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -130,55 +140,71 @@ export function SettingsPanel({
         </div>
       </div>
 
-      {/* Grid Size */}
+      {/* Board Size */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Grid Size ({state.rows}×{state.cols})
+          Board Size
         </h3>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Grid size presets">
-          {GRID_PRESETS.map((size) => (
-            <button
-              key={size}
-              type="button"
-              aria-pressed={state.rows === size && state.cols === size}
-              onClick={() => {
-                setCustomSize(String(size));
-                onSelectGridSize(size);
-              }}
-              className={cn(
-                "min-h-9 cursor-pointer rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-0",
-                state.rows === size && state.cols === size
-                  ? "bg-brand text-white"
-                  : "bg-subtle text-ink-secondary hover:bg-hover",
-              )}
-            >
-              {size}×{size}
-            </button>
-          ))}
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Board size">
+          {GRID_PRESETS.map((size) => {
+            const active = !customOpen && state.rows === size && state.cols === size;
+            return (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setCustomOpen(false);
+                  onSelectGridSize(size);
+                }}
+                className={cn(
+                  "min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+                  active
+                    ? "border-brand bg-brand-soft text-brand-ink"
+                    : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
+                )}
+              >
+                {size}×{size}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={customOpen}
+            onClick={() => setCustomOpen(true)}
+            className={cn(
+              "min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors",
+              customOpen
+                ? "border-brand bg-brand-soft text-brand-ink"
+                : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
+            )}
+          >
+            Custom
+          </button>
         </div>
-        <form
-          className="mt-2 flex items-center gap-1.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const parsed = clampGridSize(Number(customSize) || DEFAULT_GRID_SIZE);
-            setCustomSize(String(parsed));
-            onSelectGridSize(parsed);
-          }}
-        >
-          <input
-            aria-label="Custom grid size"
-            type="number"
-            inputMode="numeric"
-            min={MIN_GRID_SIZE}
-            max={MAX_GRID_SIZE}
-            value={customSize}
-            onChange={(e) => setCustomSize(e.target.value)}
-            className="w-20 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
-          />
-          <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
-            Set Custom
-          </Button>
-        </form>
+
+        {customOpen && (
+          <form
+            onSubmit={handleCustomSubmit}
+            className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle p-3"
+          >
+            <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
+              Size
+              <input
+                type="number"
+                inputMode="numeric"
+                min={MIN_GRID_SIZE}
+                max={MAX_GRID_SIZE}
+                value={sizeDraft}
+                onChange={(e) => setSizeDraft(e.target.value)}
+                className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-center font-mono text-ink"
+              />
+            </label>
+            <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
+              Apply
+            </Button>
+          </form>
+        )}
       </div>
 
       {/* Inspector */}

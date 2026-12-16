@@ -104,6 +104,35 @@ test.describe("Mine Sweeper E2E smoke", () => {
     expect(errors).toEqual([]);
   });
 
+  test("selects Custom preset on the second row and applies custom board dimensions", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    const group = page.getByRole("group", { name: "Difficulty preset" });
+    const customBtn = group.getByRole("button", { name: /Custom/ });
+    await expect(customBtn).toBeVisible();
+    await expect(page.getByLabel("Cols")).toHaveCount(0);
+
+    await customBtn.click();
+    await expect(customBtn).toHaveAttribute("aria-pressed", "true");
+    await page.getByLabel("Cols").fill("10");
+    await page.getByLabel("Rows").fill("8");
+    await page.getByLabel("Mines").fill("5");
+    await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(80);
+    await expect(customBtn).toHaveAttribute("aria-pressed", "true");
+
+    // Selecting a preset closes the custom input again
+    await group.getByRole("button", { name: /Beginner/ }).click();
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(81);
+    await expect(page.getByLabel("Cols")).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
   test("serves per-game PWA manifest and runs standalone offline HTML over file://", async ({
     page,
     request,
