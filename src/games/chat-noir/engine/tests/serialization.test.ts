@@ -17,8 +17,12 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
     const initial = createChatNoirGame({ rows: 15, cols: 15, difficulty: "hard", seed: 12345 });
     const s1 = playTurn(initial, 7, 6);
     const s2 = playTurn(s1, 8, 7);
-    const scrubbed = seekStep(s2, 1);
+    expect(stateToSearch(s2).m).toBeUndefined();
 
+    const shareSearch = stateToSearch(s2, { includeReplay: true });
+    expect(shareSearch.m).toBeTruthy();
+
+    const scrubbed = seekStep(s2, 1);
     const search = stateToSearch(scrubbed);
     const restored = gameFromSearch(search);
 

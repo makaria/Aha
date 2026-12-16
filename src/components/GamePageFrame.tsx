@@ -18,6 +18,8 @@ import { SheetDialog } from "./SheetDialog";
 export function GamePageFrame({
   dataGame,
   desktopSidebar = true,
+  uiPrefs,
+  seedLabel,
   storageAvailable,
   historyCount,
   getShareSummary,
@@ -41,10 +43,30 @@ export function GamePageFrame({
   const effectiveSidebarTab =
     !storageAvailable && sidebarTab === "history" ? "settings" : sidebarTab;
 
+  const showDaily = topBar.showDaily ?? uiPrefs?.showDailyButton ?? true;
+  const showActionBar = uiPrefs?.showActionBar ?? true;
+  const showReplayBar = uiPrefs?.showReplayBar ?? true;
+  const showGameOverBanner = uiPrefs?.showGameOverBanner ?? true;
+  const hasUnderBoardBars =
+    (showActionBar && Boolean(actionBar)) || showReplayBar || Boolean(inspector);
+
+  const renderSettingsContent = () => (
+    <>
+      {renderSettings()}
+      {seedLabel && (
+        <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-muted">
+          <span>Current Board</span>
+          <span className="font-mono font-medium text-ink-secondary">{seedLabel}</span>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <section data-game={dataGame} className="flex flex-1 flex-col gap-2.5 sm:gap-3">
       <GameTopBar
         {...topBar}
+        showDaily={showDaily}
         guideAriaLabel={guide.ariaLabel}
         guideTooltip={guide.tooltip}
         onOpenGuide={() => setGuideOpen(true)}
@@ -58,39 +80,43 @@ export function GamePageFrame({
 
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-3",
-          desktopSidebar && "lg:flex-row lg:items-start lg:gap-4",
+          "flex min-w-0 flex-1 flex-col gap-2",
+          desktopSidebar &&
+            sidebarOpen &&
+            "lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:items-start lg:gap-x-4 lg:gap-y-2",
         )}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="relative flex w-full flex-col items-center">
-            {board}
-            {gameOverBanner && <GameOverBanner {...gameOverBanner} />}
-          </div>
+        <div
+          data-game-slot="board-stage"
+          className="relative flex w-full flex-col items-center lg:col-start-1 lg:row-start-1"
+        >
+          {board}
+          {showGameOverBanner && gameOverBanner && <GameOverBanner {...gameOverBanner} />}
+        </div>
 
-          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
-            {actionBar}
+        {hasUnderBoardBars && (
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 lg:col-start-1 lg:row-start-2">
+            {showActionBar && actionBar}
 
-            <ReplayBar {...replay} />
+            {showReplayBar && <ReplayBar {...replay} />}
 
             {inspector}
           </div>
-        </div>
+        )}
 
-        {desktopSidebar && (
-          <DesktopSidebar
-            open={sidebarOpen}
-            tab={effectiveSidebarTab}
-            onClose={() => setSidebarOpen(false)}
-            storageAvailable={storageAvailable}
-            historyCount={historyCount}
-            settingsContent={
-              sidebarOpen && effectiveSidebarTab === "settings" ? renderSettings() : null
-            }
-            historyContent={
-              sidebarOpen && effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null
-            }
-          />
+        {desktopSidebar && sidebarOpen && (
+          <div className="hidden lg:relative lg:col-start-2 lg:row-start-1 lg:block lg:h-full lg:w-80 lg:self-stretch">
+            <DesktopSidebar
+              className="lg:absolute lg:inset-0"
+              open={sidebarOpen}
+              tab={effectiveSidebarTab}
+              onClose={() => setSidebarOpen(false)}
+              storageAvailable={storageAvailable}
+              historyCount={historyCount}
+              settingsContent={effectiveSidebarTab === "settings" ? renderSettingsContent() : null}
+              historyContent={effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null}
+            />
+          </div>
         )}
       </div>
 
@@ -122,7 +148,7 @@ export function GamePageFrame({
         onClose={closeSheet}
         mobileOnly={false}
       >
-        {activeSheet === "settings" ? renderSettings() : null}
+        {activeSheet === "settings" ? renderSettingsContent() : null}
       </SheetDialog>
 
       {storageAvailable && (

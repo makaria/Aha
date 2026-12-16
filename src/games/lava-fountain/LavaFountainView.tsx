@@ -62,12 +62,29 @@ function LavaFountainBoardsButton({
     <>
       <Button
         variant="secondary"
-        className="min-h-9 px-2.5 py-1 text-xs sm:min-h-0 sm:px-3 sm:py-1.5"
+        className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1.5"
         onClick={() => setBoardsOpen(true)}
         aria-label="Open Shaman Trials and Forged Boards"
         title="Browse Shaman Trials & Saved Forged Boards"
       >
-        Boards{savedForgedBoards.length > 0 ? ` (${savedForgedBoards.length})` : ""}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className="h-4 w-4 shrink-0 text-ink-muted sm:h-3.5 sm:w-3.5"
+        >
+          <path d="M3 4.5A1.5 1.5 0 014.5 3h3A1.5 1.5 0 019 4.5v3A1.5 1.5 0 017.5 9h-3A1.5 1.5 0 013 7.5v-3zm8 0A1.5 1.5 0 0112.5 3h3A1.5 1.5 0 0117 4.5v3A1.5 1.5 0 0115.5 9h-3A1.5 1.5 0 0111 7.5v-3zm-8 8A1.5 1.5 0 014.5 11h3A1.5 1.5 0 019 12.5v3A1.5 1.5 0 017.5 17h-3A1.5 1.5 0 013 15.5v-3zm8 0a1.5 1.5 0 011.5-1.5h3a1.5 1.5 0 011.5 1.5v3a1.5 1.5 0 01-1.5 1.5h-3a1.5 1.5 0 01-1.5-1.5v-3z" />
+        </svg>
+        <span
+          className={savedForgedBoards.length > 0 ? "inline-flex items-center" : "hidden sm:inline"}
+        >
+          <span className="hidden sm:inline">Boards</span>
+          {savedForgedBoards.length > 0 && (
+            <span className="tabular-nums">
+              <span className="hidden sm:inline"> </span>({savedForgedBoards.length})
+            </span>
+          )}
+        </span>
       </Button>
 
       <SheetDialog
@@ -129,8 +146,6 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     activeOptimalSolution,
     updatePrefs,
     handleToggleCell,
-    handleUndo,
-    handleRedo,
     handleSeek,
     handleReset,
     startNewRandomGame,
@@ -199,6 +214,8 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
   return (
     <GamePageFrame
       dataGame="lava-fountain"
+      uiPrefs={{ ...prefs, showActionBar: prefs.showActionBar || state.mode === "forge" }}
+      seedLabel={state.seed > 0 ? `#${state.seed}${isDaily ? " · Daily" : ""}` : undefined}
       storageAvailable={storageAvailable}
       historyCount={history.length}
       getShareSummary={getShareSummary}
@@ -213,21 +230,22 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         onStartDaily: () => startMode("daily"),
         newGameTitle: "Start a fresh random board (Shortcut: N)",
         onNewGame: () => startNewRandomGame(),
-        seedLabel: state.seed > 0 ? `#${state.seed}${isDaily ? " · Daily" : ""}` : undefined,
         badges: (
           <>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
+            <span className="inline-flex min-w-0 items-center truncate rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
               {configLabel}
             </span>
-            <span
-              className={cn(
-                "inline-flex items-center truncate rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
-                statusTone,
-              )}
-            >
-              <span className="sm:hidden">{statusShort}</span>
-              <span className="hidden sm:inline">{statusText}</span>
-            </span>
+            {(state.mode === "forge" || state.status === "won") && (
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
+                  statusTone,
+                )}
+              >
+                <span className="lg:hidden">{statusShort}</span>
+                <span className="hidden lg:inline">{statusText}</span>
+              </span>
+            )}
           </>
         ),
         extraActions: (
@@ -323,13 +341,12 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
           solverResult={solverResult}
           solving={solving}
           suggestedSaveName={suggestedSaveName}
+          showHint={prefs.showHintButton}
           onEnterEdit={editCurrentBoard}
           onExitEdit={exitForgeToPlay}
           onPlayFromForge={handlePlayFromForge}
           onSaveForgedBoard={saveCurrentForgedBoard}
           onReset={handleReset}
-          onUndo={handleUndo}
-          onRedo={handleRedo}
           onCycleOptimalHint={cycleOptimalHint}
           getShareSummary={getShareSummary}
         />

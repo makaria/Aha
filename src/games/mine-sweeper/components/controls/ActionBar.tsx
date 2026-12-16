@@ -16,6 +16,7 @@ export interface ActionBarProps {
   activeHint: SolverHint | null;
   showReplayAction: boolean;
   isReviewing: boolean;
+  showHint?: boolean;
   onChangeMode: (mode: InteractionMode) => void;
   onRequestHint: () => void;
   onRetry: () => void;
@@ -31,6 +32,7 @@ export function ActionBar({
   activeHint,
   showReplayAction,
   isReviewing,
+  showHint = true,
   onChangeMode,
   onRequestHint,
   onRetry,
@@ -75,15 +77,17 @@ export function ActionBar({
             </button>
           </div>
 
-          <Button
-            variant="secondary"
-            className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-            onClick={onRequestHint}
-            disabled={isWin || isLose}
-            title="Highlight a logically deduced move (Shortcut: H)"
-          >
-            Hint
-          </Button>
+          {showHint && (
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={onRequestHint}
+              disabled={isWin || isLose}
+              title="Highlight a logically deduced move (Shortcut: H)"
+            >
+              Hint
+            </Button>
+          )}
         </>
       }
       center={

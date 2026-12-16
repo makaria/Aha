@@ -15,6 +15,8 @@ export type {
 } from "./GamePageFrame.types";
 export { GameTopBar } from "./GameTopBar";
 export type { GameTopBarProps } from "./GameTopBar.types";
+export { GameUiSettingsSection } from "./GameUiSettingsSection";
+export type { GameUiSettingsSectionProps } from "./GameUiSettingsSection.types";
 export {
   GameHistoryPanel,
   type GameHistoryPanelProps,

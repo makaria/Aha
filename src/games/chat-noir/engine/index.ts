@@ -67,6 +67,7 @@ export {
   formatChatNoirShareMeta,
   formatShareSummary,
   gameFromSearch,
+  hasReplayParams,
   hasSearchParams,
   searchEquals,
   stateToSearch,

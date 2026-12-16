@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@/components";
+import { Button, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
   AI_STRATEGIES,
@@ -219,6 +219,8 @@ export function SettingsPanel({
           </p>
         )}
       </div>
+
+      <GameUiSettingsSection prefs={config} onUpdatePrefs={onUpdateConfig} />
     </div>
   );
 }

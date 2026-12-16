@@ -26,7 +26,6 @@ import {
   computeThreeBvPerSec,
   formatExactTime,
   formatMineSweeperShareMeta,
-  PRESETS,
   type MineSweeperSearch,
 } from "./engine";
 import {
@@ -62,20 +61,22 @@ export function MineSweeperView({
     session.setMode((m) => (m === "reveal" ? "flag" : "reveal"));
   }, [session.setMode]);
 
+  const { state, config } = session;
+  const effectiveHint = config.showHintButton ? session.activeHint : null;
+
   useGameShortcuts({
     r: handleNewGame,
-    h: session.requestHint,
+    h: () => {
+      if (config.showHintButton) session.requestHint();
+    },
     f: handleToggleMode,
   });
 
-  const { state, config } = session;
   const shareMeta = useMemo(() => formatMineSweeperShareMeta(state), [state]);
   useShareMeta(shareMeta);
   const minesLeft = state.minesCount - state.flaggedCount;
   const isWin = state.status === "win";
   const isLose = state.status === "lose";
-  const presetLabel =
-    state.preset === "custom" ? `${state.cols}×${state.rows}` : PRESETS[state.preset].label;
   const timerKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.firstClickIdx}:${state.status}:${session.isReviewing}`;
 
   const getSharePayload = useCallback((): SharePayload => {
@@ -97,6 +98,8 @@ export function MineSweeperView({
     <GamePageFrame
       dataGame="mine-sweeper"
       desktopSidebar={false}
+      uiPrefs={config}
+      seedLabel={`#${state.seed}${session.isDaily ? " · Daily" : ""}`}
       storageAvailable={session.storageAvailable}
       historyCount={session.history.length}
       getShareSummary={getSharePayload}
@@ -109,19 +112,11 @@ export function MineSweeperView({
         onStartDaily: session.startDaily,
         newGameTitle: "Start a new random board (Shortcut: R)",
         onNewGame: handleNewGame,
-        seedLabel: `#${state.seed}${session.isDaily ? " · Daily" : ""}`,
-        badges: (
-          <>
-            <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink-secondary shadow-xs">
-              {presetLabel}
-            </span>
-            {state.noGuess && (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-brand-line bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-ink">
-                No-Guess
-              </span>
-            )}
-          </>
-        ),
+        badges: state.noGuess ? (
+          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink sm:px-2.5">
+            No-Guess
+          </span>
+        ) : undefined,
       }}
       guide={{
         title: "Mine Sweeper Guide & CSP Solver",
@@ -152,7 +147,7 @@ export function MineSweeperView({
               mode={session.mode}
               isDark={isDark}
               analysis={session.analysis}
-              activeHint={session.activeHint}
+              activeHint={effectiveHint}
               showProbabilities={config.showProbabilities}
               showDeduced={config.showDeduced}
               showReplayAction={session.showReplayAction}
@@ -182,9 +177,10 @@ export function MineSweeperView({
         <ActionBar
           state={state}
           mode={session.mode}
-          activeHint={session.activeHint}
+          activeHint={effectiveHint}
           showReplayAction={session.showReplayAction}
           isReviewing={session.isReviewing}
+          showHint={config.showHintButton}
           onChangeMode={session.setMode}
           onRequestHint={session.requestHint}
           onRetry={session.retry}

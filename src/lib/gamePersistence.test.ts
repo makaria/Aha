@@ -27,6 +27,7 @@ describe("shared searchParams & gamePersistence", () => {
 
     expect(await persistence.isAvailable()).toBe(false);
     expect(await persistence.loadConfig()).toEqual({ level: 1 });
+    expect(await persistence.loadActiveSession()).toBeNull();
     expect(await persistence.loadHistory()).toEqual([]);
     expect(await persistence.recordGame({ done: false, score: 0 })).toBeNull();
     expect(await persistence.recordGame({ done: true, score: 99 })).toBeNull();
@@ -49,6 +50,12 @@ describe("shared searchParams & gamePersistence", () => {
 
     await persistence.saveConfig({ level: 3 });
     expect(await persistence.loadConfig()).toEqual({ level: 3 });
+
+    expect(await persistence.loadActiveSession()).toBeNull();
+    await persistence.saveActiveSession({ seed: 123, moves: [1, 2] });
+    expect(await persistence.loadActiveSession()).toEqual({ seed: 123, moves: [1, 2] });
+    await persistence.saveActiveSession(null);
+    expect(await persistence.loadActiveSession()).toBeNull();
 
     expect(await persistence.recordGame({ done: false, score: 0 })).toBeNull();
     const entry = await persistence.recordGame({ done: true, score: 42 });

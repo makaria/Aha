@@ -36,7 +36,7 @@ test.describe("Chat Noir E2E smoke", () => {
 
     await targetCell.click();
     await expect(targetCell).toHaveAttribute("aria-label", /blocked wall/);
-    await expect(page).toHaveURL(/[?&]m=/);
+    await expect(page).not.toHaveURL(/[?&]m=/);
     await expect(catGroup.locator("path").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Undo" }).click();
@@ -116,10 +116,12 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: "11×11" }).click();
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
 
-    // Toggle Cat's Mind & test direct Hint button
+    // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();
     await expect(page.getByRole("tab", { name: /1\. Reverse BFS/ })).toBeVisible();
 
+    await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
+    await page.getByRole("switch", { name: /Hint Button/ }).click();
     const hintBtn = page.getByRole("button", { name: "Hint", exact: true });
     await expect(hintBtn).toBeVisible();
     await hintBtn.click();
@@ -228,12 +230,21 @@ test.describe("Chat Noir E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
 
     for (const vp of [
-      { width: 375, height: 812 },
-      { width: 768, height: 1024 },
+      { width: 375, height: 812, seed: 12345 },
+      { width: 768, height: 1024, seed: 12346 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
+      await page.goto(`Chat-Noir?s=${vp.seed}&d=normal&r=11&c=11`);
       await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+      // ReplayBar is hidden by default; enable it on first viewport to test zero-jump 0/0 -> 2/2 scrubbing
+      if (vp.width === 375) {
+        await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+        await page.getByRole("button", { name: "Settings" }).click();
+        await page.getByRole("switch", { name: /Replay Bar/ }).click();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(150);
+      }
 
       // Disabled 0/0 ReplayBar is already visible before move 1 so placing the first wall causes zero vertical jump
       const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
@@ -319,7 +330,7 @@ test.describe("Chat Noir E2E smoke", () => {
       { x: firstBox!.x + firstBox!.width / 2, y: firstBox!.y + firstBox!.height / 2 },
     );
     await expect(page.getByText(/release to place/)).toHaveCount(0);
-    await expect(page.getByText("1/1")).toBeVisible();
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("1m ·");
 
     // Long press (>= 250ms): shows tip while holding and hides on release
     await page.locator('svg[role="grid"]').evaluate(
@@ -353,7 +364,7 @@ test.describe("Chat Noir E2E smoke", () => {
       { x: secondBox!.x + secondBox!.width / 2, y: secondBox!.y + secondBox!.height / 2 },
     );
     await expect(page.getByText(/release to place/)).toHaveCount(0);
-    await expect(page.getByText("2/2")).toBeVisible();
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("2m ·");
 
     expect(errors).toEqual([]);
   });
@@ -399,7 +410,8 @@ test.describe("Chat Noir E2E smoke", () => {
     expect(box).toBeTruthy();
     await page.mouse.click(box!.x + box!.width / 2 + 24, box!.y + box!.height / 2);
 
-    await expect(page).toHaveURL(/[?&]m=/);
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Moves: 1");
+    await expect(page).not.toHaveURL(/[?&]m=/);
     expect(await zoomLabel.textContent()).toBe(initialZoom);
     expect(errors).toEqual([]);
     await context.close();

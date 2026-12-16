@@ -1,3 +1,5 @@
+import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
+
 export type Topology = "cross" | "diagonal" | "burst";
 
 export type GridPreset = "3x3" | "4x4" | "5x5" | "6x6" | "7x7" | "custom";
@@ -66,7 +68,7 @@ export interface LavaFountainState {
   /** Parity (0/1) of player clicks per cell on current board. */
   clickedParity: number[];
   moves: LavaFountainMove[];
-  /** Active step index in `moves` (0..moves.length); supports Undo/Redo and Replay scrubbing. */
+  /** Active step index in `moves` (0..moves.length) for Replay scrubbing. */
   cursor: number;
   status: GameStatus;
   parMoves: number | null;
@@ -75,7 +77,7 @@ export interface LavaFountainState {
   elapsedMs: number;
 }
 
-export interface LavaFountainPreferences {
+export interface LavaFountainPreferences extends GameUiPreferences {
   preset: GridPreset;
   customRows: number;
   customCols: number;

@@ -5,8 +5,8 @@ export interface GameTopBarProps {
   title: string;
   standalone?: boolean;
   badges?: ReactNode;
-  seedLabel?: string;
   extraActions?: ReactNode;
+  showDaily?: boolean;
   isDaily: boolean;
   dailyTitle?: string;
   onStartDaily: () => void;

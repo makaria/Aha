@@ -16,6 +16,7 @@ import {
   findCampaignLevel,
   gameFromConfig,
   gameFromSearch,
+  hasReplayParams,
   hasSearchParams,
   lavaFountainPersistence,
   loadSavedForgedBoards,
@@ -24,7 +25,6 @@ import {
   playShamanTriumphSound,
   playTotemToggleSound,
   preloadLavaSounds,
-  redoMove,
   replayFromHistory,
   resetSamePuzzle,
   resizeForgeBoard,
@@ -34,7 +34,6 @@ import {
   stateToSearch,
   suggestSaveName,
   toggleTotem,
-  undoMove,
   type GameMode,
   type GridPreset,
   type LavaFountainHistoryRecord,
@@ -78,11 +77,13 @@ export function useLavaFountainSession({
     persistence,
     defaultConfig: DEFAULT_LAVA_FOUNTAIN_PREFS,
     hasSearchParams,
+    hasReplayParams,
     searchEquals,
     stateToSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState: (cur) => cur.moves.length === 0,
+    isInProgress: (s) => s.mode !== "forge" && s.moves.length > 0 && s.status === "playing",
     onExternalSync: () => {
       setHintMode("off");
       setHintSolutionIndex(0);
@@ -98,10 +99,21 @@ export function useLavaFountainSession({
     configRef: prefsRef,
     history,
     commitState,
-    updateConfig: updatePrefs,
+    updateConfig: updatePrefsBase,
     recordCompletedGame,
     clearHistory,
   } = base;
+
+  const updatePrefs = useCallback(
+    (patch: Partial<LavaFountainPreferences>) => {
+      if (patch.showHintButton === false) {
+        setHintMode("off");
+        setHintSolutionIndex(0);
+      }
+      updatePrefsBase(patch);
+    },
+    [updatePrefsBase],
+  );
 
   const savedForgedBoardsRef = useRef(savedForgedBoards);
   savedForgedBoardsRef.current = savedForgedBoards;
@@ -136,6 +148,7 @@ export function useLavaFountainSession({
   const handleToggleCell = useCallback(
     (index: number) => {
       const cur = stateRef.current;
+      const wasReviewing = cur.mode !== "forge" && cur.cursor < cur.moves.length;
       const wasFire = cur.board[index] === 1;
       const next = toggleTotem(cur, index);
       if (next === cur) return;
@@ -148,32 +161,12 @@ export function useLavaFountainSession({
         setHintSolutionIndex(0);
         recordCompletedGame(next);
       }
-      // Forge edits change the encoded board; otherwise pushing keeps the seed shareable. The
-      // URL codec is move-agnostic, so the pushed search is stable across moves and the seam
-      // suppresses the echo.
-      commitState(next, true);
+      // Keep live play URLs clean (in-progress state persists locally in IndexedDB; Share lazily
+      // builds move-encoded URLs). Only sync the URL mid-play when branching out of a replay scrub.
+      commitState(next, cur.mode === "forge" ? false : wasReviewing);
     },
     [commitState, recordCompletedGame, stateRef],
   );
-
-  const handleUndo = useCallback(() => {
-    const cur = stateRef.current;
-    const next = undoMove(cur);
-    if (next === cur) return;
-    commitState(next, true);
-  }, [commitState, stateRef]);
-
-  const handleRedo = useCallback(() => {
-    const cur = stateRef.current;
-    const next = redoMove(cur);
-    if (next === cur) return;
-    if (cur.finishedAt === null && next.status === "won") {
-      setHintMode("off");
-      setHintSolutionIndex(0);
-      recordCompletedGame(next);
-    }
-    commitState(next, true);
-  }, [commitState, recordCompletedGame, stateRef]);
 
   const handleSeek = useCallback(
     (step: number) => {
@@ -453,6 +446,7 @@ export function useLavaFountainSession({
   }, [handlePlayFromForge, solverResult?.solvable, solving, startNewRandomGame, stateRef]);
 
   const cycleOptimalHint = useCallback(() => {
+    if (!prefsRef.current.showHintButton) return;
     if (state.status === "won" || state.mode === "forge") return;
     if (hintMode !== "optimal") {
       setHintMode("optimal");
@@ -463,11 +457,9 @@ export function useLavaFountainSession({
       setHintMode("off");
       setHintSolutionIndex(0);
     }
-  }, [hintMode, hintSolutionIndex, solverResult, state.mode, state.status]);
+  }, [hintMode, hintSolutionIndex, prefsRef, solverResult, state.mode, state.status]);
 
   useGameShortcuts({
-    z: handleUndo,
-    y: handleRedo,
     n: () => startNewRandomGame(),
     r: handleReset,
     h: cycleOptimalHint,
@@ -506,8 +498,6 @@ export function useLavaFountainSession({
     activeOptimalSolution,
     updatePrefs,
     handleToggleCell,
-    handleUndo,
-    handleRedo,
     handleSeek,
     handleReset,
     startNewRandomGame,

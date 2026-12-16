@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "@/components";
+import { Button, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
   clampDim,
@@ -237,6 +237,8 @@ export function SettingsPanel({
           })}
         </div>
       </div>
+
+      <GameUiSettingsSection prefs={config} onUpdatePrefs={onUpdateConfig} />
     </div>
   );
 }

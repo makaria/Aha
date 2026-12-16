@@ -23,11 +23,11 @@ test.describe("Mine Sweeper E2E smoke", () => {
     const cells = page.locator('[role="grid"] [role="gridcell"]');
     await expect(cells).toHaveCount(81);
 
-    // First click in center -> guaranteed safe opening + URL syncs first click
+    // First click in center -> guaranteed safe opening without mutating URL with ?f= or ?g=
     const center = page.locator('[role="grid"] [data-cell-idx="40"]');
     await center.click();
     await expect(center).toHaveAttribute("aria-label", /empty/);
-    await expect(page).toHaveURL(/[?&]f=40/);
+    await expect(page).not.toHaveURL(/[?&][fg]=/);
 
     // Switch to Flag mode and flag a hidden tile
     await page.getByRole("button", { name: "Flag", exact: true }).click();
@@ -45,7 +45,12 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await page.locator(`[role="grid"] [data-cell-idx="${hiddenIdx}"]`).click();
     await page.getByRole("button", { name: "Reveal", exact: true }).click();
 
-    // 1-click Hint highlights a tile with .ms-hint-ring
+    // Hint is hidden by default; enable in Settings then verify 1-click Hint highlights .ms-hint-ring
+    await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Hint Button/ }).click();
+    await page.keyboard.press("Escape");
+
     await page.getByRole("button", { name: "Hint", exact: true }).click();
     await expect(page.locator('[role="grid"] .ms-hint-ring')).toHaveCount(1);
 
@@ -242,6 +247,12 @@ test.describe("Mine Sweeper E2E smoke", () => {
 
     // Disabled 0/0 ReplayBar is visible before first click so first click causes zero vertical jump
     await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Replay Bar/ }).click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
+
     const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
     await expect(scrubber).toBeVisible();
     await expect(scrubber).toBeDisabled();
@@ -250,9 +261,9 @@ test.describe("Mine Sweeper E2E smoke", () => {
       .locator(".ms-cabinet")
       .evaluate((el) => el.getBoundingClientRect().top);
 
-    // First click in center -> still uses minimal ?f=40 during live play, zero layout jump
+    // First click in center -> keeps live URL clean (no ?f= or ?g=), zero layout jump
     await page.locator('[role="grid"] [data-cell-idx="40"]').click();
-    await expect(page).toHaveURL(/[?&]f=40/);
+    await expect(page).not.toHaveURL(/[?&][fg]=/);
     const cabinetTopAfter = await page
       .locator(".ms-cabinet")
       .evaluate((el) => el.getBoundingClientRect().top);
@@ -327,6 +338,10 @@ test.describe("Mine Sweeper E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Mine-Sweeper?p=beginner&s=123456");
 
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Hint Button/ }).click();
+    await page.keyboard.press("Escape");
+
     const timerLcd = page.locator('[title="Elapsed seconds"]');
     await expect(timerLcd).toHaveText("000");
 
@@ -368,6 +383,10 @@ test.describe("Mine Sweeper E2E smoke", () => {
   }) => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Mine-Sweeper?p=beginner&s=123456");
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Replay Bar/ }).click();
+    await page.keyboard.press("Escape");
 
     // Step 1: Reveal center (idx 40 = R5, C5) — live play must NOT show replay action highlight
     await page.locator('[role="grid"] [data-cell-idx="40"]').click();
@@ -446,6 +465,10 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await page.setViewportSize({ width: 768, height: 1024 });
     await page.goto("Mine-Sweeper?p=expert&s=123456");
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("switch", { name: /Replay Bar/ }).click();
+    await page.keyboard.press("Escape");
 
     const ipadWidths = await Promise.all([
       page.locator('[data-game-slot="top-bar"]').evaluate((el) => el.getBoundingClientRect().width),

@@ -1,4 +1,5 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
+import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
 import { PRESETS } from "./board";
 import type {
   MineSweeperConfig,
@@ -18,6 +19,7 @@ export const DEFAULT_MINE_SWEEPER_CONFIG: MineSweeperConfig = {
   showProbabilities: false,
   showDeduced: false,
   showSolverMind: false,
+  ...DEFAULT_GAME_UI_PREFS,
 };
 
 export const mineSweeperPersistence = createGamePersistence<

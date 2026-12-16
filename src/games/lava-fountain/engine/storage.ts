@@ -1,4 +1,5 @@
 import { createGamePersistence, type PersistenceAdapter } from "@/lib/gamePersistence";
+import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
 import { encodeBoardHex } from "./serialization";
 import type {
@@ -19,6 +20,7 @@ export const DEFAULT_LAVA_FOUNTAIN_PREFS: LavaFountainPreferences = {
   showTotemMind: false,
   showHoverFootprint: false,
   showClickParity: false,
+  ...DEFAULT_GAME_UI_PREFS,
 };
 
 export interface LavaFountainHistoryPayload {

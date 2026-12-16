@@ -14,35 +14,42 @@ function trackRuntimeErrors(page: Page): string[] {
 }
 
 test.describe("Lava Fountain E2E smoke", () => {
-  test("plays board, supports Undo/Redo/Retry/New Game, and Hints", async ({ page }) => {
+  test("plays board, supports Retry/New Game, and Hints (without Undo/Redo)", async ({ page }) => {
     const errors = trackRuntimeErrors(page);
     await page.goto("Lava-Fountain");
 
     const cells = page.locator('[role="grid"] [role="gridcell"]');
     await expect(cells).toHaveCount(25);
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Redo", exact: true })).toHaveCount(0);
 
     const centerCell = page.getByTestId("totem-2-2");
     const initialState = await centerCell.getAttribute("data-state");
     await centerCell.click();
-    await expect(page).toHaveURL(/m=random/);
+    await expect(page).not.toHaveURL(/[?&]mv=/);
     await expect(centerCell).toHaveAttribute(
       "data-state",
       initialState === "fire" ? "water" : "fire",
     );
 
-    await page.getByRole("button", { name: "Undo" }).click();
+    // Clicking the same cell twice cancels out its effect
+    await centerCell.click();
     await expect(centerCell).toHaveAttribute("data-state", initialState!);
-
-    await page.getByRole("button", { name: "Redo" }).click();
-    await expect(centerCell).toHaveAttribute(
-      "data-state",
-      initialState === "fire" ? "water" : "fire",
-    );
 
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(centerCell).toHaveAttribute("data-state", initialState!);
 
-    // Optimal GF(2) Hint
+    // Optimal GF(2) Hint (hidden by default; enable in Settings)
+    await expect(page.getByRole("button", { name: /^Hint/ })).toHaveCount(0);
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page
+      .locator("aside")
+      .getByRole("switch", { name: /Hint Button/ })
+      .click();
+
     await page.getByRole("button", { name: /^Hint/ }).click();
     await expect(page.getByRole("button", { name: /^Hint \d+\/\d+/ })).toBeVisible();
 
@@ -191,6 +198,15 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.goto("Lava-Fountain?m=campaign&lvl=ragnaros-crown-5x5");
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
 
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page
+      .locator("aside")
+      .getByRole("switch", { name: /Hint Button/ })
+      .click();
+
     const hintBtn = page.getByRole("button", { name: /^Hint/ });
     await hintBtn.click();
     await expect(hintBtn).toHaveText(/^Hint 1\/\d+/);
@@ -225,6 +241,19 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
 
+    // ReplayBar is hidden by default; enable it in Settings
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+    const settingsBtn = page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" });
+    await settingsBtn.click();
+    await page
+      .locator("aside")
+      .getByRole("switch", { name: /Replay Bar/ })
+      .click();
+    await settingsBtn.click();
+    await page.waitForTimeout(150);
+
     // Disabled 0/0 ReplayBar is visible before move 1 and first click causes zero vertical jump
     const scrubber = page.getByRole("slider", { name: "Replay step scrubber" });
     await expect(scrubber).toBeVisible();
@@ -245,13 +274,14 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     await expect(scrubber).toBeEnabled();
     await expect(page.getByText("1/1", { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(/[?&]mv=/);
+    await expect(page).not.toHaveURL(/[?&]mv=/);
 
-    // Scrub back to step 0 -> board resets to Fire and URL includes step=0
+    // Scrub back to step 0 -> board resets to Fire and URL includes mv= & step=0
     await page.getByRole("button", { name: "Previous step" }).click();
     await expect(page.getByText("0/1", { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/[?&]step=0/);
     await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-state", "fire");
+    const replayUrl = page.url();
 
     // Step forward -> highlights replay cell and restores Water win state
     await page.getByRole("button", { name: "Next step" }).click();
@@ -259,10 +289,8 @@ test.describe("Lava Fountain E2E smoke", () => {
     await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-replay-step", "true");
     await expect(page.getByTestId("totem-1-1")).toHaveAttribute("data-state", "water");
 
-    // Reloading the ?step=0 URL restores replay at 0/1 and Play advances to 1/1
-    const replayUrl = new URL(page.url());
-    replayUrl.searchParams.set("step", "0");
-    await page.goto(replayUrl.toString());
+    // Reloading the ?mv=...&step=0 URL restores replay at 0/1 and Play advances to 1/1
+    await page.goto(replayUrl);
     await expect(page.getByText("0/1", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Play replay" }).click();
     await expect(page.getByText("1/1", { exact: true })).toBeVisible({ timeout: 5000 });

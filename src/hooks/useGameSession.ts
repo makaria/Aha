@@ -18,12 +18,15 @@ export interface UseGameSessionOptions<TState, TConfig extends object, THistory,
   persistence: PersistenceAdapter<TConfig, THistory, TState>;
   defaultConfig: TConfig;
   hasSearchParams: (search: TSearch) => boolean;
+  hasReplayParams?: (search: TSearch) => boolean;
   searchEquals: (a: TSearch, b: TSearch) => boolean;
-  stateToSearch: (state: TState) => TSearch;
+  stateToSearch: (state: TState, options?: { includeReplay?: boolean }) => TSearch;
   gameFromSearch: (search: TSearch) => TState;
   gameFromConfig: (config: TConfig) => TState;
-  /** Returns true when the current state can be safely replaced by hydrated config on mount. */
+  /** Returns true when the current state can be safely replaced by hydrated config/session on mount. */
   canHydrateState: (state: TState) => boolean;
+  /** Returns true when `state` is an active in-progress game that should persist locally across reloads. */
+  isInProgress?: (state: TState) => boolean;
   /** Called whenever external URL navigation replaces state (e.g. reset ephemeral UI/timers). */
   onExternalSync?: () => void;
   historyLimit?: number;
@@ -63,32 +66,55 @@ export function shouldHydrateGameFromConfig<TConfig extends object>(options: {
 }
 
 /**
+ * Returns true when mount-time hydration should restore a locally saved in-progress session
+ * instead of starting a fresh board from `config`.
+ */
+export function shouldRestoreActiveSession<TSearch>(options: {
+  hasInitialUrlParams: boolean;
+  hasInitialReplayParams: boolean;
+  userCommittedState: boolean;
+  canHydrateState: boolean;
+  initialBoardIdentity: TSearch;
+  savedBoardIdentity: TSearch;
+  searchEquals: (a: TSearch, b: TSearch) => boolean;
+}): boolean {
+  if (options.userCommittedState || !options.canHydrateState) return false;
+  if (options.hasInitialReplayParams) return false;
+  if (!options.hasInitialUrlParams) return true;
+  return options.searchEquals(options.initialBoardIdentity, options.savedBoardIdentity);
+}
+
+/**
  * Deep generic game session module owning:
  * - URL-sync echo suppression (own pushSearch vs. browser Back/Forward)
  * - Async IndexedDB hydration merged safely underneath early user config edits
- * - History recording, capping, and clearing
+ * - Local active-session persistence & history recording, capping, and clearing
  */
 export function useGameSession<TState, TConfig extends object, THistory, TSearch>({
   urlAdapter,
   persistence,
   defaultConfig,
   hasSearchParams,
+  hasReplayParams,
   searchEquals,
   stateToSearch,
   gameFromSearch,
   gameFromConfig,
   canHydrateState,
+  isInProgress,
   onExternalSync,
   historyLimit = DEFAULT_HISTORY_LIMIT,
 }: UseGameSessionOptions<TState, TConfig, THistory, TSearch>) {
   const { search, pushSearch } = urlAdapter;
   const hasInitialUrlParamsRef = useRef(hasSearchParams(search));
+  const hasInitialReplayParamsRef = useRef(hasReplayParams ? hasReplayParams(search) : false);
   const pendingPushesRef = useRef<TSearch[]>([]);
   const prevSearchRef = useRef<TSearch>(search);
   const userEditedConfigRef = useRef<Partial<TConfig>>({});
   const userCommittedStateRef = useRef(false);
   const hydratedRef = useRef(false);
   const configWriteChainRef = useRef<Promise<void>>(Promise.resolve());
+  const sessionWriteChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const [state, setState] = useState<TState>(() => gameFromSearch(search));
   const [config, setConfig] = useState<TConfig>(defaultConfig);
@@ -103,20 +129,24 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
   // Store latest callback refs so effects don't thrash on inline arrow functions.
   const callbacksRef = useRef({
     hasSearchParams,
+    hasReplayParams,
     searchEquals,
     stateToSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState,
+    isInProgress,
     onExternalSync,
   });
   callbacksRef.current = {
     hasSearchParams,
+    hasReplayParams,
     searchEquals,
     stateToSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState,
+    isInProgress,
     onExternalSync,
   };
 
@@ -129,13 +159,22 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     [persistence],
   );
 
+  const enqueueSessionSave = useCallback(
+    (snapshot: TSearch | null) => {
+      sessionWriteChainRef.current = sessionWriteChainRef.current
+        .then(() => persistence.saveActiveSession(snapshot))
+        .catch(() => {});
+    },
+    [persistence],
+  );
+
   const commitState = useCallback(
     (next: TState, syncUrl = true) => {
       userCommittedStateRef.current = true;
       stateRef.current = next;
       setState(next);
+      const cbs = callbacksRef.current;
       if (syncUrl) {
-        const cbs = callbacksRef.current;
         const nextSearch = cbs.stateToSearch(next);
         const pending = pendingPushesRef.current;
         if (pending.length === 0 || !cbs.searchEquals(pending[pending.length - 1], nextSearch)) {
@@ -146,8 +185,13 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
         }
         pushSearch(nextSearch);
       }
+      if (cbs.isInProgress) {
+        enqueueSessionSave(
+          cbs.isInProgress(next) ? cbs.stateToSearch(next, { includeReplay: true }) : null,
+        );
+      }
     },
-    [pushSearch],
+    [pushSearch, enqueueSessionSave],
   );
 
   // Sync external URL changes (browser Back/Forward, shared link, or bare route reset).
@@ -188,9 +232,10 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
         return;
       }
 
-      const [savedConfig, savedHistory] = await Promise.all([
+      const [savedConfig, savedHistory, savedSession] = await Promise.all([
         persistence.loadConfig(),
         persistence.loadHistory(historyLimit),
+        persistence.loadActiveSession(),
       ]);
       if (!active) return;
 
@@ -208,16 +253,39 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
         enqueueConfigSave(merged);
       }
 
+      const cbs = callbacksRef.current;
+      let restoredSession = false;
+      if (savedSession && typeof savedSession === "object" && cbs.isInProgress) {
+        const candidate = cbs.gameFromSearch(savedSession as TSearch);
+        if (
+          cbs.isInProgress(candidate) &&
+          shouldRestoreActiveSession({
+            hasInitialUrlParams: hasInitialUrlParamsRef.current,
+            hasInitialReplayParams: hasInitialReplayParamsRef.current,
+            userCommittedState: userCommittedStateRef.current,
+            canHydrateState: cbs.canHydrateState(stateRef.current),
+            initialBoardIdentity: cbs.stateToSearch(stateRef.current),
+            savedBoardIdentity: cbs.stateToSearch(candidate),
+            searchEquals: cbs.searchEquals,
+          })
+        ) {
+          stateRef.current = candidate;
+          setState(candidate);
+          restoredSession = true;
+        }
+      }
+
       if (
+        !restoredSession &&
         shouldHydrateGameFromConfig({
           hasInitialUrlParams: hasInitialUrlParamsRef.current,
           userCommittedState: userCommittedStateRef.current,
           prevConfig,
           nextConfig: merged,
-          canHydrateState: callbacksRef.current.canHydrateState(stateRef.current),
+          canHydrateState: cbs.canHydrateState(stateRef.current),
         })
       ) {
-        const next = callbacksRef.current.gameFromConfig(merged);
+        const next = cbs.gameFromConfig(merged);
         stateRef.current = next;
         setState(next);
       }

@@ -17,6 +17,7 @@ import {
   gameFromSearch,
   getDailySeed,
   getShortestPathDagCells,
+  hasReplayParams,
   hasSearchParams,
   isDailyState,
   playBlockSound,
@@ -81,12 +82,14 @@ export function useChatNoirSession({
     persistence,
     defaultConfig: DEFAULT_CHAT_NOIR_CONFIG,
     hasSearchParams,
+    hasReplayParams,
     searchEquals,
     stateToSearch,
     gameFromSearch,
     gameFromConfig: (cfg) =>
       createChatNoirGame({ rows: cfg.rows, cols: cfg.cols, difficulty: cfg.difficulty }),
     canHydrateState: (cur) => cur.cursor === 0 && cur.moves.length === 0,
+    isInProgress: (s) => s.moves.length > 0 && s.status === "playing",
     onExternalSync: () => {
       setHintCellIdx(null);
     },
@@ -140,11 +143,12 @@ export function useChatNoirSession({
   const playCell = useCallback(
     (x: number, y: number) => {
       const cur = stateRef.current;
+      const wasReviewing = cur.cursor < cur.moves.length;
       const next = playTurn(cur, x, y);
       if (next === cur) return;
 
       setHintCellIdx(null);
-      commitState(next);
+      commitState(next, wasReviewing);
       triggerMoveFeedback(next, getSoundEnabled());
       setAnnouncement(buildMoveAnnouncement(next, x, y));
 
@@ -211,8 +215,9 @@ export function useChatNoirSession({
   const undo = useCallback(() => {
     const cur = stateRef.current;
     if (cur.cursor === 0) return;
+    const wasReviewing = cur.cursor < cur.moves.length;
     setHintCellIdx(null);
-    commitState(undoTurn(cur));
+    commitState(undoTurn(cur), wasReviewing);
     setAnnouncement("Undid last move.");
   }, [stateRef, commitState]);
 

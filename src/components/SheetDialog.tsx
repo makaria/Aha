@@ -85,20 +85,28 @@ export function SheetDialog({
         if (open) onClose();
       }}
       className={cn(
-        "m-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-surface px-5 pt-5 pb-6 text-ink shadow-xl sm:mb-auto sm:rounded-2xl sm:pb-5",
+        "m-auto mb-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-2xl bg-surface p-0 text-ink shadow-xl sm:mb-auto sm:rounded-2xl",
         SIZE_CLASSES[size],
         mobileOnly && "lg:hidden",
       )}
     >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 id={titleId} className="text-base font-bold text-ink">
-          {title}
-        </h2>
-        <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onClose}>
-          Close
-        </Button>
+      <div className="flex max-h-[85dvh] flex-col">
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+          <h2 id={titleId} className="text-base font-bold text-ink">
+            {title}
+          </h2>
+          <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+        <div
+          key={open ? "open" : "closed"}
+          data-sheet-scroll=""
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] sm:pb-5"
+        >
+          {open ? children : null}
+        </div>
       </div>
-      {open ? children : null}
     </dialog>
   );
 }

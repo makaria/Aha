@@ -8,6 +8,7 @@ export interface ActionBarProps {
   totalMoves: number;
   status: GameStatus;
   canHint: boolean;
+  showHint?: boolean;
   onUndo: () => void;
   onHint: () => void;
   getShareText: (mode: ShareMode) => string;
@@ -22,6 +23,7 @@ export function ActionBar({
   totalMoves,
   status,
   canHint,
+  showHint = true,
   onUndo,
   onHint,
   getShareText,
@@ -40,15 +42,17 @@ export function ActionBar({
           >
             Undo
           </Button>
-          <Button
-            variant="secondary"
-            className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-            onClick={onHint}
-            disabled={!canHint}
-            title="Highlight a recommended wall to block Neko"
-          >
-            Hint
-          </Button>
+          {showHint && (
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={onHint}
+              disabled={!canHint}
+              title="Highlight a recommended wall to block Neko"
+            >
+              Hint
+            </Button>
+          )}
         </>
       }
       center={
