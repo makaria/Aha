@@ -364,4 +364,45 @@ test.describe("Cross-game unified skeleton consistency", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("pins SheetDialog title and Close button at top while scrolling body internally", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("Mine-Sweeper");
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(dialog).toBeVisible();
+
+    const title = dialog.getByRole("heading", { name: "Settings" });
+    const closeBtn = dialog.getByRole("button", { name: "Close" });
+    const before = await page.evaluate(() => {
+      const dlg = document.querySelector("dialog:modal")!;
+      const scroller = dlg.querySelector("[data-sheet-scroll]")!;
+      return {
+        overflowY: getComputedStyle(scroller).overflowY,
+        scrollHeight: scroller.scrollHeight,
+        clientHeight: scroller.clientHeight,
+      };
+    });
+
+    expect(before.overflowY).toBe("auto");
+    expect(before.scrollHeight).toBeGreaterThan(before.clientHeight);
+
+    const titleTopBefore = await title.evaluate((el) => el.getBoundingClientRect().top);
+    const closeTopBefore = await closeBtn.evaluate((el) => el.getBoundingClientRect().top);
+
+    await dialog.locator("[data-sheet-scroll]").evaluate((el) => {
+      el.scrollTop = 200;
+    });
+
+    const titleTopAfter = await title.evaluate((el) => el.getBoundingClientRect().top);
+    const closeTopAfter = await closeBtn.evaluate((el) => el.getBoundingClientRect().top);
+    expect(Math.abs(titleTopAfter - titleTopBefore)).toBeLessThanOrEqual(1);
+    expect(Math.abs(closeTopAfter - closeTopBefore)).toBeLessThanOrEqual(1);
+
+    expect(errors).toEqual([]);
+  });
 });

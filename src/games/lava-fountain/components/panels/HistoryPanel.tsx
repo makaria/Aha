@@ -54,7 +54,7 @@ export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryP
           Extinguish all Fire Totems to record your first Shamanic victory.
         </p>
       ) : (
-        <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-2 [scrollbar-gutter:stable] lg:max-h-none lg:overflow-visible lg:pr-0">
+        <ul className="flex flex-col gap-2">
           {history.map((item) => {
             const parText =
               item.parMoves !== null
