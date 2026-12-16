@@ -4,6 +4,7 @@ import { cn } from "@/lib";
 export type SidebarTab = "settings" | "history";
 
 export interface DesktopSidebarProps {
+  id?: string;
   open: boolean;
   tab: SidebarTab;
   onClose: () => void;
@@ -15,6 +16,7 @@ export interface DesktopSidebarProps {
 }
 
 export function DesktopSidebar({
+  id,
   open,
   tab,
   onClose,
@@ -30,6 +32,8 @@ export function DesktopSidebar({
 
   return (
     <aside
+      id={id}
+      aria-label={activeTab === "history" ? "Play History" : "Settings"}
       className={cn(
         "hidden w-80 shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface p-3.5 shadow-xs lg:flex",
         className,
@@ -46,7 +50,7 @@ export function DesktopSidebar({
           onClick={onClose}
           aria-label="Collapse sidebar"
           title="Collapse panel"
-          className="cursor-pointer rounded-md px-1.5 py-1 text-xs text-ink-muted hover:bg-subtle hover:text-ink"
+          className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-md px-1.5 py-1 text-xs text-ink-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           ✕
         </button>

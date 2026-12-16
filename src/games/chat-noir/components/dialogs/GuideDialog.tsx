@@ -49,7 +49,34 @@ export function GuideDialog() {
           </li>
           <li>
             Keyboard: <strong>Arrow keys + Enter</strong> to place, <strong>U</strong> to Undo,{" "}
-            <strong>R</strong> for New Game.
+            <strong>R</strong> for New Game, <strong>D</strong> to describe the board,{" "}
+            <strong>J</strong> to jump to Neko, <strong>K</strong> to jump to the hint.
+          </li>
+        </ul>
+      </section>
+
+      <section>
+        <h3 className="font-semibold text-ink">Screen Reader &amp; Keyboard Play</h3>
+        <ul className="mt-1 list-disc space-y-1 pl-4">
+          <li>
+            Rows are numbered top to bottom and columns left to right from 1. Odd rows are shifted
+            half a hex to the right, so each hex has up to six neighbours: left and right in the
+            same row, two on the row above, and two on the row below.
+          </li>
+          <li>
+            Every hex is announced with its row, column, and state: &ldquo;open, 4 steps from
+            edge&rdquo; for an empty hex, &ldquo;blocked wall&rdquo; for a wall, or &ldquo;Black
+            Cat&rdquo; for Neko. The steps-from-edge number is the distance Neko needs to escape, so
+            0 means Neko is on the edge and about to escape.
+          </li>
+          <li>
+            Use arrow keys to move, Home/End for row ends, Page Up/Page Down to jump five rows, and
+            Enter or Space to place a wall. Each move announces where the wall went, which direction
+            Neko hopped, and Neko&apos;s new distance from the edge.
+          </li>
+          <li>
+            Hint, What-If, and Cat&apos;s Mind are optional assistance and are off by default; the
+            game is fully playable from cell states and coordinates alone.
           </li>
         </ul>
       </section>

@@ -8,4 +8,5 @@ export const DEFAULT_GAME_UI_PREFS: GameUiPreferences = {
   showHintButton: false,
   showReplayBar: false,
   showGameOverBanner: true,
+  keyboardShortcuts: true,
 };

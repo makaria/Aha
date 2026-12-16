@@ -382,6 +382,8 @@ test.describe("Chat Noir E2E smoke", () => {
 
     const canvas = page.locator("canvas");
     await expect(canvas).toBeVisible();
+    // Wait for initial camera framing to settle before snapshotting the zoom label.
+    await page.waitForTimeout(250);
 
     const zoomLabel = page.locator("span.font-mono", { hasText: /^\d+%$/ });
     const initialZoom = await zoomLabel.textContent();

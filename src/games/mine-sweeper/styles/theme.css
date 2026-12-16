@@ -8,8 +8,8 @@ body:has([data-game="mine-sweeper"]) {
 }
 
 [data-game="mine-sweeper"] {
-  --aha-brand: light-dark(#2563eb, #3b82f6);
-  --aha-brand-hover: light-dark(#1d4ed8, #60a5fa);
+  --aha-brand: light-dark(#2563eb, #2563eb);
+  --aha-brand-hover: light-dark(#1d4ed8, #1d4ed8);
   --aha-brand-soft: light-dark(#eff6ff, #172554);
   --aha-brand-line: light-dark(#bfdbfe, #1e40af);
   --aha-brand-ink: light-dark(#1d4ed8, #93c5fd);

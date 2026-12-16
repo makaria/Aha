@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/Button";
+import { Button } from "@/components/primitives/Button";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
 import { vibrate } from "@/lib/haptics";
 import {

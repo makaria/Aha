@@ -3,8 +3,11 @@ import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import {
+  buildTotemPressAnnouncement,
   CAMPAIGN_LEVELS,
   computeDailyStreak,
+  describeTotemHintSolution,
+  summarizeTotemBoard,
   configFromPreset,
   countLitTotems,
   createCampaignGame,
@@ -66,6 +69,7 @@ export function useLavaFountainSession({
   const [hintMode, setHintMode] = useState<HintOverlayMode>("off");
   const [hintSolutionIndex, setHintSolutionIndex] = useState(0);
   const [replayMode, setReplayMode] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   const base = useGameSession<
     LavaFountainState,
@@ -164,6 +168,7 @@ export function useLavaFountainSession({
       // Keep live play URLs clean (in-progress state persists locally in IndexedDB; Share lazily
       // builds move-encoded URLs). Only sync the URL mid-play when branching out of a replay scrub.
       commitState(next, cur.mode === "forge" ? false : wasReviewing);
+      setAnnouncement(buildTotemPressAnnouncement(cur, next, index));
     },
     [commitState, recordCompletedGame, stateRef],
   );
@@ -177,6 +182,7 @@ export function useLavaFountainSession({
       setHintSolutionIndex(0);
       setReplayMode(true);
       commitState(next, true);
+      setAnnouncement(`Replay step ${next.cursor} of ${next.moves.length}.`);
     },
     [commitState, stateRef],
   );
@@ -185,7 +191,9 @@ export function useLavaFountainSession({
     setHintMode("off");
     setReplayMode(false);
     const cur = stateRef.current;
-    commitState(resetSamePuzzle(cur), true);
+    const next = resetSamePuzzle(cur);
+    commitState(next, true);
+    setAnnouncement(`Restarted puzzle. ${countLitTotems(next.board)} fire totems remaining.`);
   }, [commitState, stateRef]);
 
   const startNewRandomGame = useCallback(
@@ -215,14 +223,16 @@ export function useLavaFountainSession({
           wrap: nextWrap,
         });
       }
-      commitState(
-        createRandomGame({
-          preset: nextPreset,
-          customRows: nextRows,
-          customCols: nextCols,
-          topology: nextTopo,
-          wrap: nextWrap,
-        }),
+      const next = createRandomGame({
+        preset: nextPreset,
+        customRows: nextRows,
+        customCols: nextCols,
+        topology: nextTopo,
+        wrap: nextWrap,
+      });
+      commitState(next);
+      setAnnouncement(
+        `Started new ${next.config.rows} by ${next.config.cols} Lava Fountain with ${countLitTotems(next.board)} fire totems.`,
       );
     },
     [commitState, prefsRef, updatePrefs],
@@ -408,10 +418,18 @@ export function useLavaFountainSession({
       setReplayMode(false);
       if (mode === "daily") {
         setForgeBaseName(null);
-        commitState(createDailyGame());
+        const next = createDailyGame();
+        commitState(next);
+        setAnnouncement(
+          `Started today's Daily Lava Fountain with ${countLitTotems(next.board)} fire totems.`,
+        );
       } else if (mode === "campaign") {
         setForgeBaseName(null);
-        commitState(createCampaignGame(campaignId ?? CAMPAIGN_LEVELS[0].id));
+        const next = createCampaignGame(campaignId ?? CAMPAIGN_LEVELS[0].id);
+        commitState(next);
+        setAnnouncement(
+          `Started Shaman Trial ${campaignId ?? CAMPAIGN_LEVELS[0].id} with ${countLitTotems(next.board)} fire totems.`,
+        );
       } else if (mode === "forge") {
         commitState(createForgeGame(stateRef.current.config, stateRef.current.board));
       } else {
@@ -451,19 +469,52 @@ export function useLavaFountainSession({
     if (hintMode !== "optimal") {
       setHintMode("optimal");
       setHintSolutionIndex(0);
+      const result =
+        solverResult ??
+        solveLightsOutGF2(stateRef.current.board, stateRef.current.config, {
+          includeNullspaceBasis: false,
+        });
+      const solution = result.optimalSolutions[0];
+      setAnnouncement(
+        solution
+          ? describeTotemHintSolution(solution, stateRef.current.config.cols)
+          : "Optimal hint unavailable for this board.",
+      );
     } else if (solverResult && hintSolutionIndex + 1 < solverResult.optimalSolutions.length) {
-      setHintSolutionIndex((prev) => prev + 1);
+      const nextIndex = hintSolutionIndex + 1;
+      setHintSolutionIndex(nextIndex);
+      const solution = solverResult.optimalSolutions[nextIndex];
+      if (solution) {
+        setAnnouncement(describeTotemHintSolution(solution, state.config.cols));
+      }
     } else {
       setHintMode("off");
       setHintSolutionIndex(0);
+      setAnnouncement("Optimal hint turned off.");
     }
-  }, [hintMode, hintSolutionIndex, prefsRef, solverResult, state.mode, state.status]);
+  }, [
+    hintMode,
+    hintSolutionIndex,
+    prefsRef,
+    solverResult,
+    state.config.cols,
+    state.mode,
+    state.status,
+    stateRef,
+  ]);
 
-  useGameShortcuts({
-    n: () => startNewRandomGame(),
-    r: handleReset,
-    h: cycleOptimalHint,
-  });
+  useGameShortcuts(
+    {
+      n: () => startNewRandomGame(),
+      r: handleReset,
+      h: cycleOptimalHint,
+    },
+    { enabled: prefs.keyboardShortcuts !== false },
+  );
+
+  const describeBoard = useCallback(() => {
+    setAnnouncement(summarizeTotemBoard(stateRef.current));
+  }, [stateRef]);
 
   const activeOptimalSolution = useMemo(() => {
     if (!solverResult || solverResult.optimalSolutions.length === 0) return null;
@@ -513,5 +564,7 @@ export function useLavaFountainSession({
     handlePlayFromForge,
     cycleOptimalHint,
     clearHistory,
+    announcement,
+    describeBoard,
   };
 }

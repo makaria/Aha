@@ -93,11 +93,13 @@ function SmileyFace({ status, pressing }: { status: GameStatus; pressing: boolea
 
 function SmileyButton({ status, onReset }: { status: GameStatus; onReset: () => void }) {
   const pressing = useCabinetPressing();
+  const statusSuffix =
+    status === "win" ? " — board cleared" : status === "lose" ? " — board lost" : "";
   return (
     <button
       type="button"
       onClick={onReset}
-      aria-label="Start new game"
+      aria-label={`Start new game${statusSuffix}`}
       title="New board (Shortcut: R)"
       className="ms-face-btn inline-flex h-10 w-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
@@ -136,12 +138,17 @@ function CabinetTimer({
       : formatCounterTime(status === "ready" ? 0 : elapsedMs);
 
   return (
-    <div
-      className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
-      aria-label={`${Number(timeText)} seconds elapsed`}
-      title="Elapsed seconds"
-    >
-      {timeText}
+    <div className="inline-flex items-center">
+      <div
+        aria-hidden="true"
+        className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
+        title="Elapsed seconds"
+      >
+        {timeText}
+      </div>
+      <span role="timer" className="sr-only">
+        {Math.floor(Number(timeText))} seconds elapsed
+      </span>
     </div>
   );
 }
@@ -163,12 +170,17 @@ export function ClassicCabinetHeader({
 
   return (
     <div className="ms-well mb-2.5 flex items-center justify-between gap-3 px-2.5 py-2">
-      <div
-        className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
-        aria-label={`${minesLeft} mines remaining`}
-        title="Remaining mines"
-      >
-        {minesText}
+      <div className="inline-flex items-center">
+        <div
+          aria-hidden="true"
+          className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
+          title="Remaining mines"
+        >
+          {minesText}
+        </div>
+        <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {minesLeft} mines remaining
+        </span>
       </div>
 
       <SmileyButton status={status} onReset={onReset} />

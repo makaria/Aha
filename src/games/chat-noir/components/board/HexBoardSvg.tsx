@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
 import {
   SQRT3,
   hexBoardSize,
@@ -14,7 +14,9 @@ import {
   type HexCoord,
   type WhatIfPreview,
 } from "../../engine";
+import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import { getHeatmapMaxDist, resolveCellStyle } from "./boardModel";
+import type { ChatNoirFocusRequest } from "./HexBoard";
 import {
   escapeDirFor,
   hopDirFromDelta,
@@ -41,6 +43,7 @@ export interface HexBoardSvgProps {
   onCellClick: (x: number, y: number) => void;
   onCellHover?: (x: number, y: number) => void;
   onCellLeave?: () => void;
+  focusRequest?: ChatNoirFocusRequest | null;
 }
 
 const DIFFICULTY_ALGO_TAG: Record<Difficulty, string> = {
@@ -109,6 +112,7 @@ export function HexBoardSvg({
   onCellClick,
   onCellHover,
   onCellLeave,
+  focusRequest,
 }: HexBoardSvgProps) {
   const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
   const radius = getHexRadius(cols);
@@ -122,6 +126,7 @@ export function HexBoardSvg({
   const innerPoints = useMemo(() => hexPolygonPoints(radius * 0.62), [radius]);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const instructionsId = useId();
   const [focusCell, setFocusCell] = useState<HexCoord>(cat);
   const [showKeyboardFocus, setShowKeyboardFocus] = useState(false);
   const [touchTarget, setTouchTarget] = useState<HexCoord | null>(null);
@@ -345,21 +350,37 @@ export function HexBoardSvg({
     }
   };
 
-  const moveFocus = (nx: number, ny: number) => {
+  const moveFocus = (nx: number, ny: number, scroll = false) => {
     const cx = Math.max(0, Math.min(cols - 1, nx));
     const cy = Math.max(0, Math.min(rows - 1, ny));
-    setShowKeyboardFocus(true);
     setFocusCell({ x: cx, y: cy });
     const target = svgRef.current?.querySelector<SVGGElement>(
       `[data-cell-idx="${toIndex(cx, cy, cols)}"]`,
     );
     target?.focus();
+    setShowKeyboardFocus(true);
+    if (scroll) target?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const idx = Math.max(0, Math.min(focusRequest.idx, rows * cols - 1));
+    moveFocus(idx % cols, Math.floor(idx / cols), true);
+    // Only re-run when a new focus request arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusRequest?.nonce]);
 
   const hideCellLabelsForMindPhase1 = Boolean(thoughtTrace && mindPhase === 1);
 
   return (
     <div className="relative flex w-full flex-col items-center justify-center">
+      <p id={instructionsId} className="sr-only">
+        Chat Noir hexagonal board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost
+        column; odd rows sit half a hex to the right. Use arrow keys to move between hexes, Home and
+        End for the start and end of a row, and Page Up or Page Down to jump five rows. Enter or
+        Space places a wall on an open hex. Press D to describe the whole board, J to jump to the
+        cat, and K to jump to the hint.
+      </p>
       {touchTipVisible && touchTarget && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-medium text-white shadow-md">
           R{touchTarget.y + 1} · C{touchTarget.x + 1}
@@ -378,6 +399,9 @@ export function HexBoardSvg({
       <svg
         ref={svgRef}
         role="grid"
+        aria-rowcount={rows}
+        aria-colcount={cols}
+        aria-describedby={instructionsId}
         aria-label={`Chat Noir ${rows} by ${cols} hexagonal board`}
         viewBox={`-10 -18 ${width + 20} ${height + 28}`}
         className="max-h-[calc(100dvh-16rem)] w-full max-w-[min(100%,calc((100dvh-16rem)*1.12))] overflow-visible touch-none select-none sm:max-h-[calc(100dvh-14.5rem)] sm:max-w-[min(100%,calc((100dvh-14.5rem)*1.12))]"
@@ -408,7 +432,7 @@ export function HexBoardSvg({
         </defs>
 
         {Array.from({ length: rows }, (_, y) => (
-          <g key={y} role="row">
+          <g key={y} role="row" aria-rowindex={y + 1}>
             {Array.from({ length: cols }, (_, x) => {
               const idx = y * cols + x;
               const { cx, cy } = hexToPixel(x, y, radius, gap);
@@ -443,7 +467,17 @@ export function HexBoardSvg({
                 isDark,
               });
 
-              const ariaLabel = getCellAriaLabel({ x, y, isCat, isBlocked, status, dist });
+              const baseLabel = getCellAriaLabel({ x, y, isCat, isBlocked, status, dist });
+              const overlayNotes: string[] = [];
+              if (isHint) overlayNotes.push("hint: recommended wall");
+              if (isLastMove) overlayNotes.push("last wall placed");
+              if (isPath) overlayNotes.push("on shortest escape path");
+              if (isWhatIfNext) overlayNotes.push("what-if: Neko would move here");
+              if (whatIfPreview && whatIfPreview.hoverIdx === idx) {
+                overlayNotes.push(`what-if: ${getWhatIfLabel(whatIfPreview, difficulty)}`);
+              }
+              const ariaLabel =
+                overlayNotes.length > 0 ? `${baseLabel}, ${overlayNotes.join(", ")}` : baseLabel;
               const clickable = status === "playing" && !isBlocked && !isCat;
 
               return (
@@ -451,6 +485,7 @@ export function HexBoardSvg({
                   key={idx}
                   data-cell-idx={idx}
                   role="gridcell"
+                  aria-colindex={x + 1}
                   tabIndex={isFocused ? 0 : -1}
                   aria-label={ariaLabel}
                   aria-disabled={!clickable}
@@ -468,7 +503,8 @@ export function HexBoardSvg({
                   }
                   onFocus={(e) => {
                     setFocusCell({ x, y });
-                    setShowKeyboardFocus(e.currentTarget.matches(":focus-visible"));
+                    const focusVisible = e.currentTarget.matches(":focus-visible");
+                    setShowKeyboardFocus((prev) => prev || focusVisible);
                     if (clickable) onCellHover?.(x, y);
                   }}
                   onBlur={() => {
@@ -476,21 +512,23 @@ export function HexBoardSvg({
                     onCellLeave?.();
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === "ArrowRight") {
+                    if (e.key === "Enter" || e.key === " ") {
+                      if (clickable) {
+                        e.preventDefault();
+                        onCellClick(x, y);
+                      }
+                      return;
+                    }
+                    if (e.metaKey || e.altKey) return;
+                    const isHomeEnd = e.key === "Home" || e.key === "End";
+                    if (e.ctrlKey && !isHomeEnd) return;
+                    if (!GRID_NAV_KEYS.includes(e.key)) return;
+                    const target = getGridNavTarget(e.key, idx, rows, cols, {
+                      ctrlKey: e.ctrlKey,
+                    });
+                    if (target !== null) {
                       e.preventDefault();
-                      moveFocus(x + 1, y);
-                    } else if (e.key === "ArrowLeft") {
-                      e.preventDefault();
-                      moveFocus(x - 1, y);
-                    } else if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      moveFocus(x, y + 1);
-                    } else if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      moveFocus(x, y - 1);
-                    } else if ((e.key === "Enter" || e.key === " ") && clickable) {
-                      e.preventDefault();
-                      onCellClick(x, y);
+                      moveFocus(target % cols, Math.floor(target / cols));
                     }
                   }}
                 >
@@ -563,17 +601,19 @@ export function HexBoardSvg({
         ))}
 
         {thoughtTrace && (
-          <CatMindOverlay
-            trace={thoughtTrace}
-            phase={mindPhase}
-            catIdx={catIdx}
-            catPx={catPx}
-            cols={cols}
-            radius={radius}
-            gap={gap}
-            outerPoints={outerPoints}
-            isDark={isDark}
-          />
+          <g aria-hidden="true">
+            <CatMindOverlay
+              trace={thoughtTrace}
+              phase={mindPhase}
+              catIdx={catIdx}
+              catPx={catPx}
+              cols={cols}
+              radius={radius}
+              gap={gap}
+              outerPoints={outerPoints}
+              isDark={isDark}
+            />
+          </g>
         )}
 
         <CatSprite

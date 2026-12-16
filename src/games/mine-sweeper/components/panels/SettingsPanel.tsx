@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
@@ -54,6 +54,7 @@ export function SettingsPanel({
   onToggleNoGuess,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const baseId = useId();
   const boardDimsKey = `${state.cols}x${state.rows}x${state.minesCount}`;
   const [dimsKey, setDimsKey] = useState(boardDimsKey);
   const [colsInput, setColsInput] = useState(String(state.cols));
@@ -71,9 +72,9 @@ export function SettingsPanel({
     <div className="flex flex-col gap-4">
       {/* Presets */}
       <div>
-        <div className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Board Preset
-        </div>
+        </h3>
         <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Difficulty preset">
           {PRESET_LIST.map((spec) => (
             <button
@@ -118,6 +119,7 @@ export function SettingsPanel({
           <input
             aria-label="Custom columns"
             type="number"
+            inputMode="numeric"
             min={MIN_DIM}
             max={MAX_DIM}
             value={colsInput}
@@ -129,6 +131,7 @@ export function SettingsPanel({
           <input
             aria-label="Custom rows"
             type="number"
+            inputMode="numeric"
             min={MIN_DIM}
             max={MAX_DIM}
             value={rowsInput}
@@ -139,6 +142,7 @@ export function SettingsPanel({
           <input
             aria-label="Custom mines"
             type="number"
+            inputMode="numeric"
             min={1}
             max={maxMinesForBoard(Number(rowsInput) || state.rows, Number(colsInput) || state.cols)}
             value={minesInput}
@@ -154,13 +158,15 @@ export function SettingsPanel({
 
       {/* No-Guess Mode */}
       <div className="border-t border-line pt-3">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Board Generation
-        </div>
+        </h3>
         <button
           type="button"
           role="switch"
           aria-checked={state.noGuess}
+          aria-labelledby={`${baseId}-no-guess-label`}
+          aria-describedby={`${baseId}-no-guess-desc`}
           onClick={onToggleNoGuess}
           className={cn(
             "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
@@ -170,8 +176,10 @@ export function SettingsPanel({
           )}
         >
           <div className="min-w-0">
-            <div className="text-xs font-semibold text-ink">No-Guess Mode</div>
-            <div className="text-[11px] leading-snug text-ink-muted">
+            <div id={`${baseId}-no-guess-label`} className="text-xs font-semibold text-ink">
+              No-Guess Mode
+            </div>
+            <div id={`${baseId}-no-guess-desc`} className="text-[11px] leading-snug text-ink-muted">
               Guarantee logically solvable boards without 50/50 luck.
             </div>
           </div>
@@ -194,18 +202,22 @@ export function SettingsPanel({
 
       {/* CSP Solver Inspector */}
       <div className="border-t border-line pt-3">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Solver Inspector
-        </div>
+        </h3>
         <div className="flex flex-col gap-1.5">
           {INSPECTOR_OPTIONS.map((opt) => {
             const enabled = config[opt.key];
+            const labelId = `${baseId}-label-${opt.key}`;
+            const descId = `${baseId}-desc-${opt.key}`;
             return (
               <button
                 key={opt.key}
                 type="button"
                 role="switch"
                 aria-checked={enabled}
+                aria-labelledby={labelId}
+                aria-describedby={descId}
                 onClick={() => onUpdateConfig({ [opt.key]: !enabled })}
                 className={cn(
                   "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
@@ -215,8 +227,12 @@ export function SettingsPanel({
                 )}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-ink">{opt.label}</div>
-                  <div className="text-[11px] leading-snug text-ink-muted">{opt.description}</div>
+                  <div id={labelId} className="text-xs font-semibold text-ink">
+                    {opt.label}
+                  </div>
+                  <div id={descId} className="text-[11px] leading-snug text-ink-muted">
+                    {opt.description}
+                  </div>
                 </div>
                 <span
                   aria-hidden="true"

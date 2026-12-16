@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components";
 import { useShare, type ShareMode } from "@/hooks/useShare";
 
@@ -18,7 +18,19 @@ function supportsNativeShare(): boolean {
 export function ShareMenu({ getShareText }: ShareMenuProps) {
   const popoverId = useId();
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const { copiedMode, share } = useShare<ShareMode>(getShareText, { preferNativeShare: true });
+
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const onToggle = (event: Event) => {
+      setExpanded((event as ToggleEvent).newState === "open");
+    };
+    el.addEventListener("toggle", onToggle);
+    return () => el.removeEventListener("toggle", onToggle);
+  }, [supportsNativeShare()]);
 
   const label = (
     <span className="inline-grid items-center justify-items-center">
@@ -42,11 +54,19 @@ export function ShareMenu({ getShareText }: ShareMenuProps) {
   const handleSelect = (mode: ShareMode) => {
     void share(mode);
     popoverRef.current?.hidePopover?.();
+    triggerRef.current?.focus();
   };
 
   return (
     <div className="relative">
-      <Button variant="ghost" className="px-2.5 py-1.5 text-xs" popoverTarget={popoverId}>
+      <Button
+        ref={triggerRef}
+        variant="ghost"
+        className="px-2.5 py-1.5 text-xs"
+        popoverTarget={popoverId}
+        aria-expanded={expanded}
+        aria-controls={popoverId}
+      >
         {label}
       </Button>
 
@@ -54,6 +74,7 @@ export function ShareMenu({ getShareText }: ShareMenuProps) {
         id={popoverId}
         ref={popoverRef}
         popover="auto"
+        role="region"
         aria-label="Share options"
         className="aha-popover aha-popover--above w-44"
       >
@@ -63,7 +84,11 @@ export function ShareMenu({ getShareText }: ShareMenuProps) {
           className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink hover:bg-subtle"
         >
           <span>Copy Step Link</span>
-          {copiedMode === "link" && <span className="text-brand-ink">✓</span>}
+          {copiedMode === "link" && (
+            <span aria-hidden="true" className="text-brand-ink">
+              ✓
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -71,7 +96,11 @@ export function ShareMenu({ getShareText }: ShareMenuProps) {
           className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink hover:bg-subtle"
         >
           <span>Copy Result Summary</span>
-          {copiedMode === "summary" && <span className="text-brand-ink">✓</span>}
+          {copiedMode === "summary" && (
+            <span aria-hidden="true" className="text-brand-ink">
+              ✓
+            </span>
+          )}
         </button>
       </div>
     </div>

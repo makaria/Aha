@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components";
 import type { LavaFountainHistoryRecord } from "../../engine";
 
@@ -10,17 +10,43 @@ export interface HistoryPanelProps {
 
 export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryPanelProps) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const clearRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmClear) {
+      confirmRef.current?.focus();
+    } else if (wasConfirmingRef.current) {
+      clearRef.current?.focus();
+    }
+    wasConfirmingRef.current = confirmClear;
+  }, [confirmClear]);
 
   return (
-    <div className="flex flex-col gap-3 text-xs">
+    <div
+      className="flex flex-col gap-3 text-xs"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && confirmClear) {
+          e.preventDefault();
+          e.stopPropagation();
+          setConfirmClear(false);
+        }
+      }}
+    >
       <div className="flex h-8 items-center justify-between">
         <span className="font-semibold text-ink-secondary">
           {history.length} {history.length === 1 ? "victory" : "victories"} recorded
         </span>
         {history.length > 0 &&
           (confirmClear ? (
-            <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Confirm clear history"
+              className="flex items-center gap-1.5"
+            >
               <Button
+                ref={confirmRef}
                 variant="secondary"
                 className="min-h-8 border-warn-line bg-warn-soft px-2.5 py-1 text-xs text-warn-ink sm:min-h-0"
                 onClick={() => {
@@ -40,6 +66,7 @@ export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryP
             </div>
           ) : (
             <Button
+              ref={clearRef}
               variant="ghost"
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
               onClick={() => setConfirmClear(true)}
@@ -84,6 +111,7 @@ export function HistoryPanel({ history, onClearHistory, onReplaySeed }: HistoryP
                   <Button
                     variant="secondary"
                     className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                    aria-label={`Replay ${item.rows} by ${item.cols} ${item.topology}${item.wrap ? " wrap-around" : ""} ${item.mode} board, ${item.moves} moves`}
                     onClick={() => onReplaySeed(item)}
                   >
                     Replay

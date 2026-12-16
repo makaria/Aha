@@ -235,7 +235,7 @@ test.describe("Cross-game unified skeleton consistency", () => {
     await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
 
     await page.getByTestId("totem-1-1").click();
-    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.locator("[data-game-over-banner]")).toHaveCount(0);
 
     // Turning Action Bar back on reveals Hint Button (once puzzle is not won)
     await topBar.getByRole("button", { name: "Settings" }).click();

@@ -9,6 +9,11 @@ import type { MindPhase } from "../panels/CatMindPanel";
 import { HexBoardCanvas } from "./HexBoardCanvas";
 import { HexBoardSvg } from "./HexBoardSvg";
 
+export interface ChatNoirFocusRequest {
+  idx: number;
+  nonce: number;
+}
+
 export interface HexBoardProps {
   state: ChatNoirState;
   config: ChatNoirConfig;
@@ -23,6 +28,7 @@ export interface HexBoardProps {
   onCellClick: (x: number, y: number) => void;
   onCellHover?: (x: number, y: number) => void;
   onCellLeave?: () => void;
+  focusRequest?: ChatNoirFocusRequest | null;
 }
 
 /**
@@ -43,6 +49,7 @@ export function HexBoard({
   onCellClick,
   onCellHover,
   onCellLeave,
+  focusRequest,
 }: HexBoardProps) {
   if (useCanvas) {
     return (
@@ -75,6 +82,7 @@ export function HexBoard({
       onCellClick={onCellClick}
       onCellHover={onCellHover}
       onCellLeave={onCellLeave}
+      focusRequest={focusRequest}
     />
   );
 }

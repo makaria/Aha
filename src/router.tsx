@@ -15,7 +15,10 @@ import { Home } from "@/pages/Home";
 
 function PageFallback() {
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-1 items-center justify-center py-16 text-sm text-ink-muted">
+    <div
+      role="status"
+      className="flex min-h-[calc(100dvh-8rem)] flex-1 items-center justify-center py-16 text-sm text-ink-muted"
+    >
       Loading game...
     </div>
   );

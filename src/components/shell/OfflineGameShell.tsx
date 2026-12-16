@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { SoundToggleButton } from "./SoundToggleButton";
+import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
+import { SoundToggleButton } from "../primitives/SoundToggleButton";
 
 export interface OfflineGameShellProps {
   title: string;
@@ -12,17 +13,25 @@ export interface OfflineGameShellProps {
 export function OfflineGameShell({ title, children }: OfflineGameShellProps) {
   return (
     <div className="flex min-h-screen flex-col">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
-          <span className="text-sm font-bold tracking-tight text-ink sm:text-base">
+          <h1 className="text-sm font-bold tracking-tight text-ink sm:text-base">
             Aha! <span className="font-medium text-ink-muted">/ {title}</span>
-          </span>
+          </h1>
           <SoundToggleButton />
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 py-4 sm:px-4 sm:py-5">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 py-4 focus:outline-none sm:px-4 sm:py-5"
+      >
         {children}
       </main>
+      <A11yAnnouncer />
     </div>
   );
 }

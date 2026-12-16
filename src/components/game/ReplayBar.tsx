@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib";
-import { Button } from "./Button";
+import { announce } from "@/lib/announcer";
+import { Button } from "../primitives/Button";
 import type { ReplayBarProps } from "./ReplayBar.types";
 
 /**
@@ -27,6 +28,15 @@ export function ReplayBar({
   const setPlaying = (nextPlaying: boolean) => {
     setPlayState({ key: replayKey, playing: nextPlaying });
   };
+
+  const lastAnnouncedRef = useRef(`${replayKey}:${cursor}`);
+  useEffect(() => {
+    const key = `${replayKey}:${cursor}`;
+    if (lastAnnouncedRef.current === key) return;
+    lastAnnouncedRef.current = key;
+    if (playing || totalMoves === 0) return;
+    announce(`Replay step ${cursor} of ${totalMoves}.`);
+  }, [cursor, totalMoves, replayKey, playing]);
 
   useEffect(() => {
     if (!playing) return;
@@ -63,7 +73,7 @@ export function ReplayBar({
       <div className="flex shrink-0 items-center gap-0.5">
         <Button
           variant="ghost"
-          className="max-sm:hidden px-1.5 py-1 text-xs"
+          className="max-sm:hidden min-h-8 min-w-8 px-1.5 py-1 text-xs"
           disabled={cursor === 0}
           onClick={() => {
             setPlaying(false);
@@ -77,7 +87,7 @@ export function ReplayBar({
         </Button>
         <Button
           variant="ghost"
-          className="min-h-9 min-w-9 px-1.5 py-1 text-xs sm:min-h-0 sm:min-w-0"
+          className="min-h-9 min-w-9 px-1.5 py-1 text-xs"
           disabled={cursor === 0}
           onClick={() => {
             setPlaying(false);
@@ -91,7 +101,7 @@ export function ReplayBar({
         </Button>
         <Button
           variant={playing ? "primary" : "secondary"}
-          className="min-h-9 min-w-9 px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2 sm:py-1.5"
+          className="min-h-9 min-w-9 px-2 py-1 text-xs sm:px-2 sm:py-1.5"
           disabled={!hasMoves}
           onClick={togglePlay}
           aria-label={playing ? "Pause replay" : "Play replay"}
@@ -114,12 +124,13 @@ export function ReplayBar({
         min={0}
         max={Math.max(1, totalMoves)}
         value={cursor}
+        aria-valuetext={`Step ${cursor} of ${totalMoves}`}
         disabled={!hasMoves}
         onChange={(e) => {
           setPlaying(false);
           onSeekStep(Number(e.target.value));
         }}
-        className="h-2 min-w-0 flex-1 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-6 min-w-0 flex-1 cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-50"
       />
 
       <span
@@ -134,7 +145,7 @@ export function ReplayBar({
       <div className="flex shrink-0 items-center gap-0.5">
         <Button
           variant="ghost"
-          className="min-h-9 min-w-9 px-1.5 py-1 text-xs sm:min-h-0 sm:min-w-0"
+          className="min-h-9 min-w-9 px-1.5 py-1 text-xs"
           disabled={cursor === totalMoves}
           onClick={() => {
             setPlaying(false);
@@ -148,7 +159,7 @@ export function ReplayBar({
         </Button>
         <Button
           variant="ghost"
-          className="max-sm:hidden px-1.5 py-1 text-xs"
+          className="max-sm:hidden min-h-8 min-w-8 px-1.5 py-1 text-xs"
           disabled={cursor === totalMoves}
           onClick={() => {
             setPlaying(false);

@@ -9,9 +9,12 @@ export function SolverMindPanel({ analysis }: SolverMindPanelProps) {
   if (!analysis || analysis.steps.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-3 text-xs shadow-xs">
+    <aside
+      aria-label="CSP Solver Mind inspector"
+      className="rounded-xl border border-line bg-surface p-3 text-xs shadow-xs"
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="font-semibold text-ink">CSP Solver Mind · 3-Stage Deduction</span>
+        <h3 className="font-semibold text-ink">CSP Solver Mind · 3-Stage Deduction</h3>
         <span className="font-mono text-[11px] text-ink-muted">
           {analysis.safeCells.size} safe · {analysis.mineCells.size} mine
           {analysis.interiorProbability !== null
@@ -45,6 +48,6 @@ export function SolverMindPanel({ analysis }: SolverMindPanelProps) {
           );
         })}
       </div>
-    </div>
+    </aside>
   );
 }

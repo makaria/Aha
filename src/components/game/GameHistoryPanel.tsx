@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib";
 
 export interface HistoryStatItem {
@@ -42,27 +42,53 @@ export function GameHistoryPanel({
   onClearAll,
 }: GameHistoryPanelProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const headingId = useId();
+  const confirmRef = useRef<HTMLButtonElement | null>(null);
+  const clearRef = useRef<HTMLButtonElement | null>(null);
+  const wasConfirmingRef = useRef(false);
+
+  useEffect(() => {
+    if (confirmingClear) {
+      confirmRef.current?.focus();
+    } else if (wasConfirmingRef.current) {
+      clearRef.current?.focus();
+    }
+    wasConfirmingRef.current = confirmingClear;
+  }, [confirmingClear]);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-subtle p-2.5 text-center">
+    <div
+      className="flex flex-col gap-3"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && confirmingClear) {
+          e.preventDefault();
+          e.stopPropagation();
+          setConfirmingClear(false);
+        }
+      }}
+    >
+      <dl className="grid grid-cols-4 gap-1.5 rounded-xl bg-subtle p-2.5 text-center">
         {stats.map((stat) => (
           <div key={stat.label}>
-            <div className="text-[10px] text-ink-muted">{stat.label}</div>
-            <div className={cn("font-mono text-sm font-bold", STAT_TONE[stat.tone ?? "default"])}>
+            <dt className="text-[10px] text-ink-muted">{stat.label}</dt>
+            <dd className={cn("font-mono text-sm font-bold", STAT_TONE[stat.tone ?? "default"])}>
               {stat.value}
-            </div>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       {/* Fixed h-8 header so toggling Confirm never shifts dialog height */}
       <div className="flex h-8 items-center justify-between gap-2 text-xs">
-        <span className="shrink-0 font-semibold tracking-wide text-ink-muted uppercase">
+        <h3
+          id={headingId}
+          className="shrink-0 font-semibold tracking-wide text-ink-muted uppercase"
+        >
           Recent Games
-        </span>
+        </h3>
         {items.length > 0 && !confirmingClear && (
           <button
+            ref={clearRef}
             type="button"
             onClick={() => setConfirmingClear(true)}
             className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-[11px] font-medium whitespace-nowrap text-ink-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -71,8 +97,13 @@ export function GameHistoryPanel({
           </button>
         )}
         {items.length > 0 && confirmingClear && (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div
+            role="group"
+            aria-label="Confirm clear history"
+            className="flex shrink-0 items-center gap-1.5"
+          >
             <button
+              ref={confirmRef}
               type="button"
               onClick={() => {
                 setConfirmingClear(false);
@@ -98,7 +129,7 @@ export function GameHistoryPanel({
           {emptyMessage}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1.5">
+        <ul aria-labelledby={headingId} className="flex flex-col gap-1.5">
           {items.map((item) => (
             <li key={item.id} className="min-w-0">
               <button

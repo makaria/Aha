@@ -165,7 +165,7 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     const offlinePath = path.resolve("dist/offline/lava-fountain.html");
     await page.goto(pathToFileURL(offlinePath).href);
-    await expect(page.getByRole("heading", { level: 1, name: "Lava Fountain" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /Lava Fountain/ })).toBeVisible();
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
     await page.getByTestId("totem-0-0").click();
 
@@ -352,7 +352,7 @@ test.describe("Lava Fountain E2E smoke", () => {
 
     // Win and click Share inside GameOverBanner -> also uses navigator.share
     await page.getByTestId("totem-1-1").click();
-    const banner = page.getByRole("status");
+    const banner = page.locator("[data-game-over-banner]");
     await expect(banner).toContainText("Totems Calmed!");
     await banner.getByRole("button", { name: "Share" }).click();
     await expect

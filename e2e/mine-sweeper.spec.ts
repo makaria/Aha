@@ -119,7 +119,7 @@ test.describe("Mine Sweeper E2E smoke", () => {
 
     const offlineUrl = pathToFileURL(path.resolve("dist/offline/mine-sweeper.html")).href;
     await page.goto(offlineUrl);
-    await expect(page.getByRole("heading", { level: 1, name: "Mine Sweeper" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: /Mine Sweeper/ })).toBeVisible();
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(81);
     await page.locator('[role="grid"] [data-cell-idx="40"]').click();
     await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
@@ -546,7 +546,7 @@ test.describe("Mine Sweeper E2E smoke", () => {
 
     await page.locator('[role="grid"] [data-cell-idx="12"]').click();
 
-    const banner = page.getByRole("status");
+    const banner = page.locator("[data-game-over-banner]");
     for (let i = 0; i < 16; i++) {
       if (await banner.isVisible()) break;
       await page.locator('[role="grid"] [role="gridcell"][aria-label$=", hidden"]').first().click();

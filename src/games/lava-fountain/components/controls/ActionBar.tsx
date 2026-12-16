@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, GameActionBar } from "@/components";
 import { useShare } from "@/hooks/useShare";
 import { cn } from "@/lib";
+import { announce } from "@/lib/announcer";
 import type { LavaFountainState, SolverResult } from "../../engine";
 import type { HintOverlayMode } from "../../hooks/useLavaFountainSession";
 
@@ -45,7 +46,12 @@ export function ActionBar({
   const [boardName, setBoardName] = useState("");
   const [justSaved, setJustSaved] = useState(false);
   const justSavedTimerRef = useRef<number | null>(null);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
+
+  useEffect(() => {
+    if (saveOpen) nameInputRef.current?.focus();
+  }, [saveOpen]);
 
   const boardIdentity = `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.dailyDate ?? ""}`;
   const [prevIdentity, setPrevIdentity] = useState(boardIdentity);
@@ -71,6 +77,12 @@ export function ActionBar({
   const canSavePlay =
     state.status === "won" ? state.initialBoard.some((cell) => cell === 1) : litCount > 0;
   const canSave = isForge ? canSaveForge : canSavePlay;
+  const forgeDisabledReason = solving
+    ? "Wait for the solvability check to finish."
+    : !solverResult?.solvable
+      ? "This board is unsolvable; add or remove fire totems first."
+      : "Add at least one fire totem first.";
+  const playSaveDisabledReason = "There is no dark totem to save on this board.";
 
   const openSaveForm = () => {
     setBoardName(suggestedSaveName);
@@ -84,6 +96,7 @@ export function ActionBar({
     onSaveForgedBoard(boardName);
     setSaveOpen(false);
     setJustSaved(true);
+    announce("Board saved.");
     if (justSavedTimerRef.current !== null) {
       window.clearTimeout(justSavedTimerRef.current);
     }
@@ -143,6 +156,7 @@ export function ActionBar({
                 variant="primary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 disabled={!canSaveForge}
+                title={!canSaveForge ? forgeDisabledReason : undefined}
                 onClick={onPlayFromForge}
               >
                 Play Board
@@ -151,6 +165,7 @@ export function ActionBar({
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 disabled={!canSaveForge}
+                title={!canSaveForge ? forgeDisabledReason : undefined}
                 onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
               >
                 {justSaved ? "Saved!" : "Save"}
@@ -186,6 +201,7 @@ export function ActionBar({
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 onClick={onReset}
                 title="Restart same puzzle (Shortcut: R)"
+                aria-keyshortcuts="R"
               >
                 Retry
               </Button>
@@ -200,9 +216,11 @@ export function ActionBar({
               {showHint && state.status !== "won" && (
                 <Button
                   variant={hintMode === "optimal" ? "primary" : "secondary"}
+                  aria-pressed={hintMode === "optimal"}
                   className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                   onClick={onCycleOptimalHint}
                   title="Cycle optimal GF(2) solutions (Shortcut: H)"
+                  aria-keyshortcuts="H"
                 >
                   {optimalLabel}
                 </Button>
@@ -212,7 +230,7 @@ export function ActionBar({
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 disabled={!canSavePlay}
                 onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-                title="Save current board to Forged Boards"
+                title={canSavePlay ? "Save current board to Forged Boards" : playSaveDisabledReason}
               >
                 {justSaved ? "Saved!" : "Save"}
               </Button>
@@ -242,6 +260,7 @@ export function ActionBar({
             className="flex flex-wrap items-center gap-2 border-t border-line pt-2"
           >
             <input
+              ref={nameInputRef}
               type="text"
               value={boardName}
               onChange={(e) => setBoardName(e.target.value)}

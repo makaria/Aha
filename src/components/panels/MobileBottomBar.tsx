@@ -5,6 +5,8 @@ export interface MobileBottomBarProps {
   historyCount: number;
   copied: boolean;
   activeSheet?: "settings" | "history" | null;
+  settingsControlsId?: string;
+  historyControlsId?: string;
   onShare: () => void;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
@@ -18,6 +20,8 @@ export function MobileBottomBar({
   historyCount,
   copied,
   activeSheet = null,
+  settingsControlsId,
+  historyControlsId,
   onShare,
   onOpenHistory,
   onOpenSettings,
@@ -39,7 +43,7 @@ export function MobileBottomBar({
       <button
         type="button"
         onClick={onShare}
-        className="flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium text-ink-secondary active:bg-subtle"
+        className="flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium text-ink-secondary active:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <svg
           aria-hidden="true"
@@ -55,10 +59,12 @@ export function MobileBottomBar({
       {storageAvailable && (
         <button
           type="button"
-          aria-pressed={historyActive}
+          aria-haspopup="dialog"
+          aria-expanded={historyActive}
+          aria-controls={historyControlsId}
           onClick={onOpenHistory}
           className={cn(
-            "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors",
+            "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
             historyActive ? "bg-brand-soft text-brand-ink" : "text-ink-secondary active:bg-subtle",
           )}
         >
@@ -80,10 +86,12 @@ export function MobileBottomBar({
 
       <button
         type="button"
-        aria-pressed={settingsActive}
+        aria-haspopup="dialog"
+        aria-expanded={settingsActive}
+        aria-controls={settingsControlsId}
         onClick={onOpenSettings}
         className={cn(
-          "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors",
+          "flex min-h-11 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
           settingsActive ? "bg-brand-soft text-brand-ink" : "text-ink-secondary active:bg-subtle",
         )}
       >

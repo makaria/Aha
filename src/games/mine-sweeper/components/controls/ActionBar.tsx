@@ -83,7 +83,12 @@ export function ActionBar({
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
               onClick={onRequestHint}
               disabled={isWin || isLose}
-              title="Highlight a logically deduced move (Shortcut: H)"
+              aria-keyshortcuts="H"
+              title={
+                isWin || isLose
+                  ? "Hint unavailable after the game ends"
+                  : "Highlight a logically deduced move (Shortcut: H)"
+              }
             >
               Hint
             </Button>

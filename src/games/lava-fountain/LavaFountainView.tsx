@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Button, GamePageFrame, SheetDialog } from "@/components";
+import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useShareMeta } from "@/hooks/useShareMeta";
@@ -161,6 +162,8 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     handlePlayFromForge,
     cycleOptimalHint,
     clearHistory,
+    announcement,
+    describeBoard,
   } = useLavaFountainSession({ urlAdapter });
 
   const getShareSummary = useCallback(() => {
@@ -175,10 +178,33 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     description: "Quell the Shaman's fiery totems with Water magic in this GF(2) Lights Out trial.",
   });
 
-  const liveAnnouncement =
-    state.status === "won" && state.mode !== "forge"
-      ? `All totems calmed in ${state.cursor} moves!`
-      : `${litCount} Fire totems remaining.`;
+  const [focusRequest, setFocusRequest] = useState<{ idx: number; nonce: number } | null>(null);
+  const requestFocus = useCallback((idx: number) => {
+    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
+
+  useGameShortcuts(
+    {
+      d: describeBoard,
+      j: () => {
+        const solution =
+          (hintMode === "optimal" ? activeOptimalSolution : null) ??
+          solverResult?.optimalSolution ??
+          null;
+        if (solution) {
+          const target = solution.findIndex((v) => v === 1);
+          if (target >= 0) {
+            if (hintMode !== "optimal") cycleOptimalHint();
+            requestFocus(target);
+            return;
+          }
+        }
+        const lit = state.board.findIndex((v) => v === 1);
+        if (lit >= 0) requestFocus(lit);
+      },
+    },
+    { enabled: prefs.keyboardShortcuts !== false },
+  );
 
   const isDaily = state.mode === "daily";
   const activeLevel = state.campaignId ? findCampaignLevel(state.campaignId) : undefined;
@@ -220,7 +246,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       storageAvailable={storageAvailable}
       historyCount={history.length}
       getShareSummary={getShareSummary}
-      liveAnnouncement={liveAnnouncement}
+      liveAnnouncement={announcement}
       topBar={{
         title: "Lava Fountain",
         standalone,
@@ -268,7 +294,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
               <span className="font-mono font-bold tracking-wider">
                 {String(litCount).padStart(2, "0")}
               </span>
-              <span className="text-[10px] tracking-wide opacity-75 uppercase">Fire</span>
+              <span className="text-[10px] tracking-wide uppercase">Fire</span>
             </div>
 
             {showStatusBadge ? (
@@ -288,12 +314,12 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             )}
 
             <div className="lf-rune-counter lf-water-counter flex items-center gap-1.5 rounded-lg px-2.5 py-1">
-              <span className="text-[10px] tracking-wide opacity-75 uppercase">Moves</span>
+              <span className="text-[10px] tracking-wide uppercase">Moves</span>
               <span className="font-mono font-bold tracking-wider">
                 {String(state.cursor).padStart(2, "0")}
               </span>
               {state.parMoves !== null && state.mode !== "forge" && (
-                <span className="font-mono text-[10px] opacity-75">/{state.parMoves}</span>
+                <span className="font-mono text-[10px]">/{state.parMoves}</span>
               )}
             </div>
           </div>
@@ -310,6 +336,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             showClickParity={prefs.showClickParity}
             replayHighlightIdx={replayHighlightIdx}
             onToggleCell={handleToggleCell}
+            focusRequest={focusRequest}
           />
         </div>
       }
@@ -326,6 +353,10 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
             {(state.elapsedMs / 1000).toFixed(1)}s
           </>
         ),
+        announcement:
+          state.mode !== "forge"
+            ? `All totems calmed in ${state.cursor} moves${isOptimal ? " with optimal par" : ""}!`
+            : undefined,
         getSharePayload: getShareSummary,
         primaryAction:
           state.mode === "campaign" && nextCampaignLevel

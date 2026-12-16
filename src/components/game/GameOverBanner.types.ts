@@ -13,6 +13,8 @@ export interface GameOverBannerProps {
   dismissKey: string;
   title: ReactNode;
   subtitle: ReactNode;
+  /** Plain-text win/loss sentence for the persistent live region. */
+  announcement?: string;
   getSharePayload: () => string | SharePayload;
   secondaryAction?: GameOverBannerAction;
   primaryAction: GameOverBannerAction;

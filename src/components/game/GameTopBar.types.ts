@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { SidebarTab } from "./DesktopSidebar";
+import type { SidebarTab } from "../panels/DesktopSidebar";
 
 export interface GameTopBarProps {
   title: string;

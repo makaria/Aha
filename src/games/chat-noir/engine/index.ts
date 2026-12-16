@@ -1,3 +1,4 @@
+export * from "./a11y";
 export {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,

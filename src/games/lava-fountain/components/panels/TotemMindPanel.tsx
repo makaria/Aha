@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { GameStatus, SolverResult, TotemBoardConfig } from "../../engine";
 import type { HintOverlayMode } from "../../hooks/useLavaFountainSession";
 
@@ -19,6 +20,7 @@ export function TotemMindPanel({
   onSelectHintMode,
 }: TotemMindPanelProps) {
   const total = config.rows * config.cols;
+  const disabledReasonId = useId();
 
   return (
     <aside
@@ -36,8 +38,10 @@ export function TotemMindPanel({
           <button
             type="button"
             disabled={status === "won"}
+            aria-pressed={hintMode === "optimal"}
+            aria-describedby={status === "won" ? disabledReasonId : undefined}
             onClick={() => onSelectHintMode(hintMode === "optimal" ? "off" : "optimal")}
-            className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 ${
               hintMode === "optimal"
                 ? "bg-brand text-white"
                 : "border border-line bg-subtle text-ink-secondary hover:text-ink"
@@ -45,11 +49,18 @@ export function TotemMindPanel({
           >
             Optimal GF(2)
           </button>
+          {status === "won" && (
+            <span id={disabledReasonId} className="sr-only">
+              Unavailable because the puzzle is already solved.
+            </span>
+          )}
         </div>
       </div>
 
       {solving ? (
-        <p className="mt-3 text-ink-muted">Solving over GF(2)...</p>
+        <p role="status" className="mt-3 text-ink-muted">
+          Solving over GF(2)...
+        </p>
       ) : solverResult ? (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-xl bg-subtle px-3 py-2">

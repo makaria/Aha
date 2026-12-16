@@ -29,6 +29,7 @@ import {
   searchEquals,
   seekStep,
   stateToSearch,
+  summarizeHexBoard,
   toIndex,
   traceCatThought,
   undoTurn,
@@ -159,14 +160,21 @@ export function useChatNoirSession({
     [stateRef, commitState, recordCompletedGame],
   );
 
-  const requestHint = useCallback(() => {
+  const requestHint = useCallback((): number | null => {
     const cur = stateRef.current;
     const hint = computeBoardHint(cur, field);
     setHintCellIdx(hint);
     if (hint !== null) {
       const coord = fromIndex(hint, cur.cols);
       setAnnouncement(`Hint: try blocking row ${coord.y + 1} column ${coord.x + 1}.`);
+    } else {
+      setAnnouncement("No hint available for this board.");
     }
+    return hint;
+  }, [stateRef, field]);
+
+  const describeBoard = useCallback(() => {
+    setAnnouncement(summarizeHexBoard(stateRef.current, field));
   }, [stateRef, field]);
 
   const startNewGame = useCallback(
@@ -264,6 +272,7 @@ export function useChatNoirSession({
     isDaily,
     playCell,
     requestHint,
+    describeBoard,
     startNewGame,
     selectDifficulty,
     selectGridSize,

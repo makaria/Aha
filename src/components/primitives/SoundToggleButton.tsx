@@ -8,10 +8,10 @@ export function SoundToggleButton() {
       type="button"
       onClick={toggleSound}
       aria-pressed={soundEnabled}
-      aria-label={soundEnabled ? "Mute sound effects" : "Enable sound effects"}
+      aria-label="Sound effects"
       title={soundEnabled ? "Sound: On (click to mute)" : "Sound: Off (click to enable)"}
       className={cn(
-        "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-0 sm:min-w-0",
+        "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         soundEnabled
           ? "border-brand-line bg-brand-soft text-brand-ink hover:opacity-90"
           : "border-line bg-surface text-ink-muted hover:bg-subtle hover:text-ink",

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib";
 import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 import type { GameUiSettingsSectionProps } from "./GameUiSettingsSection.types";
@@ -34,12 +35,18 @@ const UI_TOGGLE_OPTIONS: readonly UiToggleOption[] = [
     label: "Game Over Banner",
     description: "Show the floating win/loss banner over the board.",
   },
+  {
+    key: "keyboardShortcuts",
+    label: "Keyboard Shortcuts",
+    description: "Enable single-key shortcuts (R, H, F, N, U) outside text fields.",
+  },
 ];
 
 /**
  * Shared per-game Interface visibility toggles for hiding optional shell controls.
  */
 export function GameUiSettingsSection({ prefs, onUpdatePrefs }: GameUiSettingsSectionProps) {
+  const baseId = useId();
   return (
     <div className="border-t border-line pt-3">
       <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
@@ -48,23 +55,31 @@ export function GameUiSettingsSection({ prefs, onUpdatePrefs }: GameUiSettingsSe
       <div className="flex flex-col gap-1.5">
         {UI_TOGGLE_OPTIONS.map((opt) => {
           const enabled = prefs[opt.key];
+          const labelId = `${baseId}-label-${opt.key}`;
+          const descId = `${baseId}-desc-${opt.key}`;
           return (
             <button
               key={opt.key}
               type="button"
               role="switch"
               aria-checked={enabled}
+              aria-labelledby={labelId}
+              aria-describedby={descId}
               onClick={() => onUpdatePrefs({ [opt.key]: !enabled })}
               className={cn(
-                "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                "flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                 enabled
                   ? "border-brand-line bg-brand-soft/60"
                   : "border-line bg-surface hover:bg-subtle",
               )}
             >
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-ink">{opt.label}</div>
-                <div className="text-[11px] leading-snug text-ink-muted">{opt.description}</div>
+                <div id={labelId} className="text-xs font-semibold text-ink">
+                  {opt.label}
+                </div>
+                <div id={descId} className="text-[11px] leading-snug text-ink-muted">
+                  {opt.description}
+                </div>
               </div>
               <span
                 aria-hidden="true"

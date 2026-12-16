@@ -6,9 +6,9 @@ export function Footer() {
         href="https://github.com/makaria/Aha"
         target="_blank"
         rel="noreferrer"
-        className="font-medium text-brand-ink hover:underline"
+        className="rounded-sm font-medium text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        GitHub
+        GitHub <span className="sr-only">(opens in a new tab)</span>
       </a>
     </footer>
   );

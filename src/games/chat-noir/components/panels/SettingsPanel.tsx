@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
@@ -70,6 +70,7 @@ export function SettingsPanel({
   onSelectGridSize,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const baseId = useId();
   const [prevRows, setPrevRows] = useState(state.rows);
   const [customSize, setCustomSize] = useState(String(state.rows));
   if (state.rows !== prevRows) {
@@ -86,9 +87,9 @@ export function SettingsPanel({
     <div className="flex flex-col gap-4">
       {/* Difficulty + Algorithm Explanation */}
       <div>
-        <div className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Difficulty & AI Algorithm
-        </div>
+        <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+          Difficulty &amp; AI Algorithm
+        </h3>
         <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Difficulty">
           {AI_STRATEGY_LIST.map((strategy) => (
             <button
@@ -120,10 +121,10 @@ export function SettingsPanel({
 
       {/* Grid Size */}
       <div className="border-t border-line pt-3">
-        <div className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Grid Size ({state.rows}×{state.cols})
-        </div>
-        <div className="flex flex-wrap gap-1.5">
+        </h3>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Grid size presets">
           {GRID_PRESETS.map((size) => (
             <button
               key={size}
@@ -156,6 +157,7 @@ export function SettingsPanel({
           <input
             aria-label="Custom grid size"
             type="number"
+            inputMode="numeric"
             min={MIN_GRID_SIZE}
             max={MAX_GRID_SIZE}
             value={customSize}
@@ -170,18 +172,22 @@ export function SettingsPanel({
 
       {/* Inspector */}
       <div className="border-t border-line pt-3">
-        <div className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+        <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Inspector
-        </div>
+        </h3>
         <div className="flex flex-col gap-1.5">
           {INSPECTOR_OPTIONS.filter((opt) => !opt.svgOnly || !useCanvas).map((opt) => {
             const enabled = config[opt.key];
+            const labelId = `${baseId}-label-${opt.key}`;
+            const descId = `${baseId}-desc-${opt.key}`;
             return (
               <button
                 key={opt.key}
                 type="button"
                 role="switch"
                 aria-checked={enabled}
+                aria-labelledby={labelId}
+                aria-describedby={descId}
                 onClick={() => onUpdateConfig({ [opt.key]: !enabled })}
                 className={cn(
                   "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
@@ -191,8 +197,12 @@ export function SettingsPanel({
                 )}
               >
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-ink">{opt.label}</div>
-                  <div className="text-[11px] leading-snug text-ink-muted">{opt.description}</div>
+                  <div id={labelId} className="text-xs font-semibold text-ink">
+                    {opt.label}
+                  </div>
+                  <div id={descId} className="text-[11px] leading-snug text-ink-muted">
+                    {opt.description}
+                  </div>
                 </div>
                 <span
                   aria-hidden="true"

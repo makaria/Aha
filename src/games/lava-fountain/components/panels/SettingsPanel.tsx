@@ -68,13 +68,14 @@ export function SettingsPanel({
       {/* Grid Size */}
       <section>
         <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Board Size</h3>
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Board size">
           {PRESETS.map((p) => {
             const active = activePreset === p.id;
             return (
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectPreset(p.id, activeRows, activeCols)}
                 className={`min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
@@ -97,6 +98,7 @@ export function SettingsPanel({
               Rows
               <input
                 type="number"
+                inputMode="numeric"
                 min={2}
                 max={16}
                 value={rowsDraft}
@@ -108,6 +110,7 @@ export function SettingsPanel({
               Cols
               <input
                 type="number"
+                inputMode="numeric"
                 min={2}
                 max={16}
                 value={colsDraft}
@@ -127,13 +130,18 @@ export function SettingsPanel({
         <h3 className="text-xs font-semibold tracking-wide text-ink-muted uppercase">
           Totem Topology
         </h3>
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div
+          className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3"
+          role="group"
+          aria-label="Totem topology"
+        >
           {TOPOLOGIES.map((t) => {
             const active = activeTopology === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => onSelectTopology(t.id, activeWrap)}
                 className={`flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
                   active
@@ -157,6 +165,7 @@ export function SettingsPanel({
           </div>
           <input
             type="checkbox"
+            aria-label="Toroidal Wrap-Around"
             checked={activeWrap}
             onChange={(e) => onSelectTopology(activeTopology, e.target.checked)}
             className="size-4 accent-brand"
@@ -179,6 +188,7 @@ export function SettingsPanel({
             </div>
             <input
               type="checkbox"
+              aria-label="Totem Mind (GF(2) Inspector)"
               checked={prefs.showTotemMind}
               onChange={(e) => onTogglePref({ showTotemMind: e.target.checked })}
               className="size-4 accent-brand"
@@ -194,6 +204,7 @@ export function SettingsPanel({
             </div>
             <input
               type="checkbox"
+              aria-label="Hover Footprint Preview"
               checked={prefs.showHoverFootprint}
               onChange={(e) => onTogglePref({ showHoverFootprint: e.target.checked })}
               className="size-4 accent-brand"
@@ -209,6 +220,7 @@ export function SettingsPanel({
             </div>
             <input
               type="checkbox"
+              aria-label="Show Click Parity Dots"
               checked={prefs.showClickParity}
               onChange={(e) => onTogglePref({ showClickParity: e.target.checked })}
               className="size-4 accent-brand"

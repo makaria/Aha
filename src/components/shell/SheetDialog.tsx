@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "@/lib";
-import { Button } from "./Button";
+import { Button } from "../primitives/Button";
 
 export interface SheetDialogProps {
   open: boolean;
+  id?: string;
   title: string;
   onClose: () => void;
   children: ReactNode;
@@ -32,6 +33,7 @@ function isPointerOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boo
  */
 export function SheetDialog({
   open,
+  id,
   title,
   onClose,
   children,
@@ -79,6 +81,7 @@ export function SheetDialog({
   return (
     <dialog
       ref={dialogRef}
+      id={id}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
       onClose={() => {
@@ -95,14 +98,17 @@ export function SheetDialog({
           <h2 id={titleId} className="text-base font-bold text-ink">
             {title}
           </h2>
-          <Button variant="ghost" className="px-2 py-1 text-xs" onClick={onClose}>
+          <Button variant="ghost" className="min-h-9 px-2.5 py-1 text-xs" onClick={onClose}>
             Close
           </Button>
         </div>
         <div
           key={open ? "open" : "closed"}
           data-sheet-scroll=""
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] sm:pb-5"
+          role="region"
+          aria-labelledby={titleId}
+          tabIndex={0}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:pb-5"
         >
           {open ? children : null}
         </div>
