@@ -28,6 +28,8 @@ export type {
   GamePageGuideConfig,
   GamePageTopBarConfig,
 } from "./game/GamePageFrame.types";
+export { GameSettingSwitch } from "./game/GameSettingSwitch";
+export type { GameSettingSwitchProps } from "./game/GameSettingSwitch.types";
 export { GameTopBar } from "./game/GameTopBar";
 export type { GameTopBarProps } from "./game/GameTopBar.types";
 export { GameUiSettingsSection } from "./game/GameUiSettingsSection";

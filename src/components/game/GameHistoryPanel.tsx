@@ -12,6 +12,8 @@ export interface HistoryListItem {
   title: string;
   subtitle: string;
   actionLabel: string;
+  /** Renders a non-interactive row (e.g. legacy entries that cannot be replayed). */
+  disabled?: boolean;
 }
 
 export interface GameHistoryPanelProps {
@@ -130,25 +132,46 @@ export function GameHistoryPanel({
         </p>
       ) : (
         <ul aria-labelledby={headingId} className="flex flex-col gap-1.5">
-          {items.map((item) => (
-            <li key={item.id} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => onSelectItem(item.id)}
-                className="flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-line bg-subtle px-3 py-2 text-left text-xs transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
+          {items.map((item) => {
+            const rowClassName =
+              "flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-subtle px-3 py-2 text-left text-xs";
+            const rowBody = (
+              <>
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold text-ink">{item.title}</div>
                   <div className="truncate font-mono text-[11px] text-ink-muted">
                     {item.subtitle}
                   </div>
                 </div>
-                <span className="shrink-0 text-[11px] font-semibold text-brand-ink">
+                <span
+                  className={cn(
+                    "shrink-0 text-[11px] font-semibold",
+                    item.disabled ? "text-ink-muted" : "text-brand-ink",
+                  )}
+                >
                   {item.actionLabel}
                 </span>
-              </button>
-            </li>
-          ))}
+              </>
+            );
+            return (
+              <li key={item.id} className="min-w-0">
+                {item.disabled ? (
+                  <div className={cn(rowClassName, "opacity-70")}>{rowBody}</div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSelectItem(item.id)}
+                    className={cn(
+                      rowClassName,
+                      "cursor-pointer transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                    )}
+                  >
+                    {rowBody}
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

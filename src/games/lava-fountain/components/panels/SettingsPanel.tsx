@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, GameUiSettingsSection } from "@/components";
+import { Button, GameSettingSwitch, GameUiSettingsSection } from "@/components";
 import type {
   GridPreset,
   LavaFountainPreferences,
@@ -156,21 +156,13 @@ export function SettingsPanel({
           })}
         </div>
 
-        <label className="mt-3 flex cursor-pointer items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2.5">
-          <div>
-            <div className="text-xs font-semibold text-ink">Toroidal Wrap-Around</div>
-            <div className="text-[11px] text-ink-muted">
-              Edges wrap to the opposite side of the board
-            </div>
-          </div>
-          <input
-            type="checkbox"
-            aria-label="Toroidal Wrap-Around"
-            checked={activeWrap}
-            onChange={(e) => onSelectTopology(activeTopology, e.target.checked)}
-            className="size-4 accent-brand"
-          />
-        </label>
+        <GameSettingSwitch
+          className="mt-3"
+          label="Toroidal Wrap-Around"
+          description="Edges wrap to the opposite side of the board"
+          checked={activeWrap}
+          onChange={(next) => onSelectTopology(activeTopology, next)}
+        />
       </section>
 
       {/* Inspector & Helpers */}
@@ -179,53 +171,24 @@ export function SettingsPanel({
           Shamanic Aids
         </h3>
         <div className="mt-2 flex flex-col gap-2">
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2.5">
-            <div>
-              <div className="text-xs font-semibold text-ink">Totem Mind (GF(2) Inspector)</div>
-              <div className="text-[11px] text-ink-muted">
-                Show matrix rank, nullity &amp; optimal GF(2) moves
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              aria-label="Totem Mind (GF(2) Inspector)"
-              checked={prefs.showTotemMind}
-              onChange={(e) => onTogglePref({ showTotemMind: e.target.checked })}
-              className="size-4 accent-brand"
-            />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2.5">
-            <div>
-              <div className="text-xs font-semibold text-ink">Hover Footprint Preview</div>
-              <div className="text-[11px] text-ink-muted">
-                Highlight linked neighbor totems on hover
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              aria-label="Hover Footprint Preview"
-              checked={prefs.showHoverFootprint}
-              onChange={(e) => onTogglePref({ showHoverFootprint: e.target.checked })}
-              className="size-4 accent-brand"
-            />
-          </label>
-
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2.5">
-            <div>
-              <div className="text-xs font-semibold text-ink">Show Click Parity Dots</div>
-              <div className="text-[11px] text-ink-muted">
-                Mark totems pressed an odd number of times
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              aria-label="Show Click Parity Dots"
-              checked={prefs.showClickParity}
-              onChange={(e) => onTogglePref({ showClickParity: e.target.checked })}
-              className="size-4 accent-brand"
-            />
-          </label>
+          <GameSettingSwitch
+            label="Totem Mind (GF(2) Inspector)"
+            description="Show matrix rank, nullity & optimal GF(2) moves"
+            checked={prefs.showTotemMind}
+            onChange={(next) => onTogglePref({ showTotemMind: next })}
+          />
+          <GameSettingSwitch
+            label="Hover Footprint Preview"
+            description="Highlight linked neighbor totems on hover"
+            checked={prefs.showHoverFootprint}
+            onChange={(next) => onTogglePref({ showHoverFootprint: next })}
+          />
+          <GameSettingSwitch
+            label="Show Click Parity Dots"
+            description="Mark totems pressed an odd number of times"
+            checked={prefs.showClickParity}
+            onChange={(next) => onTogglePref({ showClickParity: next })}
+          />
         </div>
       </section>
 

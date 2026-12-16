@@ -1,5 +1,5 @@
-import { useId, useState, type FormEvent } from "react";
-import { Button, GameUiSettingsSection } from "@/components";
+import { useState, type FormEvent } from "react";
+import { Button, GameSettingSwitch, GameUiSettingsSection } from "@/components";
 import { cn } from "@/lib";
 import {
   AI_STRATEGIES,
@@ -71,7 +71,6 @@ export function SettingsPanel({
   onSelectGridSize,
   onUpdateConfig,
 }: SettingsPanelProps) {
-  const baseId = useId();
   const dimsKey = `${state.rows}x${state.cols}`;
   const isPresetBoard = state.rows === state.cols && GRID_PRESETS.includes(state.rows);
   const [prevDimsKey, setPrevDimsKey] = useState(dimsKey);
@@ -213,51 +212,15 @@ export function SettingsPanel({
           Inspector
         </h3>
         <div className="flex flex-col gap-1.5">
-          {INSPECTOR_OPTIONS.filter((opt) => !opt.svgOnly || !useCanvas).map((opt) => {
-            const enabled = config[opt.key];
-            const labelId = `${baseId}-label-${opt.key}`;
-            const descId = `${baseId}-desc-${opt.key}`;
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                role="switch"
-                aria-checked={enabled}
-                aria-labelledby={labelId}
-                aria-describedby={descId}
-                onClick={() => onUpdateConfig({ [opt.key]: !enabled })}
-                className={cn(
-                  "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-                  enabled
-                    ? "border-brand-line bg-brand-soft/60"
-                    : "border-line bg-surface hover:bg-subtle",
-                )}
-              >
-                <div className="min-w-0">
-                  <div id={labelId} className="text-xs font-semibold text-ink">
-                    {opt.label}
-                  </div>
-                  <div id={descId} className="text-[11px] leading-snug text-ink-muted">
-                    {opt.description}
-                  </div>
-                </div>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
-                    enabled ? "bg-brand" : "bg-line-strong",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform",
-                      enabled ? "translate-x-4.5" : "translate-x-0.5",
-                    )}
-                  />
-                </span>
-              </button>
-            );
-          })}
+          {INSPECTOR_OPTIONS.filter((opt) => !opt.svgOnly || !useCanvas).map((opt) => (
+            <GameSettingSwitch
+              key={opt.key}
+              label={opt.label}
+              description={opt.description}
+              checked={config[opt.key]}
+              onChange={(next) => onUpdateConfig({ [opt.key]: next })}
+            />
+          ))}
         </div>
         {useCanvas && (
           <p className="mt-2 text-[11px] text-ink-muted">
