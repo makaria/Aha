@@ -94,11 +94,15 @@ export function SheetDialog({
       )}
     >
       <div className="flex max-h-[85dvh] flex-col">
-        <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
           <h2 id={titleId} className="text-base font-bold text-ink">
             {title}
           </h2>
-          <Button variant="ghost" className="min-h-9 px-2.5 py-1 text-xs" onClick={onClose}>
+          <Button
+            variant="ghost"
+            className="min-h-9 shrink-0 px-2.5 py-1 text-xs"
+            onClick={onClose}
+          >
             Close
           </Button>
         </div>
