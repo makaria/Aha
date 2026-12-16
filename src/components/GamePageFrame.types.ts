@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { SharePayload } from "@/hooks/useShare";
+import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 import type { GameOverBannerProps } from "./GameOverBanner.types";
 import type { GameTopBarProps } from "./GameTopBar.types";
 import type { ReplayBarProps } from "./ReplayBar.types";
@@ -28,6 +29,8 @@ export interface GamePageFrameProps {
   dataGame: string;
   /** Set to `false` for centered single-column layouts without `DesktopSidebar`, keeping `MobileBottomBar` visible on desktop. */
   desktopSidebar?: boolean;
+  uiPrefs?: Partial<GameUiPreferences>;
+  seedLabel?: string;
   storageAvailable: boolean;
   historyCount: number;
   getShareSummary: () => string | SharePayload;

@@ -1,8 +1,9 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
+import { DEFAULT_GAME_UI_PREFS, type GameUiPreferences } from "@/lib/gameUiPrefs";
 import { DEFAULT_GRID_SIZE } from "./game";
 import type { ChatNoirState, Difficulty } from "./types";
 
-export interface ChatNoirConfig {
+export interface ChatNoirConfig extends GameUiPreferences {
   difficulty: Difficulty;
   rows: number;
   cols: number;
@@ -37,6 +38,7 @@ export const DEFAULT_CHAT_NOIR_CONFIG: ChatNoirConfig = {
   showWhatIf: false,
   showMindSteps: false,
   showCoords: false,
+  ...DEFAULT_GAME_UI_PREFS,
 };
 
 export const chatNoirPersistence = createGamePersistence<

@@ -11,6 +11,8 @@ export interface PersistenceAdapter<TConfig, THistory, TState> {
   isAvailable: () => Promise<boolean>;
   loadConfig: () => Promise<TConfig>;
   saveConfig: (config: TConfig) => Promise<void>;
+  loadActiveSession: () => Promise<unknown | null>;
+  saveActiveSession: (snapshot: unknown | null) => Promise<void>;
   loadHistory: (limit?: number) => Promise<THistory[]>;
   recordGame: (state: TState) => Promise<THistory | null>;
   clearHistory: () => Promise<void>;
@@ -57,6 +59,7 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
   spec: GamePersistenceSpec<TConfig, TPayload, TState>,
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
   const { gameId, configKey, defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
+  const sessionKey = `${gameId}:active-session`;
 
   return {
     isAvailable: isIdbAvailable,
@@ -67,6 +70,12 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
     },
     async saveConfig(config: TConfig): Promise<void> {
       await idbSetConfig(configKey, config);
+    },
+    async loadActiveSession(): Promise<unknown | null> {
+      return idbGetConfig<unknown>(sessionKey);
+    },
+    async saveActiveSession(snapshot: unknown | null): Promise<void> {
+      await idbSetConfig(sessionKey, snapshot);
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
@@ -100,6 +109,7 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
   const { defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
   let config = defaultConfig;
+  let activeSession: unknown | null = null;
   let history: Array<TPayload & { id: number; playedAt: number }> = [];
   let nextId = 1;
 
@@ -112,6 +122,12 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
     },
     async saveConfig(next: TConfig): Promise<void> {
       config = next;
+    },
+    async loadActiveSession(): Promise<unknown | null> {
+      return activeSession;
+    },
+    async saveActiveSession(snapshot: unknown | null): Promise<void> {
+      activeSession = snapshot;
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,

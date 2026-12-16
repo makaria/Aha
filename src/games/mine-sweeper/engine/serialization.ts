@@ -25,6 +25,10 @@ export function hasSearchParams(search: MineSweeperSearch): boolean {
   );
 }
 
+export function hasReplayParams(search: MineSweeperSearch): boolean {
+  return search.g !== undefined || search.t !== undefined || search.f !== undefined;
+}
+
 export function searchEquals(a: MineSweeperSearch, b: MineSweeperSearch): boolean {
   return (
     a.p === b.p &&
@@ -45,10 +49,7 @@ export function stateToSearch(
 ): MineSweeperSearch {
   const shouldEncodeReplay =
     state.moves.length > 0 &&
-    (options?.includeReplay === true ||
-      state.status === "win" ||
-      state.status === "lose" ||
-      state.cursor < state.moves.length);
+    (options?.includeReplay === true || state.cursor < state.moves.length);
 
   if (shouldEncodeReplay) {
     const encoded = encodeMineSweeperReplay(state);
@@ -73,9 +74,6 @@ export function stateToSearch(
   }
   if (!state.noGuess) {
     out.ng = 0;
-  }
-  if (state.firstClickIdx >= 0) {
-    out.f = state.firstClickIdx;
   }
   return out;
 }

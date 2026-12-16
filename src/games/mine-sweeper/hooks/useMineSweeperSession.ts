@@ -13,6 +13,7 @@ import {
   detectPreset,
   gameFromSearch,
   getDailySeed,
+  hasReplayParams,
   hasSearchParams,
   isDailyState,
   mineSweeperPersistence,
@@ -71,6 +72,7 @@ export function useMineSweeperSession({
     persistence,
     defaultConfig: DEFAULT_MINE_SWEEPER_CONFIG,
     hasSearchParams,
+    hasReplayParams,
     searchEquals,
     stateToSearch,
     gameFromSearch,
@@ -83,6 +85,7 @@ export function useMineSweeperSession({
         noGuess: cfg.noGuess,
       }),
     canHydrateState: (cur) => cur.status === "ready" && cur.clicks === 0,
+    isInProgress: (s) => s.moves.length > 0 && s.status === "playing",
     onExternalSync: () => {
       setActiveHint(null);
       setReplayMode(false);
@@ -145,12 +148,7 @@ export function useMineSweeperSession({
       setActiveHint(null);
       setReplayMode(false);
       const next = finalizeIfEnded(cur, rawNext);
-      const syncUrl =
-        wasReviewing ||
-        (kind === "reveal"
-          ? !cur.generated || next.status !== "playing"
-          : next.status !== "playing");
-      commitState(next, syncUrl);
+      commitState(next, wasReviewing);
 
       if (getSoundEnabled()) {
         if (next.status === "win") playWinSound();

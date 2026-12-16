@@ -7,17 +7,15 @@ import {
   createForgeGame,
   createGameFromSavedBoard,
   playFromForge,
-  redoMove,
   resetSamePuzzle,
   resizeForgeBoard,
   seekStep,
   solveLightsOutGF2,
   toggleTotem,
-  undoMove,
 } from "../index";
 
 describe("Lava Fountain game lifecycle", () => {
-  it("supports undo, redo, reset, daily determinism, campaign levels, and forge", () => {
+  it("supports reset, replay seek, daily determinism, campaign levels, and forge", () => {
     const dailyA = createDailyGame("2026-12-10");
     const dailyB = createDailyGame("2026-12-10");
     expect(dailyA.initialBoard).toEqual(dailyB.initialBoard);
@@ -26,14 +24,6 @@ describe("Lava Fountain game lifecycle", () => {
     const afterMove = toggleTotem(dailyA, 12);
     expect(afterMove.moves).toHaveLength(1);
     expect(afterMove.status).toBe("playing");
-
-    const undone = undoMove(afterMove);
-    expect(undone.board).toEqual(dailyA.board);
-    expect(undone.cursor).toBe(0);
-    expect(undone.moves).toHaveLength(1);
-
-    const redone = redoMove(undone);
-    expect(redone.board).toEqual(afterMove.board);
 
     const reset = resetSamePuzzle(afterMove);
     expect(reset.board).toEqual(dailyA.initialBoard);
@@ -81,11 +71,10 @@ describe("Lava Fountain game lifecycle", () => {
     expect(loadedSaved.parMoves).toBe(1);
     expect(loadedSaved.initialBoard).toEqual(played.initialBoard);
 
-    // undoMove must be blocked once the puzzle is won, while seekStep can scrub freely
+    // seekStep can scrub freely even after win
     const ember = createCampaignGame("spark-3x3");
     const wonEmber = toggleTotem(ember, 4, 1000);
     expect(wonEmber.status).toBe("won");
-    expect(undoMove(wonEmber)).toBe(wonEmber);
 
     const scrubbedZero = seekStep(wonEmber, 0);
     expect(scrubbedZero.cursor).toBe(0);

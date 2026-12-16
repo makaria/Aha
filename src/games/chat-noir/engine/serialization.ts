@@ -63,7 +63,10 @@ export function decodeMoves(encoded: string, totalCells: number): number[] {
   }
 }
 
-export function stateToSearch(state: ChatNoirState): ChatNoirSearch {
+export function stateToSearch(
+  state: ChatNoirState,
+  options?: { includeReplay?: boolean },
+): ChatNoirSearch {
   const search: ChatNoirSearch = {
     d: state.difficulty,
     s: state.seed,
@@ -72,13 +75,20 @@ export function stateToSearch(state: ChatNoirState): ChatNoirSearch {
     search.r = state.rows;
     search.c = state.cols;
   }
-  if (state.moves.length > 0) {
+  const shouldEncodeReplay =
+    state.moves.length > 0 &&
+    (options?.includeReplay === true || state.cursor < state.moves.length);
+  if (shouldEncodeReplay) {
     search.m = encodeMoves(state.moves, state.rows * state.cols);
-  }
-  if (state.cursor < state.moves.length) {
-    search.t = state.cursor;
+    if (state.cursor < state.moves.length) {
+      search.t = state.cursor;
+    }
   }
   return search;
+}
+
+export function hasReplayParams(search: ChatNoirSearch): boolean {
+  return search.m !== undefined || search.t !== undefined;
 }
 
 export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
@@ -170,7 +180,11 @@ function buildMiniEmojiGrid(state: ChatNoirState): string {
 const SEARCH_PARAM_KEYS = ["d", "s", "r", "c", "m", "t"] as const;
 
 export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string): string {
-  return buildSearchUrl(currentHref, stateToSearch(state), SEARCH_PARAM_KEYS);
+  return buildSearchUrl(
+    currentHref,
+    stateToSearch(state, { includeReplay: true }),
+    SEARCH_PARAM_KEYS,
+  );
 }
 
 export function formatShareSummary(state: ChatNoirState, shareUrl: string): string {

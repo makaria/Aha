@@ -20,8 +20,8 @@ export function GuideDialog() {
           </li>
           <li>
             <strong>Pressing twice cancels out:</strong> Every clean solution presses each totem 0
-            or 1 times. Enable <strong>Show Click Parity Dots</strong> in Settings to spot and undo
-            redundant clicks.
+            or 1 times. Enable <strong>Show Click Parity Dots</strong> in Settings to spot and
+            cancel redundant clicks.
           </li>
         </ul>
       </section>
@@ -57,9 +57,8 @@ export function GuideDialog() {
         <h3 className="font-semibold text-ink">Shortcuts &amp; Tools</h3>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
           <li>
-            <strong>Z / Y</strong>: Undo / Redo &nbsp;·&nbsp; <strong>H</strong>: Cycle Optimal
-            GF(2) Hint &nbsp;·&nbsp; <strong>R</strong>: Retry &nbsp;·&nbsp; <strong>N</strong>: New
-            Game
+            <strong>H</strong>: Cycle Optimal GF(2) Hint &nbsp;·&nbsp; <strong>R</strong>: Retry
+            &nbsp;·&nbsp; <strong>N</strong>: New Game
           </li>
           <li>
             <strong>Forge &amp; Save / Boards</strong>: Click <strong>Forge</strong> or{" "}

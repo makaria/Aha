@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button } from "@/components";
+import { Button, GameUiSettingsSection } from "@/components";
 import type {
   GridPreset,
   LavaFountainPreferences,
@@ -216,6 +216,8 @@ export function SettingsPanel({
           </label>
         </div>
       </section>
+
+      <GameUiSettingsSection prefs={prefs} onUpdatePrefs={onTogglePref} />
     </div>
   );
 }

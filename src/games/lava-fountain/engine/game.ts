@@ -366,57 +366,6 @@ export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainS
   };
 }
 
-export function undoMove(state: LavaFountainState): LavaFountainState {
-  if (state.mode === "forge" || state.status === "won" || state.cursor === 0) return state;
-  const nextCursor = state.cursor - 1;
-  const lastMove = state.moves[nextCursor];
-  const nextBoard = state.board.slice();
-  applyToggleInPlace(nextBoard, lastMove.index, state.config);
-
-  const nextParity = state.clickedParity.slice();
-  nextParity[lastMove.index] ^= 1;
-
-  return {
-    ...state,
-    board: nextBoard,
-    clickedParity: nextParity,
-    cursor: nextCursor,
-    status: nextCursor === 0 ? "ready" : "playing",
-    finishedAt: null,
-  };
-}
-
-export function redoMove(state: LavaFountainState, now = Date.now()): LavaFountainState {
-  if (state.mode === "forge" || state.cursor >= state.moves.length) return state;
-  const nextMove = state.moves[state.cursor];
-  const nextBoard = state.board.slice();
-  applyToggleInPlace(nextBoard, nextMove.index, state.config);
-
-  const nextParity = state.clickedParity.slice();
-  nextParity[nextMove.index] ^= 1;
-
-  const nextCursor = state.cursor + 1;
-  const startedAt = state.startedAt ?? now;
-  const won = isBoardSolved(nextBoard);
-  const finishedAt = won ? (state.finishedAt ?? now) : null;
-  const elapsedMs = won
-    ? state.finishedAt !== null
-      ? state.elapsedMs
-      : Math.max(0, now - startedAt)
-    : state.elapsedMs;
-
-  return {
-    ...state,
-    board: nextBoard,
-    clickedParity: nextParity,
-    cursor: nextCursor,
-    status: won ? "won" : "playing",
-    startedAt,
-    finishedAt,
-    elapsedMs,
-  };
-}
-
 /**
  * Scrubs to any step `0..state.moves.length` from `state.initialBoard`.
  */

@@ -1,3 +1,5 @@
+import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
+
 export type PresetId = "beginner" | "intermediate" | "expert" | "custom";
 
 export type GameStatus = "ready" | "playing" | "win" | "lose";
@@ -80,7 +82,7 @@ export interface CachedMineBoard {
   threeBv: number;
 }
 
-export interface MineSweeperConfig {
+export interface MineSweeperConfig extends GameUiPreferences {
   preset: PresetId;
   rows: number;
   cols: number;

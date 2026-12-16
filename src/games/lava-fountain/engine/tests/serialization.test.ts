@@ -5,6 +5,7 @@ import {
   createForgeGame,
   decodeBoardHex,
   decodeMoves,
+  DEFAULT_LAVA_FOUNTAIN_PREFS,
   encodeBoardHex,
   encodeMoves,
   gameFromConfig,
@@ -61,6 +62,7 @@ describe("Lava Fountain serialization & URL codec", () => {
 
   it("builds a fresh game from saved prefs via gameFromConfig", () => {
     const state = gameFromConfig({
+      ...DEFAULT_LAVA_FOUNTAIN_PREFS,
       preset: "custom",
       customRows: 4,
       customCols: 6,
@@ -107,7 +109,8 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(randomRt.board).toEqual(scrubbedRandom.board);
 
     const daily = toggleTotem(createDailyGame("2026-12-10"), 6);
-    const dailyRt = gameFromSearch(stateToSearch(daily));
+    expect(stateToSearch(daily).mv).toBeUndefined();
+    const dailyRt = gameFromSearch(stateToSearch(daily, { includeReplay: true }));
     expect(dailyRt.mode).toBe("daily");
     expect(dailyRt.cursor).toBe(1);
     expect(dailyRt.board).toEqual(daily.board);

@@ -116,6 +116,10 @@ export function hasSearchParams(search: LavaFountainSearchParams): boolean {
   );
 }
 
+export function hasReplayParams(search: LavaFountainSearchParams): boolean {
+  return search.mv !== undefined || search.step !== undefined;
+}
+
 export function searchEquals(a: LavaFountainSearchParams, b: LavaFountainSearchParams): boolean {
   return (
     a.m === b.m &&
@@ -133,7 +137,10 @@ export function searchEquals(a: LavaFountainSearchParams, b: LavaFountainSearchP
   );
 }
 
-export function stateToSearch(state: LavaFountainState): LavaFountainSearchParams {
+export function stateToSearch(
+  state: LavaFountainState,
+  options?: { includeReplay?: boolean },
+): LavaFountainSearchParams {
   const search: LavaFountainSearchParams = {
     m: state.mode,
     p: state.preset,
@@ -157,7 +164,12 @@ export function stateToSearch(state: LavaFountainState): LavaFountainSearchParam
   } else if (state.mode === "forge") {
     search.b = encodeBoardHex(state.board);
   }
-  if (state.mode !== "forge" && state.moves.length > 0 && state.moves.length <= MAX_URL_MOVES) {
+  const shouldEncodeReplay =
+    state.mode !== "forge" &&
+    state.moves.length > 0 &&
+    state.moves.length <= MAX_URL_MOVES &&
+    (options?.includeReplay === true || state.cursor < state.moves.length);
+  if (shouldEncodeReplay) {
     search.mv = encodeMoves(state.moves);
     if (state.cursor < state.moves.length) {
       search.step = state.cursor;
@@ -182,7 +194,11 @@ const SEARCH_PARAM_KEYS = [
 ] as const;
 
 export function buildLavaFountainShareUrl(state: LavaFountainState, currentHref: string): string {
-  return buildSearchUrl(currentHref, stateToSearch(state), SEARCH_PARAM_KEYS);
+  return buildSearchUrl(
+    currentHref,
+    stateToSearch(state, { includeReplay: true }),
+    SEARCH_PARAM_KEYS,
+  );
 }
 
 function buildBaseStateFromSearch(

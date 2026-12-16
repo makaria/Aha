@@ -34,8 +34,15 @@ test.describe("Cross-game unified skeleton consistency", () => {
 
         await expect(topBar).toBeVisible();
         await expect(actionBar).toBeVisible();
-        await expect(replayBar).toBeVisible();
         await expect(bottomBar).toBeVisible();
+
+        if ((await replayBar.count()) === 0) {
+          await bottomBar.getByRole("button", { name: "Settings" }).click();
+          await page.getByRole("switch", { name: /Replay Bar/ }).click();
+          await page.keyboard.press("Escape");
+          await page.waitForTimeout(150);
+        }
+        await expect(replayBar).toBeVisible();
 
         const [tw, aw, rw, bw] = await Promise.all([
           topBar.evaluate((el) => el.getBoundingClientRect().width),
@@ -72,18 +79,13 @@ test.describe("Cross-game unified skeleton consistency", () => {
     for (const route of GAMES) {
       await page.goto(route);
       await expect(page.locator("aside")).toBeHidden();
+      await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
 
-      const [aw, rw] = await Promise.all([
-        page
-          .locator('[data-game-slot="action-bar"]')
-          .evaluate((el) => el.getBoundingClientRect().width),
-        page
-          .locator('[data-game-slot="replay-bar"]')
-          .evaluate((el) => el.getBoundingClientRect().width),
-      ]);
+      const aw = await page
+        .locator('[data-game-slot="action-bar"]')
+        .evaluate((el) => el.getBoundingClientRect().width);
 
       expect(aw).toBeLessThanOrEqual(768);
-      expect(Math.abs(rw - aw)).toBeLessThanOrEqual(1);
       actionWidths.push(aw);
 
       if (route === "Mine-Sweeper") {
@@ -107,6 +109,259 @@ test.describe("Cross-game unified skeleton consistency", () => {
 
     expect(Math.abs(actionWidths[0] - actionWidths[1])).toBeLessThanOrEqual(1);
     expect(Math.abs(actionWidths[1] - actionWidths[2])).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  });
+
+  for (const vp of [
+    { name: "Mobile (375x812)", width: 375, height: 812 },
+    { name: "Small Tablet (640x800)", width: 640, height: 800 },
+    { name: "iPad (768x1024)", width: 768, height: 1024 },
+  ]) {
+    test(`keeps GameTopBar single-line with zero overflow at ${vp.name}`, async ({ page }) => {
+      const errors = trackRuntimeErrors(page);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+
+      for (const route of GAMES) {
+        await page.goto(route);
+        const topBar = page.locator('[data-game-slot="top-bar"]');
+        await expect(topBar).toBeVisible();
+
+        const metrics = await topBar.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const buttons = Array.from(el.querySelectorAll("button")).filter(
+            (b) => b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().height > 0,
+          );
+          const tops = buttons.map((b) => b.getBoundingClientRect().top);
+          return {
+            height: rect.height,
+            maxTopSpread: tops.length > 0 ? Math.max(...tops) - Math.min(...tops) : 0,
+            overflow: document.documentElement.scrollWidth - window.innerWidth,
+          };
+        });
+
+        expect(metrics.height).toBeLessThanOrEqual(48);
+        expect(metrics.maxTopSpread).toBeLessThanOrEqual(4);
+        expect(metrics.overflow).toBeLessThanOrEqual(0);
+
+        if (vp.width === 375) {
+          await expect(topBar.getByRole("button", { name: "Daily" }).locator("span")).toBeHidden();
+          await expect(
+            topBar.getByRole("button", { name: "New Game", exact: true }).locator("span"),
+          ).toBeHidden();
+        }
+        if (route === "Mine-Sweeper") {
+          await expect(topBar.getByText("Beginner")).toHaveCount(0);
+        }
+      }
+
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("shows seedLabel in Settings instead of GameTopBar", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    await page.goto("Mine-Sweeper?p=beginner&s=123456");
+    const topBar = page.locator('[data-game-slot="top-bar"]');
+    await expect(topBar.getByText("#123456")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    await expect(dialog.getByText("Current Board")).toBeVisible();
+    await expect(dialog.getByText("#123456")).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("persists per-game Interface visibility settings independently and suppresses GameOverBanner", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+    // Defaults: Hint Button and Replay Bar start hidden; Daily and Action Bar are visible
+    const topBar = page.locator('[data-game-slot="top-bar"]');
+    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
+    await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Hint/ })).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+
+    await topBar.getByRole("button", { name: "Settings" }).click();
+    const sidebar = page.locator("aside");
+    await expect(sidebar).toBeVisible();
+
+    await expect(sidebar.getByRole("switch", { name: /Daily Button/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(sidebar.getByRole("switch", { name: /Action Bar/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await expect(sidebar.getByRole("switch", { name: /Replay Bar/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await expect(sidebar.getByRole("switch", { name: /Game Over Banner/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    // Toggle all 5: Daily OFF, Hint ON, Replay ON, Game Over Banner OFF, Action Bar OFF
+    for (const label of [
+      "Daily Button",
+      "Hint Button",
+      "Replay Bar",
+      "Game Over Banner",
+      "Action Bar",
+    ]) {
+      await sidebar.getByRole("switch", { name: new RegExp(label) }).click();
+    }
+
+    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="action-bar"]')).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
+
+    // Allow queued IndexedDB config writes to commit before reloading
+    await page.waitForTimeout(200);
+
+    // Reload and verify persistence + Game Over Banner suppression on win
+    await page.reload();
+    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="action-bar"]')).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
+
+    await page.getByTestId("totem-1-1").click();
+    await expect(page.getByRole("status")).toHaveCount(0);
+
+    // Turning Action Bar back on reveals Hint Button (once puzzle is not won)
+    await topBar.getByRole("button", { name: "Settings" }).click();
+    await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByRole("button", { name: /^Hint/ })).toBeVisible();
+
+    // Settings are per-game: Mine Sweeper still has defaults (Daily & Action Bar visible; Hint & Replay hidden)
+    await page.goto("Mine-Sweeper");
+    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
+    await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("keeps live play URLs move-free and restores active sessions locally across reload for all 3 games", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // 1. Chat Noir
+    await page.goto("Chat-Noir");
+    await page.locator('svg [role="gridcell"][aria-label*=", open,"]').first().click();
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Moves: 1");
+    await expect(page).not.toHaveURL(/[?&]m=/);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Moves: 1");
+    await page.getByRole("button", { name: "New Game", exact: true }).click();
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Moves: 0");
+
+    // 2. Mine Sweeper
+    await page.goto("Mine-Sweeper");
+    await page.locator('[role="grid"] [data-cell-idx="40"]').click();
+    await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
+      "aria-label",
+      /empty/,
+    );
+    await expect(page).not.toHaveURL(/[?&][fg]=/);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
+      "aria-label",
+      /empty/,
+    );
+    await page.getByRole("button", { name: "New Game", exact: true }).click();
+    await expect(page.locator('[role="grid"] [data-cell-idx="40"]')).toHaveAttribute(
+      "aria-label",
+      /hidden/,
+    );
+
+    // 3. Lava Fountain
+    await page.goto("Lava-Fountain");
+    const totem = page.getByTestId("totem-2-2");
+    const initialState = await totem.getAttribute("data-state");
+    await totem.click();
+    await expect(totem).toHaveAttribute("data-state", initialState === "fire" ? "water" : "fire");
+    await expect(page).not.toHaveURL(/[?&]mv=/);
+    await page.waitForTimeout(200);
+    await page.reload();
+    await expect(totem).toHaveAttribute("data-state", initialState === "fire" ? "water" : "fire");
+    await page.getByRole("button", { name: "New Game", exact: true }).click();
+    await expect(page.locator(".lf-water-counter")).toContainText("00");
+
+    expect(errors).toEqual([]);
+  });
+
+  test("locks DesktopSidebar Settings and History height to board height with internal scroll", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    for (const route of ["Chat-Noir", "Lava-Fountain"] as const) {
+      await page.goto(route);
+      const topBar = page.locator('[data-game-slot="top-bar"]');
+      const boardStage = page.locator('[data-game-slot="board-stage"]');
+      await expect(boardStage).toBeVisible();
+
+      const before = await page.evaluate(() => ({
+        pageHeight: document.documentElement.scrollHeight,
+        boardHeight: document
+          .querySelector('[data-game-slot="board-stage"]')!
+          .getBoundingClientRect().height,
+      }));
+
+      // Open Settings: sidebar matches board height, scrolls internally, and does not change page height
+      await topBar.getByRole("button", { name: "Settings" }).click();
+      const sidebar = page.locator("aside");
+      await expect(sidebar).toBeVisible();
+
+      const settingsMetrics = await page.evaluate(() => {
+        const aside = document.querySelector("aside")!;
+        const scroller = aside.querySelector("[data-sidebar-scroll]")!;
+        return {
+          asideHeight: aside.getBoundingClientRect().height,
+          pageHeight: document.documentElement.scrollHeight,
+          overflowY: getComputedStyle(scroller).overflowY,
+          scrollHeight: scroller.scrollHeight,
+          clientHeight: scroller.clientHeight,
+        };
+      });
+
+      expect(Math.abs(settingsMetrics.asideHeight - before.boardHeight)).toBeLessThanOrEqual(1);
+      expect(Math.abs(settingsMetrics.pageHeight - before.pageHeight)).toBeLessThanOrEqual(1);
+      expect(settingsMetrics.overflowY).toBe("auto");
+      expect(settingsMetrics.scrollHeight).toBeGreaterThan(settingsMetrics.clientHeight);
+
+      // Switch to History: sidebar still matches board height and page height stays unchanged
+      await topBar.getByRole("button", { name: /^History/ }).click();
+      const historyMetrics = await page.evaluate(() => ({
+        asideHeight: document.querySelector("aside")!.getBoundingClientRect().height,
+        pageHeight: document.documentElement.scrollHeight,
+      }));
+
+      expect(Math.abs(historyMetrics.asideHeight - before.boardHeight)).toBeLessThanOrEqual(1);
+      expect(Math.abs(historyMetrics.pageHeight - before.pageHeight)).toBeLessThanOrEqual(1);
+    }
+
     expect(errors).toEqual([]);
   });
 });

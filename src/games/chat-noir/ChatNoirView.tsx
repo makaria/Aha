@@ -104,6 +104,8 @@ export function ChatNoirView({
   return (
     <GamePageFrame
       dataGame="chat-noir"
+      uiPrefs={config}
+      seedLabel={`#${state.seed}${session.isDaily ? " · Daily" : ""}`}
       storageAvailable={session.storageAvailable}
       historyCount={session.history.length}
       getShareSummary={getShareSummary}
@@ -118,12 +120,11 @@ export function ChatNoirView({
         onStartDaily: session.startDaily,
         newGameTitle: "Start a new random board (Shortcut: R)",
         onNewGame: handleNewGame,
-        seedLabel: `#${state.seed}${session.isDaily ? " · Daily" : ""}`,
         badges: (
           <>
             <span
               className={cn(
-                "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-semibold",
+                "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold",
                 DIFFICULTY_BADGE_TONE[state.difficulty],
               )}
               title={`Difficulty: ${difficultyLabel} (${AI_STRATEGIES[state.difficulty].algorithmName})`}
@@ -132,12 +133,12 @@ export function ChatNoirView({
             </span>
             <span
               className={cn(
-                "inline-flex items-center truncate rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
+                "inline-flex min-w-0 items-center truncate rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
                 statusBadge.tone,
               )}
             >
-              <span className="sm:hidden">{statusBadge.shortText}</span>
-              <span className="hidden sm:inline">{statusBadge.text}</span>
+              <span className="md:hidden">{statusBadge.shortText}</span>
+              <span className="hidden md:inline">{statusBadge.text}</span>
             </span>
           </>
         ),
@@ -158,7 +159,7 @@ export function ChatNoirView({
           dagCells={session.dagCells}
           thoughtTrace={useCanvas ? null : session.thoughtTrace}
           mindPhase={mindPhase}
-          hintCellIdx={session.hintCellIdx}
+          hintCellIdx={config.showHintButton ? session.hintCellIdx : null}
           onCellClick={session.playCell}
         />
       }
@@ -185,6 +186,7 @@ export function ChatNoirView({
           totalMoves={state.moves.length}
           status={state.status}
           canHint={state.status === "playing"}
+          showHint={config.showHintButton}
           onUndo={session.undo}
           onHint={session.requestHint}
           getShareText={getShareText}

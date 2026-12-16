@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import { shallowEqualConfig, shouldHydrateGameFromConfig } from "./useGameSession";
+import {
+  shallowEqualConfig,
+  shouldHydrateGameFromConfig,
+  shouldRestoreActiveSession,
+} from "./useGameSession";
 
 describe("shallowEqualConfig", () => {
   it("returns true for equal flat config objects", () => {
@@ -84,6 +88,62 @@ describe("shouldHydrateGameFromConfig", () => {
         prevConfig: baseConfig,
         nextConfig: changedConfig,
         canHydrateState: false,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("shouldRestoreActiveSession", () => {
+  const eq = (a: { s?: number }, b: { s?: number }) => a.s === b.s;
+
+  it("restores on bare route when hydratable and no user commit or replay params", () => {
+    expect(
+      shouldRestoreActiveSession({
+        hasInitialUrlParams: false,
+        hasInitialReplayParams: false,
+        userCommittedState: false,
+        canHydrateState: true,
+        initialBoardIdentity: { s: 1 },
+        savedBoardIdentity: { s: 2 },
+        searchEquals: eq,
+      }),
+    ).toBe(true);
+  });
+
+  it("restores on URL with matching board identity, but skips when board identity differs or replay params exist", () => {
+    expect(
+      shouldRestoreActiveSession({
+        hasInitialUrlParams: true,
+        hasInitialReplayParams: false,
+        userCommittedState: false,
+        canHydrateState: true,
+        initialBoardIdentity: { s: 42 },
+        savedBoardIdentity: { s: 42 },
+        searchEquals: eq,
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldRestoreActiveSession({
+        hasInitialUrlParams: true,
+        hasInitialReplayParams: false,
+        userCommittedState: false,
+        canHydrateState: true,
+        initialBoardIdentity: { s: 99 },
+        savedBoardIdentity: { s: 42 },
+        searchEquals: eq,
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldRestoreActiveSession({
+        hasInitialUrlParams: true,
+        hasInitialReplayParams: true,
+        userCommittedState: false,
+        canHydrateState: true,
+        initialBoardIdentity: { s: 42 },
+        savedBoardIdentity: { s: 42 },
+        searchEquals: eq,
       }),
     ).toBe(false);
   });

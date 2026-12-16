@@ -13,13 +13,12 @@ export interface ActionBarProps {
   solverResult: SolverResult | null;
   solving: boolean;
   suggestedSaveName: string;
+  showHint?: boolean;
   onEnterEdit: () => void;
   onExitEdit: () => void;
   onPlayFromForge: () => void;
   onSaveForgedBoard: (name: string) => void;
   onReset: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onCycleOptimalHint: () => void;
   getShareSummary: () => string;
 }
@@ -32,13 +31,12 @@ export function ActionBar({
   solverResult,
   solving,
   suggestedSaveName,
+  showHint = true,
   onEnterEdit,
   onExitEdit,
   onPlayFromForge,
   onSaveForgedBoard,
   onReset,
-  onUndo,
-  onRedo,
   onCycleOptimalHint,
   getShareSummary,
 }: ActionBarProps) {
@@ -182,36 +180,16 @@ export function ActionBar({
               </span>
             </>
           ) : (
-            <>
+            state.moves.length > 0 && (
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={state.cursor === 0 || state.status === "won"}
-                onClick={onUndo}
-                title="Undo last move (Shortcut: Z)"
+                onClick={onReset}
+                title="Restart same puzzle (Shortcut: R)"
               >
-                Undo
+                Retry
               </Button>
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={state.cursor >= state.moves.length}
-                onClick={onRedo}
-                title="Redo move (Shortcut: Y)"
-              >
-                Redo
-              </Button>
-              {state.moves.length > 0 && (
-                <Button
-                  variant="secondary"
-                  className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                  onClick={onReset}
-                  title="Restart same puzzle (Shortcut: R)"
-                >
-                  Retry
-                </Button>
-              )}
-            </>
+            )
           )}
         </>
       }
@@ -219,7 +197,7 @@ export function ActionBar({
         <>
           {!isForge && (
             <>
-              {state.status !== "won" && (
+              {showHint && state.status !== "won" && (
                 <Button
                   variant={hintMode === "optimal" ? "primary" : "secondary"}
                   className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"

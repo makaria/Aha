@@ -36,7 +36,10 @@ describe("Mine Sweeper game lifecycle & serialization", () => {
     expect(retried.seed).toBe(lost.seed);
     expect(retried.firstClickIdx).toBe(lost.firstClickIdx);
 
-    const search = stateToSearch(retried);
+    const liveSearch = stateToSearch(retried);
+    expect(liveSearch.f).toBeUndefined();
+
+    const search = stateToSearch(retried, { includeReplay: true });
     const restored = gameFromSearch(search);
     expect(restored.seed).toBe(retried.seed);
     expect(restored.firstClickIdx).toBe(retried.firstClickIdx);

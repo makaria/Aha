@@ -195,10 +195,11 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
   it("keeps live stateToSearch minimal while buildMineSweeperShareUrl shares mid-game and scrubbed replays", () => {
     let state = createMineSweeperGame({ preset: "beginner", seed: 123456, noGuess: true });
     state = revealCell(state, toIndex(4, 4, 9));
-    // Live first click keeps minimal { s, p, f }
+    // Live first click keeps minimal { s, p } without ?f=
     const liveSearch = stateToSearch(state);
     expect(liveSearch.g).toBeUndefined();
-    expect(liveSearch.f).toBe(toIndex(4, 4, 9));
+    expect(liveSearch.f).toBeUndefined();
+    expect(gameFromSearch({ p: "beginner", s: 123456, f: 40 }).firstClickIdx).toBe(40);
 
     state = playAutoMoves(state, 5);
     expect(state.status).toBe("playing");
