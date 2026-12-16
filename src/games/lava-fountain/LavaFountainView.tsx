@@ -210,6 +210,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       : state.status === "won"
         ? `Win · ${state.cursor}m`
         : `${litCount} Fire · ${state.cursor}m`;
+  const showStatusBadge = state.mode === "forge" || state.status === "won";
 
   return (
     <GamePageFrame
@@ -231,22 +232,9 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         newGameTitle: "Start a fresh random board (Shortcut: N)",
         onNewGame: () => startNewRandomGame(),
         badges: (
-          <>
-            <span className="inline-flex min-w-0 items-center truncate rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
-              {configLabel}
-            </span>
-            {(state.mode === "forge" || state.status === "won") && (
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
-                  statusTone,
-                )}
-              >
-                <span className="lg:hidden">{statusShort}</span>
-                <span className="hidden lg:inline">{statusText}</span>
-              </span>
-            )}
-          </>
+          <span className="inline-flex min-w-0 items-center truncate rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
+            {configLabel}
+          </span>
         ),
         extraActions: (
           <LavaFountainBoardsButton
@@ -283,9 +271,21 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
               <span className="text-[10px] tracking-wide opacity-75 uppercase">Fire</span>
             </div>
 
-            <div className="lf-shrine-title hidden text-[11px] font-semibold tracking-widest uppercase sm:block">
-              {state.mode === "forge" ? "Totem Forge" : "Maelstrom Shrine"}
-            </div>
+            {showStatusBadge ? (
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold sm:px-2.5",
+                  statusTone,
+                )}
+              >
+                <span className="sm:hidden">{statusShort}</span>
+                <span className="hidden sm:inline">{statusText}</span>
+              </span>
+            ) : (
+              <div className="lf-shrine-title hidden text-[11px] font-semibold tracking-widest uppercase sm:block">
+                Maelstrom Shrine
+              </div>
+            )}
 
             <div className="lf-rune-counter lf-water-counter flex items-center gap-1.5 rounded-lg px-2.5 py-1">
               <span className="text-[10px] tracking-wide opacity-75 uppercase">Moves</span>

@@ -103,6 +103,11 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.getByTestId("totem-1-1").click();
     await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
 
+    // Game-over status renders inside the board rune header between the Fire and Moves counters
+    const altar = page.locator(".lf-altar");
+    await expect(altar).toContainText("Calmed in 1m");
+    await expect(altar.locator(".lf-shrine-title")).toHaveCount(0);
+
     // Forge IV. Molten Core, save it, then load & delete from Forged Boards tab
     await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
     await boardsDialog.getByRole("button", { name: "Forge IV. Molten Core" }).click();
@@ -178,8 +183,20 @@ test.describe("Lava Fountain E2E smoke", () => {
       { width: 768, height: 1024 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto("Lava-Fountain");
-      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+      await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
+      await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
+
+      // Win the trial: the game-over status pill renders in the board rune header and
+      // the topbar board-size badge must not truncate.
+      await page.getByTestId("totem-1-1").click();
+      await expect(page.getByText(/Totems Calmed!/)).toBeVisible();
+      await expect(page.locator(".lf-altar")).toContainText(/Win · 1m|Calmed in 1m/);
+      const badgeTruncated = await page
+        .locator('[data-game-slot="top-bar"] span.truncate')
+        .first()
+        .evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(badgeTruncated).toBe(false);
+
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
