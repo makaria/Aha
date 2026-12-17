@@ -164,21 +164,28 @@ export function GameHistoryPanel({
                     {item.subtitle}
                   </div>
                 </div>
-                <span
-                  className={cn(
-                    "shrink-0 text-[11px] font-semibold",
-                    item.disabled ? "text-ink-muted" : "text-brand-ink",
-                  )}
-                >
-                  {item.actionLabel}
-                </span>
+                {!isConfirming && (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-semibold",
+                      item.disabled ? "text-ink-muted" : "text-brand-ink",
+                    )}
+                  >
+                    {item.actionLabel}
+                  </span>
+                )}
               </>
             );
             return (
               <li key={item.id} className="min-w-0">
                 <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-subtle px-3 py-2 text-xs">
-                  {item.disabled ? (
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-2 opacity-70">
+                  {item.disabled || isConfirming ? (
+                    <div
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center justify-between gap-2",
+                        item.disabled && "opacity-70",
+                      )}
+                    >
                       {rowBody}
                     </div>
                   ) : (
