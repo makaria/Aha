@@ -1,4 +1,4 @@
-import { idbDeleteConfig, idbGetConfig, idbSetConfig } from "./idb";
+import { idbGetConfig, idbSetConfig } from "./idb";
 import type { StorageLike } from "./localStore.types";
 
 /**
@@ -28,9 +28,8 @@ function resolveLocalStorage(explicit?: StorageLike): StorageLike | null {
 
 /**
  * localStorage-backed KeyValueStore (JSON-encoded values) for small settings such as the PWA
- * update flags. Falls back to an in-memory map when storage is missing/blocked, and reads through
- * to a legacy IndexedDB `config` record once when the localStorage key is absent (migrating it
- * and deleting the old record). Complex collections (forged boards) stay on `idbKeyValueStore`.
+ * update flags. Falls back to an in-memory map when storage is missing/blocked. Complex
+ * collections (forged boards) stay on `idbKeyValueStore`.
  */
 export function createLocalStorageKeyValueStore(storage?: StorageLike): KeyValueStore {
   const resolved = resolveLocalStorage(storage);
@@ -64,24 +63,12 @@ export function createLocalStorageKeyValueStore(storage?: StorageLike): KeyValue
   return {
     async get<T>(key: string): Promise<T | null> {
       const raw = readRaw(key);
-      if (raw !== null) {
-        try {
-          return JSON.parse(raw) as T;
-        } catch {
-          return null;
-        }
-      }
-      if (typeof window === "undefined") return null;
-
-      const legacy = await idbGetConfig<T>(key);
-      if (legacy === null || legacy === undefined) return null;
+      if (raw === null) return null;
       try {
-        writeRaw(key, JSON.stringify(legacy));
+        return JSON.parse(raw) as T;
       } catch {
-        return legacy;
+        return null;
       }
-      await idbDeleteConfig(key);
-      return legacy;
     },
     async set<T>(key: string, value: T): Promise<void> {
       try {

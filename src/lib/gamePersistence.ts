@@ -70,7 +70,6 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
     defaultValue: defaultConfig,
     parse: (raw) =>
       isPlainRecord(raw) ? { ...defaultConfig, ...(raw as Partial<TConfig>) } : defaultConfig,
-    legacyIdbKey: configKey,
   });
 
   return {

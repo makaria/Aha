@@ -1,5 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { resetIdbCacheForTests } from "./idb";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createLocalStore, type StorageLike } from "./localStore";
 
 let keyCounter = 0;
@@ -38,68 +37,7 @@ function createThrowingStorage(): StorageLike {
   };
 }
 
-function stubFakeIndexedDb(stored: Map<string, unknown>): { openCount: () => number } {
-  let opens = 0;
-  vi.stubGlobal("indexedDB", {
-    open: () => {
-      opens += 1;
-      const db = {
-        objectStoreNames: { contains: () => true },
-        onclose: null,
-        onversionchange: null,
-        close: () => {},
-        transaction: () => {
-          const tx = {
-            oncomplete: null as (() => void) | null,
-            onerror: null as (() => void) | null,
-            onabort: null as (() => void) | null,
-            objectStore: () => ({
-              get: (key: string) => {
-                const req = {
-                  result: stored.has(key) ? { key, value: stored.get(key) } : undefined,
-                  onsuccess: null as (() => void) | null,
-                  onerror: null as (() => void) | null,
-                };
-                queueMicrotask(() => req.onsuccess?.());
-                return req;
-              },
-              put: (rec: { key: string; value: unknown }) => {
-                stored.set(rec.key, rec.value);
-                queueMicrotask(() => tx.oncomplete?.());
-              },
-              delete: (key: string) => {
-                stored.delete(key);
-                queueMicrotask(() => tx.oncomplete?.());
-              },
-            }),
-          };
-          return tx;
-        },
-      };
-      const req = {
-        result: db,
-        onupgradeneeded: null as (() => void) | null,
-        onsuccess: null as (() => void) | null,
-        onerror: null as (() => void) | null,
-        onblocked: null as (() => void) | null,
-      };
-      queueMicrotask(() => req.onsuccess?.());
-      return req;
-    },
-  });
-  return { openCount: () => opens };
-}
-
-async function flushAsync(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 describe("createLocalStore", () => {
-  afterEach(() => {
-    resetIdbCacheForTests();
-    vi.unstubAllGlobals();
-  });
-
   it("reads JSON values synchronously and falls back to the default when absent", () => {
     const storage = createFakeStorage();
     const store = createLocalStore<number>({
@@ -196,101 +134,5 @@ describe("createLocalStore", () => {
     expect(store.getSnapshot()).toBe("a");
     store.set("b");
     expect(store.getSnapshot()).toBe("b");
-  });
-
-  it("migrates a legacy IndexedDB record once, then deletes it", async () => {
-    const legacyKey = "legacy:config";
-    const stored = new Map<string, unknown>([[legacyKey, { level: 2 }]]);
-    stubFakeIndexedDb(stored);
-    vi.stubGlobal("window", {});
-
-    const key = nextKey();
-    const storage = createFakeStorage();
-    const store = createLocalStore<{ level: number }>({
-      key,
-      defaultValue: { level: 1 },
-      parse: (raw) => ({ level: (raw as { level?: number }).level ?? 1 }),
-      legacyIdbKey: legacyKey,
-      storage,
-    });
-
-    const listener = vi.fn();
-    expect(store.getSnapshot()).toEqual({ level: 1 });
-    store.subscribe(listener);
-    await flushAsync();
-
-    expect(storage.data.get(key)).toBe(JSON.stringify({ level: 2 }));
-    expect(store.getSnapshot()).toEqual({ level: 2 });
-    expect(listener).toHaveBeenCalled();
-    expect(stored.has(legacyKey)).toBe(false);
-  });
-
-  it("skips legacy migration when the user already changed the value", async () => {
-    const legacyKey = "legacy:user-first";
-    const stored = new Map<string, unknown>([[legacyKey, 2]]);
-    stubFakeIndexedDb(stored);
-    vi.stubGlobal("window", {});
-
-    const key = nextKey();
-    const storage = createFakeStorage();
-    const store = createLocalStore<number>({
-      key,
-      defaultValue: 1,
-      legacyIdbKey: legacyKey,
-      storage,
-    });
-
-    store.set(5);
-    await flushAsync();
-
-    expect(store.getSnapshot()).toBe(5);
-    expect(storage.data.get(key)).toBe(JSON.stringify(5));
-    expect(stored.get(legacyKey)).toBe(2);
-  });
-
-  it("skips legacy migration when a localStorage value already exists", async () => {
-    const legacyKey = "legacy:storage-wins";
-    const stored = new Map<string, unknown>([[legacyKey, 2]]);
-    stubFakeIndexedDb(stored);
-    vi.stubGlobal("window", {});
-
-    const key = nextKey();
-    const storage = createFakeStorage({ [key]: JSON.stringify(9) });
-    const store = createLocalStore<number>({
-      key,
-      defaultValue: 1,
-      legacyIdbKey: legacyKey,
-      storage,
-    });
-
-    expect(store.getSnapshot()).toBe(9);
-    store.subscribe(() => {});
-    await flushAsync();
-
-    expect(store.getSnapshot()).toBe(9);
-    expect(storage.data.get(key)).toBe(JSON.stringify(9));
-    expect(stored.get(legacyKey)).toBe(2);
-  });
-
-  it("never touches IndexedDB migration without a window (SSR)", async () => {
-    const legacyKey = "legacy:ssr";
-    const stored = new Map<string, unknown>([[legacyKey, 2]]);
-    const fakeIndexedDb = stubFakeIndexedDb(stored);
-
-    const key = nextKey();
-    const storage = createFakeStorage();
-    const store = createLocalStore<number>({
-      key,
-      defaultValue: 1,
-      legacyIdbKey: legacyKey,
-      storage,
-    });
-
-    expect(store.getSnapshot()).toBe(1);
-    store.subscribe(() => {});
-    await flushAsync();
-
-    expect(fakeIndexedDb.openCount()).toBe(0);
-    expect(storage.data.has(key)).toBe(false);
   });
 });

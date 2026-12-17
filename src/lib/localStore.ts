@@ -1,4 +1,3 @@
-import { idbDeleteConfig, idbGetConfig } from "./idb";
 import type { LocalStore, LocalStoreOptions, StorageLike } from "./localStore.types";
 
 export type { LocalStore, LocalStoreOptions, StorageLike };
@@ -48,20 +47,17 @@ function writeRaw(storage: StorageLike | null, key: string, value: string): void
 
 /**
  * Synchronously readable single-value store backed by localStorage (JSON-encoded), with an
- * in-memory fallback when storage is blocked and a one-time migration from a legacy
- * IndexedDB `config` record. Usable outside React via `getSnapshot`/`set` and inside React
- * via `useLocalStore`.
+ * in-memory fallback when storage is blocked. Usable outside React via `getSnapshot`/`set`
+ * and inside React via `useLocalStore`.
  */
 export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T> {
-  const { key, defaultValue, legacyIdbKey } = options;
+  const { key, defaultValue } = options;
   const parse = options.parse ?? ((raw: unknown) => raw as T);
   const storage = resolveStorage(options.storage);
   const listeners = new Set<() => void>();
 
   let loaded = false;
   let cached: T = defaultValue;
-  let userOverridden = false;
-  let migrationStarted = false;
 
   function notify(): void {
     for (const listener of listeners) listener();
@@ -88,37 +84,10 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
     return parsed === undefined ? defaultValue : parsed;
   }
 
-  function migrateLegacy(): void {
-    if (!legacyIdbKey || migrationStarted) return;
-    if (typeof window === "undefined") return;
-    migrationStarted = true;
-    const legacyKey = legacyIdbKey;
-    void (async () => {
-      const legacy = await idbGetConfig<unknown>(legacyKey);
-      if (legacy === null || legacy === undefined) return;
-      if (userOverridden) return;
-      if (readRaw(storage, key) !== null) return;
-      const parsed = parseValue(legacy);
-      if (parsed === undefined) return;
-      let encoded: string;
-      try {
-        encoded = JSON.stringify(parsed);
-      } catch {
-        return;
-      }
-      writeRaw(storage, key, encoded);
-      cached = parsed;
-      loaded = true;
-      notify();
-      await idbDeleteConfig(legacyKey);
-    })();
-  }
-
   function ensureLoaded(): void {
     if (loaded) return;
     loaded = true;
     cached = loadFromStorage();
-    migrateLegacy();
   }
 
   return {
@@ -136,7 +105,6 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
       };
     },
     set(next: T | ((prev: T) => T)): void {
-      userOverridden = true;
       ensureLoaded();
       const value = typeof next === "function" ? (next as (prev: T) => T)(cached) : next;
       if (Object.is(value, cached)) return;
