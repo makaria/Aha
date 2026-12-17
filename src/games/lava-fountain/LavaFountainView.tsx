@@ -412,7 +412,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
                 label: t("game.lavaFountain.banner.nextTrial"),
                 onClick: () => startMode("campaign", nextCampaignLevel.id),
               }
-            : { label: t("app.topBar.newGame"), onClick: () => startNewRandomGame() },
+            : { label: t("app.gameOver.newGame"), onClick: () => startNewRandomGame() },
       }}
       actionBar={
         <ActionBar

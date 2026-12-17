@@ -206,7 +206,7 @@ export function ActionBar({
           ) : (
             state.moves.length > 0 && (
               <Button
-                variant="secondary"
+                variant="primary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 onClick={onReset}
                 title={t("game.lavaFountain.action.retryTitle")}

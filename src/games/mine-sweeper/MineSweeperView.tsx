@@ -218,7 +218,7 @@ export function MineSweeperView({
         secondaryAction: !isWin
           ? { label: t("game.mineSweeper.action.retry"), onClick: session.retry }
           : undefined,
-        primaryAction: { label: t("app.topBar.newGame"), onClick: handleNewGame },
+        primaryAction: { label: t("app.gameOver.newGame"), onClick: handleNewGame },
       }}
       actionBar={
         <ActionBar

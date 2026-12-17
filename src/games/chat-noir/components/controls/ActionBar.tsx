@@ -12,6 +12,7 @@ export interface ActionBarProps {
   showHint?: boolean;
   onUndo: () => void;
   onHint: () => void;
+  onRetry: () => void;
   getShareText: (mode: ShareMode) => string;
 }
 
@@ -27,6 +28,7 @@ export function ActionBar({
   showHint = true,
   onUndo,
   onHint,
+  onRetry,
   getShareText,
 }: ActionBarProps) {
   const t = useT();
@@ -64,6 +66,16 @@ export function ActionBar({
               aria-keyshortcuts="H"
             >
               {t("game.chatNoir.action.hint")}
+            </Button>
+          )}
+          {totalMoves > 0 && (
+            <Button
+              variant="primary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={onRetry}
+              title={t("game.chatNoir.action.retryTitle")}
+            >
+              {t("game.chatNoir.action.retry")}
             </Button>
           )}
         </>

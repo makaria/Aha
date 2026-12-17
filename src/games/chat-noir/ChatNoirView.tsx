@@ -217,7 +217,7 @@ export function ChatNoirView({
               onClick: () => session.startNewGame({ seed: state.seed }),
             }
           : undefined,
-        primaryAction: { label: t("app.topBar.newGame"), onClick: handleNewGame },
+        primaryAction: { label: t("app.gameOver.newGame"), onClick: handleNewGame },
       }}
       actionBar={
         <ActionBar
@@ -228,6 +228,7 @@ export function ChatNoirView({
           showHint={config.showHintButton}
           onUndo={session.undo}
           onHint={session.requestHint}
+          onRetry={() => session.startNewGame({ seed: state.seed })}
           getShareText={getShareText}
         />
       }

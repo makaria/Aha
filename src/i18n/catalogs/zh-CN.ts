@@ -55,6 +55,7 @@ export const zhCN = {
   "app.share.share": "分享",
   "app.share.copied": "已复制！",
   "app.gameOver.dismissLabel": "关闭横幅",
+  "app.gameOver.newGame": "再来一局",
   "app.replay.firstStep": "第一步",
   "app.replay.previousStep": "上一步",
   "app.replay.play": "播放回放",
@@ -248,7 +249,7 @@ export const zhCN = {
   "game.chatNoir.banner.loseTitle": "黑猫逃走了！重获自由！",
   "game.chatNoir.banner.winSubtitle": "棋盘上所有逃跑路线都被封死了。",
   "game.chatNoir.banner.loseSubtitle": "黑猫在 {{moves}} 步后冲出了边缘。",
-  "game.chatNoir.banner.retry": "再来一局",
+  "game.chatNoir.banner.retry": "重试",
 
   "game.chatNoir.action.undo": "撤销",
   "game.chatNoir.action.hint": "提示",
@@ -256,6 +257,8 @@ export const zhCN = {
   "game.chatNoir.action.hintDisabledTitle": "游戏结束后无法使用提示",
   "game.chatNoir.action.undoEmptyTitle": "还没有可撤销的步骤",
   "game.chatNoir.action.undoTitle": "撤销上一堵墙（快捷键：U 或 Z）",
+  "game.chatNoir.action.retry": "重试",
+  "game.chatNoir.action.retryTitle": "重新开始当前谜题",
   "game.chatNoir.action.reviewing":
     "正在回看第 {{cursor}}/{{total}} 步 · 点击任意六边形可从这一步重新开始",
 
@@ -465,7 +468,7 @@ export const zhCN = {
   "game.mineSweeper.action.flagModeHint": "插旗模式：点击任意未翻开的格子插旗或取消（按 F 切换）",
   "game.mineSweeper.action.revealModeHint":
     "翻开模式：点击翻开 · 右键或长按插旗 · 点击数字可双击展开",
-  "game.mineSweeper.action.retry": "再来一局",
+  "game.mineSweeper.action.retry": "重试",
   "game.mineSweeper.action.label.flagged": "插旗 R{{row}}, C{{col}}",
   "game.mineSweeper.action.label.unflagged": "取消插旗 R{{row}}, C{{col}}",
   "game.mineSweeper.action.label.chordedDelta": "双击展开 R{{row}}, C{{col}}（+{{delta}}）",
@@ -723,8 +726,8 @@ export const zhCN = {
   "game.lavaFountain.action.checking": "检查中...",
   "game.lavaFountain.action.solvable": "有解（{{moves}} 步）",
   "game.lavaFountain.action.unsolvable": "无解",
-  "game.lavaFountain.action.retry": "重新开始",
-  "game.lavaFountain.action.retryTitle": "重新开始当前谜题（快捷键：R）",
+  "game.lavaFountain.action.retry": "重试",
+  "game.lavaFountain.action.retryTitle": "重试当前谜题（快捷键：R）",
   "game.lavaFountain.action.hint": "提示",
   "game.lavaFountain.action.hintCounter": "提示 {{index}}/{{total}}",
   "game.lavaFountain.action.hintTitle": "切换最优解法（快捷键：H）",

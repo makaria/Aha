@@ -56,6 +56,7 @@ export const en = {
   "app.share.share": "Share",
   "app.share.copied": "Copied!",
   "app.gameOver.dismissLabel": "Dismiss banner",
+  "app.gameOver.newGame": "New Game",
   "app.replay.firstStep": "First step",
   "app.replay.previousStep": "Previous step",
   "app.replay.play": "Play replay",
@@ -262,6 +263,8 @@ export const en = {
   "game.chatNoir.action.undoEmptyTitle": "Nothing to undo yet",
   "game.chatNoir.action.undoTitle": "Undo last wall (Shortcut: U or Z)",
   "game.chatNoir.action.reviewing": "Reviewing step {{cursor}}/{{total}} · Tap any hex to branch",
+  "game.chatNoir.action.retry": "Retry",
+  "game.chatNoir.action.retryTitle": "Restart same puzzle",
 
   "game.chatNoir.guide.title": "How to Play & Algorithms",
   "game.chatNoir.guide.ariaLabel": "How to play and algorithm guide",

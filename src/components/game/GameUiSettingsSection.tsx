@@ -73,7 +73,13 @@ export function GameUiSettingsSection({ prefs, onUpdatePrefs }: GameUiSettingsSe
             label={t(opt.labelKey)}
             description={t(opt.descriptionKey)}
             checked={prefs[opt.key]}
-            onChange={(next) => onUpdatePrefs({ [opt.key]: next })}
+            onChange={(next) =>
+              onUpdatePrefs(
+                opt.key === "showHintButton" && next
+                  ? { showHintButton: true, showActionBar: true }
+                  : { [opt.key]: next },
+              )
+            }
           />
         ))}
       </div>
