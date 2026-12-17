@@ -11,13 +11,24 @@ import { createLocalStore } from "./localStore";
 import { toParseError } from "./parse";
 import { reportRestoreIssue } from "./restoreNotice";
 
+export interface UnreadableHistoryEntry {
+  id: number;
+  playedAt: number;
+  unreadable: true;
+}
+
+export interface LoadedHistory<THistory> {
+  entries: THistory[];
+  unreadable: UnreadableHistoryEntry[];
+}
+
 export interface PersistenceAdapter<TConfig, THistory, TState> {
   isAvailable: () => Promise<boolean>;
   loadConfig: () => Promise<TConfig>;
   saveConfig: (config: TConfig) => Promise<void>;
   loadActiveSession: () => Promise<unknown | null>;
   saveActiveSession: (snapshot: unknown | null) => Promise<void>;
-  loadHistory: (limit?: number) => Promise<THistory[]>;
+  loadHistory: (limit?: number) => Promise<LoadedHistory<THistory>>;
   recordGame: (state: TState) => Promise<THistory | null>;
   deleteHistoryEntry: (id: number) => Promise<void>;
   clearHistory: () => Promise<void>;
@@ -102,22 +113,25 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
-    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
+    ): Promise<LoadedHistory<TPayload & { id: number; playedAt: number }>> {
       const rows = await idbListHistory<TPayload>(gameId, limit);
-      const out: Array<TPayload & { id: number; playedAt: number }> = [];
+      const entries: Array<TPayload & { id: number; playedAt: number }> = [];
+      const unreadable: UnreadableHistoryEntry[] = [];
       for (const row of rows) {
         try {
           const payload = parseHistoryPayload
             ? parseHistoryPayload(row.data)
             : (row.data as TPayload);
-          out.push({ id: row.id, playedAt: row.playedAt, ...payload });
+          entries.push({ id: row.id, playedAt: row.playedAt, ...payload });
         } catch (error) {
           toParseError(error);
           reportRestoreIssue("history");
-          // Keep the raw stored row untouched for recovery; just exclude it from app state.
+          // Keep the raw stored row untouched for recovery; expose it as an unreadable
+          // entry so the user can still see and delete it from history.
+          unreadable.push({ id: row.id, playedAt: row.playedAt, unreadable: true });
         }
       }
-      return out;
+      return { entries, unreadable };
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
       const payload = toHistoryPayload(state);
@@ -166,8 +180,8 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
-    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
-      return history.slice(0, limit);
+    ): Promise<LoadedHistory<TPayload & { id: number; playedAt: number }>> {
+      return { entries: history.slice(0, limit), unreadable: [] };
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
       const payload = toHistoryPayload(state);

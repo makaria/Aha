@@ -281,6 +281,7 @@ export function useChatNoirSession({
     state,
     config,
     history: base.history,
+    unreadableHistory: base.unreadableHistory,
     storageAvailable: base.storageAvailable,
     field,
     catDist,

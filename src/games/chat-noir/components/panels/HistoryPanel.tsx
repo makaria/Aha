@@ -1,4 +1,5 @@
 import { GameHistoryPanel } from "@/components";
+import type { UnreadableHistoryEntry } from "@/lib/gamePersistence";
 import { useT } from "@/i18n/react";
 import type { ChatNoirHistoryEntry, ChatNoirState, Difficulty } from "../../engine";
 
@@ -6,6 +7,7 @@ export interface HistoryPanelProps {
   state: ChatNoirState;
   bestMoves: number | undefined;
   dailyStreak: number;
+  unreadableHistory: readonly UnreadableHistoryEntry[];
   history: ChatNoirHistoryEntry[];
   onReplayHistory: (entry: ChatNoirHistoryEntry) => void;
   onDeleteHistoryEntry: (id: number) => void;
@@ -31,8 +33,17 @@ export function HistoryPanel({
   onReplayHistory,
   onDeleteHistoryEntry,
   onClearHistory,
+  unreadableHistory,
 }: HistoryPanelProps) {
   const t = useT();
+  const corruptedItems = unreadableHistory.map((entry) => ({
+    id: entry.id,
+    title: t("app.history.corruptedEntry"),
+    subtitle: t("app.history.corruptedSubtitle"),
+    actionLabel: "",
+    disabled: true,
+    hideActionLabel: true,
+  }));
   const wins = history.filter((e) => e.outcome === "win").length;
 
   return (
@@ -47,19 +58,22 @@ export function HistoryPanel({
         },
         { label: t("game.chatNoir.history.dailyStreak"), value: dailyStreak, tone: "warn" },
       ]}
-      items={history.map((entry) => ({
-        id: entry.id,
-        title:
-          entry.outcome === "win"
-            ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
-            : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
-        subtitle: t("game.chatNoir.history.itemSubtitle", {
-          seed: entry.seed,
-          difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
-          grid: `${entry.rows}×${entry.cols}`,
-        }),
-        actionLabel: t("game.chatNoir.history.replay"),
-      }))}
+      items={[
+        ...history.map((entry) => ({
+          id: entry.id,
+          title:
+            entry.outcome === "win"
+              ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
+              : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
+          subtitle: t("game.chatNoir.history.itemSubtitle", {
+            seed: entry.seed,
+            difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
+            grid: `${entry.rows}×${entry.cols}`,
+          }),
+          actionLabel: t("game.chatNoir.history.replay"),
+        })),
+        ...corruptedItems,
+      ]}
       emptyMessage={t("game.chatNoir.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((e) => e.id === id);

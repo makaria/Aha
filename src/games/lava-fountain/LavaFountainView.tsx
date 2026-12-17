@@ -153,6 +153,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
     state,
     prefs,
     history,
+    unreadableHistory,
     dailyStreak,
     savedForgedBoards,
     suggestedSaveName,
@@ -466,6 +467,7 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
       renderHistory={(closeSheet) => (
         <HistoryPanel
           history={history}
+          unreadableHistory={unreadableHistory}
           dailyStreak={dailyStreak}
           onDeleteHistoryEntry={(id) => void deleteHistoryEntry(id)}
           onClearHistory={clearHistory}

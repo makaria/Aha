@@ -52,6 +52,8 @@ export const en = {
   "app.history.confirmClear": "Confirm",
   "app.history.cancelClear": "Cancel",
   "app.history.confirmClearLabel": "Confirm clear history",
+  "app.history.corruptedEntry": "Corrupted entry",
+  "app.history.corruptedSubtitle": "Stored data could not be read",
   "app.history.delete": "Delete",
   "app.history.deleteNamed": "Delete {{title}}",
   "app.history.deletePrompt": "Delete?",

@@ -51,6 +51,8 @@ export const zhCN = {
   "app.history.confirmClear": "确认清除",
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "确认清空历史记录",
+  "app.history.corruptedEntry": "损坏的记录",
+  "app.history.corruptedSubtitle": "存储的数据无法读取",
   "app.history.delete": "删除",
   "app.history.deleteNamed": "删除 {{title}}",
   "app.history.deletePrompt": "确定删除？",

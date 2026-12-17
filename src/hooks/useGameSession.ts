@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_HISTORY_LIMIT, type PersistenceAdapter } from "@/lib/gamePersistence";
+import {
+  DEFAULT_HISTORY_LIMIT,
+  type PersistenceAdapter,
+  type UnreadableHistoryEntry,
+} from "@/lib/gamePersistence";
 import { reportRestoreIssue } from "@/lib/restoreNotice";
 
 export interface UrlSyncAdapter<TSearch> {
@@ -123,6 +127,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
   const [state, setState] = useState<TState>(() => gameFromSearch(search));
   const [config, setConfig] = useState<TConfig>(defaultConfig);
   const [history, setHistory] = useState<THistory[]>([]);
+  const [unreadableHistory, setUnreadableHistory] = useState<UnreadableHistoryEntry[]>([]);
   const [storageAvailable, setStorageAvailable] = useState(false);
 
   const stateRef = useRef(state);
@@ -240,7 +245,9 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
 
       const [savedConfig, savedHistory, savedSession] = await Promise.all([
         persistence.loadConfig().catch(() => defaultConfig),
-        persistence.loadHistory(historyLimit).catch(() => [] as THistory[]),
+        persistence
+          .loadHistory(historyLimit)
+          .catch(() => ({ entries: [] as THistory[], unreadable: [] as UnreadableHistoryEntry[] })),
         persistence.loadActiveSession().catch(() => null),
       ]);
       if (!active) return;
@@ -253,7 +260,8 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       };
       configRef.current = merged;
       setConfig(merged);
-      setHistory(savedHistory);
+      setHistory(savedHistory.entries);
+      setUnreadableHistory(savedHistory.unreadable);
 
       if (Object.keys(userEditedConfigRef.current).length > 0) {
         enqueueConfigSave(merged);
@@ -341,6 +349,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
   const deleteHistoryEntry = useCallback(
     async (id: number) => {
       setHistory((prev) => prev.filter((entry) => (entry as { id?: number }).id !== id));
+      setUnreadableHistory((prev) => prev.filter((entry) => entry.id !== id));
       await persistence.deleteHistoryEntry(id).catch(() => {});
     },
     [persistence],
@@ -350,6 +359,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     if (!storageAvailable) return;
     await persistence.clearHistory();
     setHistory([]);
+    setUnreadableHistory([]);
   }, [storageAvailable, persistence]);
 
   return {
@@ -358,6 +368,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     config,
     configRef,
     history,
+    unreadableHistory,
     storageAvailable,
     commitState,
     updateConfig,

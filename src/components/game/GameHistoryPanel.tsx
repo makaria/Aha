@@ -15,6 +15,8 @@ export interface HistoryListItem {
   actionLabel: string;
   /** Renders a non-interactive row (e.g. legacy entries that cannot be replayed). */
   disabled?: boolean;
+  /** Hides the action label entirely (e.g. unreadable stored entries). */
+  hideActionLabel?: boolean;
 }
 
 export interface GameHistoryPanelProps {
@@ -164,7 +166,7 @@ export function GameHistoryPanel({
                     {item.subtitle}
                   </div>
                 </div>
-                {!isConfirming && (
+                {!isConfirming && !item.hideActionLabel && (
                   <span
                     className={cn(
                       "shrink-0 text-[11px] font-semibold",

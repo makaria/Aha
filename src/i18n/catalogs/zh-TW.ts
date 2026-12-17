@@ -51,6 +51,8 @@ export const zhTW = {
   "app.history.confirmClear": "確認清除",
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "確認清空歷史記錄",
+  "app.history.corruptedEntry": "損壞的記錄",
+  "app.history.corruptedSubtitle": "儲存的資料無法讀取",
   "app.history.delete": "刪除",
   "app.history.deleteNamed": "刪除 {{title}}",
   "app.history.deletePrompt": "確定刪除？",

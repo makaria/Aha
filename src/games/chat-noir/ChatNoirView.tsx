@@ -264,6 +264,7 @@ export function ChatNoirView({
           bestMoves={computeBestMoves(session.history, state.difficulty, state.rows, state.cols)}
           dailyStreak={computeDailyStreak(session.history)}
           history={session.history}
+          unreadableHistory={session.unreadableHistory}
           onReplayHistory={(entry) => {
             session.loadFromHistory(entry);
             closeSheet();

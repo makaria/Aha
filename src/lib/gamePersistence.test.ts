@@ -28,7 +28,7 @@ describe("shared searchParams & gamePersistence", () => {
     expect(await persistence.isAvailable()).toBe(false);
     expect(await persistence.loadConfig()).toEqual({ level: 1 });
     expect(await persistence.loadActiveSession()).toBeNull();
-    expect(await persistence.loadHistory()).toEqual([]);
+    expect(await persistence.loadHistory()).toEqual({ entries: [], unreadable: [] });
     expect(await persistence.recordGame({ done: false, score: 0 })).toBeNull();
     expect(await persistence.recordGame({ done: true, score: 99 })).toBeNull();
   });
@@ -84,12 +84,13 @@ describe("shared searchParams & gamePersistence", () => {
     const entry = await persistence.recordGame({ done: true, score: 42 });
     expect(entry).toMatchObject({ score: 42 });
 
-    const history = await persistence.loadHistory();
-    expect(history).toHaveLength(1);
-    expect(history[0].score).toBe(42);
+    const loaded = await persistence.loadHistory();
+    expect(loaded.entries).toHaveLength(1);
+    expect(loaded.entries[0].score).toBe(42);
+    expect(loaded.unreadable).toEqual([]);
 
     await persistence.clearHistory();
-    expect(await persistence.loadHistory()).toEqual([]);
+    expect(await persistence.loadHistory()).toEqual({ entries: [], unreadable: [] });
   });
 
   it("deletes a single history entry by id", async () => {
@@ -109,12 +110,12 @@ describe("shared searchParams & gamePersistence", () => {
     expect(first && second).toBeTruthy();
 
     await persistence.deleteHistoryEntry(first!.id);
-    const remaining = await persistence.loadHistory();
+    const remaining = (await persistence.loadHistory()).entries;
     expect(remaining.map((entry) => entry.id)).toEqual([second!.id]);
     expect(remaining[0].score).toBe(20);
 
     await persistence.deleteHistoryEntry(99999);
-    expect(await persistence.loadHistory()).toHaveLength(1);
+    expect((await persistence.loadHistory()).entries).toHaveLength(1);
   });
 
   it("computes the best winning metric via the shared reduction", () => {
