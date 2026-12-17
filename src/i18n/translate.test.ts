@@ -146,8 +146,12 @@ describe("message descriptors", () => {
     const previous = getActiveTranslator();
     try {
       expect(formatMessage(msg("app.nav.allGames", { count: 3 }))).toBe("All Games (3)");
-      expect(formatMessage(plural("game.mineSweeper.stats.safeTiles", 1))).toBe("1 safe tile");
-      expect(formatMessage(plural("game.mineSweeper.stats.safeTiles", 4))).toBe("4 safe tiles");
+      expect(formatMessage(plural("game.mineSweeper.solver.loss.logicalMiss", 1))).toBe(
+        "There was 1 guaranteed safe tile you could have clicked.",
+      );
+      expect(formatMessage(plural("game.mineSweeper.solver.loss.logicalMiss", 4))).toBe(
+        "There were 4 guaranteed safe tiles you could have clicked.",
+      );
 
       const ru = createTranslator(
         {
@@ -180,6 +184,8 @@ describe("type safety", () => {
     runtimePlural("game.chatNoir.meta.title", 1);
 
     expect(t("app.nav.allGames", { count: 2 })).toBe("All Games (2)");
-    expect(runtimePlural("game.mineSweeper.stats.safeTiles", 1)).toBe("1 safe tile");
+    expect(runtimePlural("game.mineSweeper.solver.loss.logicalMiss", 1)).toBe(
+      "There was 1 guaranteed safe tile you could have clicked.",
+    );
   });
 });

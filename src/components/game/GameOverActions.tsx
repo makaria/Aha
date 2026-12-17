@@ -19,7 +19,7 @@ export function GameOverActions({
   return (
     <div
       role="group"
-      aria-label="Game over actions"
+      aria-label={t("app.gameOver.actionsLabel")}
       data-game-over-actions=""
       className="flex flex-wrap items-center gap-1.5"
     >

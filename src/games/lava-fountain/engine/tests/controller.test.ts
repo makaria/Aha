@@ -4,6 +4,7 @@ import {
   createDailyGame,
   createRandomGame,
   replayFromHistory,
+  savedForgedBoardDisplayName,
   seekStep,
   suggestSaveName,
 } from "../index";
@@ -69,5 +70,18 @@ describe("Lava Fountain controller", () => {
     expect(suggestSaveName(createRandomGame({ preset: "5x5", seed: 777 }), "My Forge", 0)).toBe(
       "My Forge",
     );
+  });
+
+  it("renders a localized default for unnamed forged boards and keeps user names verbatim", () => {
+    const board = {
+      id: "forge-1",
+      name: "",
+      config: { rows: 5, cols: 5, topology: "cross" as const, wrap: false },
+      board: [],
+      parMoves: 0,
+      createdAt: 0,
+    };
+    expect(savedForgedBoardDisplayName(board, 0)).toBe("Forged 5×5 #1");
+    expect(savedForgedBoardDisplayName({ ...board, name: "我的棋盘 (★)" }, 0)).toBe("我的棋盘 (★)");
   });
 });

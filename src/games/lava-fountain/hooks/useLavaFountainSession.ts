@@ -360,14 +360,8 @@ export function useLavaFountainSession({
         parMoves = res.optimalMoves;
       }
 
-      const trimmed = rawName.trim();
-      const name =
-        trimmed ||
-        t("game.lavaFountain.saveName.forged", {
-          r: state.config.rows,
-          c: state.config.cols,
-          n: savedForgedBoards.length + 1,
-        });
+      // Store only raw user input; an empty name means "render the localized default".
+      const name = rawName.trim();
       const entry: SavedForgedBoard = {
         id: `forge-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name,
@@ -376,14 +370,13 @@ export function useLavaFountainSession({
         parMoves,
         createdAt: Date.now(),
       };
-      setForgeBaseName(name);
+      setForgeBaseName(name || null);
       const next = [entry, ...savedForgedBoardsRef.current].slice(0, 50);
       savedForgedBoardsRef.current = next;
       setSavedForgedBoards(next);
       void persistSavedForgedBoards(next);
     },
     [
-      savedForgedBoards.length,
       solverResult,
       state.board,
       state.config,
@@ -391,7 +384,6 @@ export function useLavaFountainSession({
       state.mode,
       state.parMoves,
       state.status,
-      t,
     ],
   );
 

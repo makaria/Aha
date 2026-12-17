@@ -13,7 +13,7 @@ import {
 } from "./game";
 import { decodeBoardHex } from "./serialization";
 import type { LavaFountainHistoryRecord } from "./storage";
-import type { LavaFountainState } from "./types";
+import type { LavaFountainState, SavedForgedBoard } from "./types";
 
 /**
  * Pure game-rule helpers for Lava Fountain. The session hook stays an adapter over these; the
@@ -95,4 +95,23 @@ export function suggestSaveName(
   translate: Translate = getEnglishTranslator(),
 ): string {
   return formatMessage(suggestSaveNameMessage(state, forgeBaseName, savedCount), translate);
+}
+
+/**
+ * Display name for a saved forged board: the user-entered name when present, otherwise a
+ * localized default derived from the board's dimensions and position. Stored records keep only
+ * the raw user input so switching locales never leaves translated prose behind.
+ */
+export function savedForgedBoardDisplayName(
+  saved: SavedForgedBoard,
+  index: number,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const userGiven = saved.name.trim();
+  if (userGiven) return userGiven;
+  return translate.t("game.lavaFountain.saveName.forged", {
+    r: saved.config.rows,
+    c: saved.config.cols,
+    n: index + 1,
+  });
 }

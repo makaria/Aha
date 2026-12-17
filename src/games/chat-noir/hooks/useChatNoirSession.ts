@@ -178,8 +178,8 @@ export function useChatNoirSession({
   }, [stateRef, field]);
 
   const describeBoard = useCallback(() => {
-    setAnnouncement(summarizeHexBoard(stateRef.current, field));
-  }, [stateRef, field]);
+    setAnnouncement(summarizeHexBoard(stateRef.current, field, t));
+  }, [stateRef, field, t]);
 
   const startNewGame = useCallback(
     (overrides?: { difficulty?: Difficulty; rows?: number; cols?: number; seed?: number }) => {

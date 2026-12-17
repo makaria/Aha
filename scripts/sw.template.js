@@ -135,16 +135,44 @@ async function precacheAll(scope) {
 
 async function cacheLocaleChunk(locale, scope) {
   const rel = LOCALE_CHUNKS[locale];
-  if (!rel) return;
-  const cache = await caches.open(PRECACHE_NAME);
-  const url = new URL(rel, scope).href;
-  if (await cache.match(url)) return;
-  const response = await fetch(new Request(url, { cache: "default" }));
-  if (!response.ok) {
-    throw new Error(`Locale chunk precache failed (${response.status}) for ${rel}`);
+  if (!rel) return false;
+  try {
+    const cache = await caches.open(PRECACHE_NAME);
+    const url = new URL(rel, scope).href;
+    if (await cache.match(url)) return true;
+    const response = await fetch(new Request(url, { cache: "default" }));
+    if (!response.ok) return false;
+    const clean = await cleanResponse(response);
+    await cache.put(url, clean);
+    return true;
+  } catch {
+    return false;
   }
-  const clean = await cleanResponse(response);
-  await cache.put(url, clean);
+}
+
+// Carry over already-cached locale chunks from the previous revision so a saved locale stays
+// available offline right after an update, before the page re-posts CACHE_LOCALE.
+async function preserveLocaleChunks() {
+  const locales = Object.keys(LOCALE_CHUNKS);
+  if (locales.length === 0) return;
+  const oldKeys = (await caches.keys()).filter(
+    (key) => key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME,
+  );
+  if (oldKeys.length === 0) return;
+  const nextCache = await caches.open(PRECACHE_NAME);
+  const scope = self.registration.scope;
+  for (const locale of locales) {
+    const url = new URL(LOCALE_CHUNKS[locale], scope).href;
+    if (await nextCache.match(url)) continue;
+    for (const key of oldKeys) {
+      const oldCache = await caches.open(key);
+      const match = await oldCache.match(url);
+      if (match && match.ok) {
+        await nextCache.put(url, match);
+        break;
+      }
+    }
+  }
 }
 
 async function serveWithRangeSupport(request, cachedResponse) {
@@ -200,20 +228,20 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter(
-              (key) =>
-                (key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME) ||
-                key.startsWith("aha-pwa-"),
-            )
-            .map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
+    (async () => {
+      await preserveLocaleChunks();
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter(
+            (key) =>
+              (key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME) ||
+              key.startsWith("aha-pwa-"),
+          )
+          .map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 

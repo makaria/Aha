@@ -113,6 +113,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
   let cleanupAutoScheduler: (() => void) | null = null;
   let cleanupRegistration: (() => void) | null = null;
   let pendingLocale: string | null = null;
+  let activeLocale: string | null = null;
 
   function emit() {
     for (const listener of subscribers) listener();
@@ -250,6 +251,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
 
   function cacheLocale(locale: string): void {
     if (!serviceWorker) return;
+    activeLocale = locale;
     if (postLocaleToWorker(locale)) {
       pendingLocale = null;
       return;
@@ -287,6 +289,9 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
 
     const onControllerChange = () => {
       hadController = true;
+      // A newly activated SW starts with an empty precache cache; re-post the active locale so
+      // its catalog chunk is cached even when browser language differs from the saved locale.
+      if (activeLocale !== null) pendingLocale = activeLocale;
       flushPendingLocale();
       if (userRequestedUpdate) {
         setState({ offlineStatus: "ready" });

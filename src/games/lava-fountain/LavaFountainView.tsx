@@ -125,11 +125,11 @@ function LavaFountainBoardsButton({
             onPlaySaved(saved);
             setBoardsOpen(false);
           }}
-          onEditSaved={(saved) => {
+          onEditSaved={(saved, displayName) => {
             onEditSaved(
               saved.config,
               saved.board,
-              t("game.lavaFountain.saveName.copyNamed", { name: saved.name }),
+              t("game.lavaFountain.saveName.copyNamed", { name: displayName }),
             );
             setBoardsOpen(false);
           }}

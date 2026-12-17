@@ -64,6 +64,7 @@ export interface CampaignLevel {
 
 export interface SavedForgedBoard {
   id: string;
+  /** User-entered name; empty means render the localized default at display time. */
   name: string;
   config: TotemBoardConfig;
   board: number[];

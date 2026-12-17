@@ -1,7 +1,7 @@
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { initPWAInstall } from "./hooks/usePWAInstall";
+import { initPWAInstall, isStandalonePWA } from "./hooks/usePWAInstall";
 import { loadCatalog } from "./i18n/catalogLoader";
 import { getLocale, initLocale, subscribeLocale } from "./i18n/localeStore";
 import { cacheLocaleInServiceWorker, initPWA } from "./lib/pwaManager";
@@ -15,7 +15,9 @@ subscribeLocale(() => {
 });
 
 function startLocale() {
-  void initLocale({ loader: loadCatalog }).then(() => {
+  // Installed PWAs pin the locale resolved at install/first launch and ignore later
+  // browser-tab language changes.
+  void initLocale({ loader: loadCatalog, installed: isStandalonePWA() }).then(() => {
     cacheLocaleInServiceWorker(getLocale());
   });
 }

@@ -103,7 +103,7 @@ export function GameHistoryPanel({
         {items.length > 0 && confirmingClear && (
           <div
             role="group"
-            aria-label="Confirm clear history"
+            aria-label={t("app.history.confirmClearLabel")}
             className="flex shrink-0 items-center gap-1.5"
           >
             <button

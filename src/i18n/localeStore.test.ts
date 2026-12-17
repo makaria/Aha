@@ -11,6 +11,7 @@ import {
   initLocale,
   LOCALE_PREFERENCE_KEY,
   pinLocale,
+  PWA_LOCALE_PREFERENCE_KEY,
   resetLocaleStoreForTests,
   setLocale,
   subscribeLocale,
@@ -273,6 +274,38 @@ describe("locale store", () => {
     expect(html).toContain("en|Primary");
     expect(getLocale()).toBe("ar");
     expect(getServerLocale()).toBe("en");
+  });
+
+  it("pins the resolved locale for installed PWAs and ignores later browser changes", async () => {
+    stubBrowser();
+    const storage = createFakeStorage({ [LOCALE_PREFERENCE_KEY]: JSON.stringify("fr") });
+    const loader = createLoader({ fr: frCatalog, ar: arCatalog });
+    resetLocaleStoreForTests({ locales: testLocales, storage, loader, languages: ["ar"] });
+
+    await initLocale({ installed: true });
+
+    expect(getLocale()).toBe("fr");
+    expect(JSON.parse(storage.data.get(PWA_LOCALE_PREFERENCE_KEY) ?? "null")).toBe("fr");
+
+    // Browser tab changes its saved locale; the installed app stays on the pinned one.
+    storage.data.set(LOCALE_PREFERENCE_KEY, JSON.stringify("ar"));
+    resetLocaleStoreForTests({ locales: testLocales, storage, loader, languages: ["ar"] });
+    await initLocale({ installed: true });
+
+    expect(getLocale()).toBe("fr");
+    expect(JSON.parse(storage.data.get(PWA_LOCALE_PREFERENCE_KEY) ?? "null")).toBe("fr");
+  });
+
+  it("pins en for an installed PWA when no other locale resolves", async () => {
+    stubBrowser();
+    const storage = createFakeStorage();
+    const loader = createLoader({ fr: frCatalog });
+    resetLocaleStoreForTests({ locales: testLocales, storage, loader, languages: ["en-US"] });
+
+    await initLocale({ installed: true });
+
+    expect(getLocale()).toBe("en");
+    expect(JSON.parse(storage.data.get(PWA_LOCALE_PREFERENCE_KEY) ?? "null")).toBe("en");
   });
 
   it("pins an offline locale directly without loader, detection, or persistence", () => {

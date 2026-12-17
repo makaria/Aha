@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/react";
 import { announce } from "@/lib/announcer";
 import type { ShareMode, ShareOutcome, SharePayload, UseShareOptions } from "./useShare.types";
 
@@ -88,6 +89,7 @@ export function useShare<TMode extends string>(
   const resolved = typeof options === "number" ? { resetMs: options } : options;
   const resetMs = resolved.resetMs ?? 1800;
   const preferNativeShare = resolved.preferNativeShare ?? false;
+  const t = useT();
 
   const [copiedMode, setCopiedMode] = useState<TMode | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -105,14 +107,14 @@ export function useShare<TMode extends string>(
       const outcome = await shareContent(formatRef.current(mode), preferNativeShare);
       if (outcome === "copied") {
         setCopiedMode(mode);
-        announce("Copied to clipboard.");
+        announce(t("app.share.copiedAnnounce"));
         if (timerRef.current !== null) window.clearTimeout(timerRef.current);
         timerRef.current = window.setTimeout(() => setCopiedMode(null), resetMs);
       } else if (outcome === "failed") {
-        announce("Could not copy or share.");
+        announce(t("app.share.failedAnnounce"));
       }
     },
-    [preferNativeShare, resetMs],
+    [preferNativeShare, resetMs, t],
   );
 
   return { copiedMode, share };

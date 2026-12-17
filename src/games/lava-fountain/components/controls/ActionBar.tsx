@@ -90,7 +90,9 @@ export function ActionBar({
   const playSaveDisabledReason = t("game.lavaFountain.action.nothingToSave");
 
   const openSaveForm = () => {
-    setBoardName(suggestedSaveName);
+    // Keep the localized suggestion out of the field so an untouched form saves an unnamed board
+    // whose default name is derived from the active locale at display time.
+    setBoardName("");
     setSaveOpen(true);
     setJustSaved(false);
   };
@@ -279,7 +281,7 @@ export function ActionBar({
               type="text"
               value={boardName}
               onChange={(e) => setBoardName(e.target.value)}
-              placeholder={t("game.lavaFountain.action.boardNamePlaceholder")}
+              placeholder={suggestedSaveName}
               aria-label={t("game.lavaFountain.action.boardNameLabel")}
               maxLength={48}
               className="min-w-0 flex-1 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"

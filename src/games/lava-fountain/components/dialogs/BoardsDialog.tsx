@@ -2,7 +2,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
-import { CAMPAIGN_LEVELS, type CampaignLevel, type SavedForgedBoard } from "../../engine";
+import {
+  CAMPAIGN_LEVELS,
+  savedForgedBoardDisplayName,
+  type CampaignLevel,
+  type SavedForgedBoard,
+} from "../../engine";
 
 export type BoardsDialogTab = "trials" | "forged";
 
@@ -14,7 +19,7 @@ export interface BoardsDialogProps {
   onPlayTrial: (campaignId: string) => void;
   onEditTrial: (level: CampaignLevel) => void;
   onPlaySaved: (saved: SavedForgedBoard) => void;
-  onEditSaved: (saved: SavedForgedBoard) => void;
+  onEditSaved: (saved: SavedForgedBoard, displayName: string) => void;
   onDeleteSaved: (id: string) => void;
   onStartFreshForge: () => void;
 }
@@ -217,6 +222,7 @@ export function BoardsDialog({
               >
                 {savedForgedBoards.map((item, index) => {
                   const isConfirming = confirmDeleteId === item.id;
+                  const displayName = savedForgedBoardDisplayName(item, index, t);
                   const dims = `${item.config.rows}×${item.config.cols}`;
                   const topo = t(TOPOLOGY_SHORT_KEY[item.config.topology]);
                   const meta = item.config.wrap
@@ -238,7 +244,7 @@ export function BoardsDialog({
                     >
                       <div className="min-w-0">
                         <div className="truncate text-xs font-semibold text-ink">
-                          {index + 1}. {item.name}
+                          {index + 1}. {displayName}
                         </div>
                         <div className="truncate text-[11px] text-ink-muted">{meta}</div>
                       </div>
@@ -274,9 +280,9 @@ export function BoardsDialog({
                             <Button
                               variant="secondary"
                               className="h-8 px-2.5 py-0 text-xs"
-                              onClick={() => onEditSaved(item)}
+                              onClick={() => onEditSaved(item, displayName)}
                               aria-label={t("game.lavaFountain.boards.forgeNamed", {
-                                name: item.name,
+                                name: displayName,
                               })}
                             >
                               {t("game.lavaFountain.action.forge")}
@@ -286,7 +292,7 @@ export function BoardsDialog({
                               className="h-8 px-2.5 py-0 text-xs"
                               onClick={() => onPlaySaved(item)}
                               aria-label={t("game.lavaFountain.boards.playNamed", {
-                                name: item.name,
+                                name: displayName,
                               })}
                             >
                               {t("game.lavaFountain.action.play")}
@@ -299,7 +305,7 @@ export function BoardsDialog({
                               className="h-8 px-2 py-0 text-xs text-ink-muted hover:text-warn-ink"
                               onClick={() => setConfirmDeleteId(item.id)}
                               aria-label={t("game.lavaFountain.boards.deleteNamed", {
-                                name: item.name,
+                                name: displayName,
                               })}
                             >
                               {t("game.lavaFountain.boards.delete")}

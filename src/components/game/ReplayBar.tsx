@@ -37,8 +37,8 @@ export function ReplayBar({
     if (lastAnnouncedRef.current === key) return;
     lastAnnouncedRef.current = key;
     if (playing || totalMoves === 0) return;
-    announce(`Replay step ${cursor} of ${totalMoves}.`);
-  }, [cursor, totalMoves, replayKey, playing]);
+    announce(t("app.replay.stepAnnounce", { cursor, total: totalMoves }));
+  }, [cursor, totalMoves, replayKey, playing, t]);
 
   useEffect(() => {
     if (!playing) return;
@@ -126,7 +126,7 @@ export function ReplayBar({
         min={0}
         max={Math.max(1, totalMoves)}
         value={cursor}
-        aria-valuetext={`Step ${cursor} of ${totalMoves}`}
+        aria-valuetext={t("app.replay.stepValueText", { cursor, total: totalMoves })}
         disabled={!hasMoves}
         onChange={(e) => {
           setPlaying(false);

@@ -311,6 +311,30 @@ describe("pwaManager", () => {
     manager.destroy();
   });
 
+  it("re-posts the active locale after a new service worker takes control", async () => {
+    const env = createFakeSWEnv({ hasController: true });
+    const manager = createPWAManager({
+      kvStore: createInMemoryKeyValueStore(),
+      serviceWorker: env.container,
+      storage: null,
+      isOnline: () => true,
+      reload: () => {},
+    });
+
+    await manager.init("/");
+    manager.cacheLocale("zh-TW");
+
+    const nextWorker = createFakeWorker("installing");
+    env.emitUpdateFound(nextWorker.worker);
+    nextWorker.setState("installed");
+    env.registration.installing = null;
+    env.registration.waiting = nextWorker.worker;
+    env.emitControllerChange(nextWorker.worker);
+
+    expect(nextWorker.messages).toContainEqual({ type: "CACHE_LOCALE", locale: "zh-TW" });
+    manager.destroy();
+  });
+
   it("surfaces offline checkStatus when manual check coalesces onto an in-flight auto check", async () => {
     let online = true;
     const env = createFakeSWEnv({ hasController: true });
