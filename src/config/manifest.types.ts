@@ -36,3 +36,26 @@ export interface WebAppManifest {
   icons: readonly WebManifestIcon[];
   shortcuts?: readonly WebManifestShortcut[];
 }
+
+export interface RootManifestShortcutCopy {
+  name: string;
+  shortName: string;
+  description: string;
+}
+
+export interface RootManifestCopy {
+  lang: string;
+  dir: "ltr" | "rtl";
+  name: string;
+  shortName: string;
+  description: string;
+  shortcuts: readonly RootManifestShortcutCopy[];
+}
+
+export interface GameManifestCopy {
+  lang: string;
+  dir: "ltr" | "rtl";
+  name: string;
+  shortName: string;
+  description: string;
+}

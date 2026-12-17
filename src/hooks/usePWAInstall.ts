@@ -14,6 +14,8 @@ export interface RouteManifestMeta {
   appleIconPath: string;
   themeColor: string;
   shortTitle: string;
+  /** Active locale (re-runs the manifest swap when the language changes). */
+  locale?: string;
 }
 
 export type StandaloneLaunchMode = "browser" | "suite" | `game:${string}`;
@@ -258,6 +260,7 @@ export function useRouteManifest({
   appleIconPath,
   themeColor,
   shortTitle,
+  locale,
 }: RouteManifestMeta) {
   useEffect(() => {
     if (typeof document === "undefined" || isOfflineFileProtocol()) return;
@@ -284,7 +287,7 @@ export function useRouteManifest({
       themeColor,
     );
     updateMetaContent('meta[name="apple-mobile-web-app-title"]', shortTitle);
-  }, [manifestPath, iconPath, appleIconPath, themeColor, shortTitle]);
+  }, [manifestPath, iconPath, appleIconPath, themeColor, shortTitle, locale]);
 }
 
 export function usePWAInstall() {

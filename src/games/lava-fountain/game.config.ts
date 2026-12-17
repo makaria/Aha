@@ -6,8 +6,9 @@ export const gameConfig: GameMeta = {
   slug: "lava-fountain",
   title: "Lava Fountain",
   shortTitle: "Lava Fountain",
-  description: "Quell the Shaman's fiery totems with Water magic in this Lights Out trial.",
-  tag: "GF(2) · Lights Out",
+  description:
+    "Douse the burning totems by flipping them and their neighbors — a Lights Out puzzle.",
+  tag: "Lights Out · Logic",
   themeColor: "#ffedd5",
   manifestPath: "manifests/lava-fountain.webmanifest",
   iconPath: "icons/lava-fountain.svg",

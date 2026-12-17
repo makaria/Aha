@@ -6,6 +6,11 @@ export type { LocalStore, LocalStoreOptions, StorageLike };
 /** In-memory fallback shared by every store when localStorage is missing/blocked. */
 const memoryValues = new Map<string, string>();
 
+/** Test-only hook clearing the in-memory fallback map shared across stores. */
+export function resetLocalStoreMemoryForTests(): void {
+  memoryValues.clear();
+}
+
 function resolveStorage(explicit?: StorageLike): StorageLike | null {
   if (explicit) return explicit;
   if (typeof window === "undefined") return null;

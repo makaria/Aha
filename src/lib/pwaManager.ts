@@ -112,6 +112,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
   let cleanupNetworkAndVisibility: (() => void) | null = null;
   let cleanupAutoScheduler: (() => void) | null = null;
   let cleanupRegistration: (() => void) | null = null;
+  let pendingLocale: string | null = null;
 
   function emit() {
     for (const listener of subscribers) listener();
@@ -234,6 +235,28 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
     worker.addEventListener("statechange", handleStateChange);
   }
 
+  function postLocaleToWorker(locale: string): boolean {
+    const target = registration?.active ?? serviceWorker?.controller ?? null;
+    if (!target) return false;
+    target.postMessage({ type: "CACHE_LOCALE", locale });
+    return true;
+  }
+
+  function flushPendingLocale(): void {
+    if (pendingLocale !== null && postLocaleToWorker(pendingLocale)) {
+      pendingLocale = null;
+    }
+  }
+
+  function cacheLocale(locale: string): void {
+    if (!serviceWorker) return;
+    if (postLocaleToWorker(locale)) {
+      pendingLocale = null;
+      return;
+    }
+    pendingLocale = locale;
+  }
+
   function attachRegistration(reg: PWARegistrationLike) {
     cleanupRegistration?.();
     registration = reg;
@@ -264,6 +287,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
 
     const onControllerChange = () => {
       hadController = true;
+      flushPendingLocale();
       if (userRequestedUpdate) {
         setState({ offlineStatus: "ready" });
         triggerReloadOnce();
@@ -278,6 +302,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
       }
     };
     serviceWorker?.addEventListener("controllerchange", onControllerChange);
+    flushPendingLocale();
 
     cleanupRegistration = () => {
       reg.removeEventListener("updatefound", onUpdateFound);
@@ -547,6 +572,7 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
     applyUpdate,
     dismissPrompt,
     requestPersistentStorage,
+    cacheLocale,
     destroy,
   };
 }
@@ -562,3 +588,4 @@ export const setAutoCheckPWAUpdates = defaultManager.setAutoCheckUpdates;
 export const applyPWAUpdate = defaultManager.applyUpdate;
 export const dismissPWAUpdatePrompt = defaultManager.dismissPrompt;
 export const requestPWAPersistentStorage = defaultManager.requestPersistentStorage;
+export const cacheLocaleInServiceWorker = defaultManager.cacheLocale;

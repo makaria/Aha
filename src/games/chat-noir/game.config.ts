@@ -7,7 +7,7 @@ export const gameConfig: GameMeta = {
   title: "Chat Noir",
   shortTitle: "Chat Noir",
   description: "Trap the black cat on a hexagonal board before it reaches the edge.",
-  tag: "Hex Grid · Pathfinding",
+  tag: "Hex Grid · Trap the Cat",
   themeColor: "#bef264",
   manifestPath: "manifests/chat-noir.webmanifest",
   iconPath: "icons/chat-noir.svg",

@@ -6,6 +6,11 @@ import { defineConfig, type Plugin } from "vite-plus";
 import { buildGameManifest, buildRootManifest, discoverGamesInNode } from "./src/config/games.node";
 import type { GameMeta } from "./src/config/games.types";
 import { computePublicAssetVersions, versionHtmlPublicUrls } from "./src/config/publicAssets.node";
+import { manifestPathFor } from "./src/i18n/artifactPaths";
+import type { Catalog, LocaleMeta } from "./src/i18n/catalog.types";
+import { discoverLocalesInNode, loadLocaleCatalogsInNode } from "./src/i18n/locales.node";
+import { getGameManifestCopy, getRootManifestCopy } from "./src/i18n/manifestCopy";
+import { createTranslator } from "./src/i18n/translate";
 
 const VIRTUAL_PUBLIC_ASSET_VERSIONS_ID = "virtual:public-asset-versions";
 const RESOLVED_PUBLIC_ASSET_VERSIONS_ID = `\0${VIRTUAL_PUBLIC_ASSET_VERSIONS_ID}`;
@@ -52,31 +57,40 @@ function publicAssetVersioningPlugin(base: string): Plugin {
 
 /**
  * Serves the root and per-game PWA manifests dynamically in dev and emits them into `dist/`
- * during client production builds, keeping `src/games/<slug>/game.config.ts` as the single source of truth.
+ * during client production builds for every supported locale, keeping
+ * `src/games/<slug>/game.config.ts` + `src/i18n/catalogs/` as the source of truth.
  */
-function gameManifestsPlugin(base: string, games: readonly GameMeta[]): Plugin {
+function gameManifestsPlugin(
+  base: string,
+  games: readonly GameMeta[],
+  locales: readonly LocaleMeta[],
+  catalogs: Readonly<Record<string, Catalog>>,
+): Plugin {
   const normalizedBase = base.endsWith("/") ? base : `${base}/`;
-  const manifestGenerators = new Map<
-    string,
-    (versions: Readonly<Record<string, string>>) => string
-  >([
-    [
-      `${normalizedBase}manifest.webmanifest`,
-      (v) => JSON.stringify(buildRootManifest(games, v), null, 2),
-    ],
-    ...games.map((game): [string, (versions: Readonly<Record<string, string>>) => string] => [
-      `${normalizedBase}${game.manifestPath}`,
-      (v) => JSON.stringify(buildGameManifest(game, v), null, 2),
-    ]),
-  ]);
-  const manifestRelPaths: Array<[string, (versions: Readonly<Record<string, string>>) => string]> =
-    [
-      ["manifest.webmanifest", (v) => JSON.stringify(buildRootManifest(games, v), null, 2)],
-      ...games.map((game): [string, (versions: Readonly<Record<string, string>>) => string] => [
-        game.manifestPath,
-        (v) => JSON.stringify(buildGameManifest(game, v), null, 2),
-      ]),
-    ];
+  type ManifestAsset = {
+    relPath: string;
+    build: (versions: Readonly<Record<string, string>>) => string;
+  };
+  const manifestAssets: ManifestAsset[] = [];
+  for (const locale of locales) {
+    const translate = createTranslator(catalogs, locale.code);
+    const isDefault = locale.code === "en";
+    const rootCopy = isDefault ? undefined : getRootManifestCopy(games, locale, translate);
+    manifestAssets.push({
+      relPath: manifestPathFor("root", undefined, locale.code),
+      build: (v) => JSON.stringify(buildRootManifest(games, v, rootCopy), null, 2),
+    });
+    for (const game of games) {
+      const gameCopy = isDefault ? undefined : getGameManifestCopy(game, locale, translate);
+      manifestAssets.push({
+        relPath: manifestPathFor("game", game, locale.code),
+        build: (v) => JSON.stringify(buildGameManifest(game, v, gameCopy), null, 2),
+      });
+    }
+  }
+  const manifestGenerators = new Map(
+    manifestAssets.map((asset) => [`${normalizedBase}${asset.relPath}`, asset.build]),
+  );
 
   return {
     name: "aha-game-manifests",
@@ -101,11 +115,11 @@ function gameManifestsPlugin(base: string, games: readonly GameMeta[]): Plugin {
       // Only emit during the client build (skip SSR bundle).
       if (options.format === "cjs" || this.environment?.name === "ssr") return;
       const assetVersions = computePublicAssetVersions();
-      for (const [relPath, buildManifest] of manifestRelPaths) {
+      for (const asset of manifestAssets) {
         this.emitFile({
           type: "asset",
-          fileName: relPath,
-          source: `${buildManifest(assetVersions)}\n`,
+          fileName: asset.relPath,
+          source: `${asset.build(assetVersions)}\n`,
         });
       }
     },
@@ -115,14 +129,15 @@ function gameManifestsPlugin(base: string, games: readonly GameMeta[]): Plugin {
 const base = process.env.BASE_PATH ?? "/";
 
 export default defineConfig(async ({ isSsrBuild }) => {
-  const games = await discoverGamesInNode();
+  const [games, locales] = await Promise.all([discoverGamesInNode(), discoverLocalesInNode()]);
+  const catalogs = await loadLocaleCatalogsInNode(locales);
   return {
     base,
     plugins: [
       react(),
       tailwindcss(),
       publicAssetVersioningPlugin(base),
-      gameManifestsPlugin(base, games),
+      gameManifestsPlugin(base, games, locales, catalogs),
     ],
     resolve: {
       alias: {

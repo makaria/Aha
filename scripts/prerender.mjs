@@ -179,10 +179,7 @@ const prerendered = template
   );
 await fs.writeFile(templatePath, prerendered, "utf8");
 
-await Promise.all([
-  fs.rm(ssrDir, { recursive: true, force: true }),
-  fs.rm(path.join(distDir, ".vite"), { recursive: true, force: true }),
-]);
+await fs.rm(ssrDir, { recursive: true, force: true });
 console.log(
   `Prerendered ${normalizedBase} -> dist/index.html (+ ${GAMES.length} game PWA shells and dist/404.html)`,
 );

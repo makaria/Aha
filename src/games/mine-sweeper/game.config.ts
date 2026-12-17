@@ -6,8 +6,9 @@ export const gameConfig: GameMeta = {
   slug: "mine-sweeper",
   title: "Mine Sweeper",
   shortTitle: "Mine Sweeper",
-  description: "Classic minesweeper with safe first-click opening and logical chording.",
-  tag: "Grid · Deduction",
+  description:
+    "Minesweeper with a guaranteed safe first click, chording, and a built-in logic solver.",
+  tag: "Grid · Logic",
   themeColor: "#d8dce1",
   manifestPath: "manifests/mine-sweeper.webmanifest",
   iconPath: "icons/mine-sweeper.svg",
