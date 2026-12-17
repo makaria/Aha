@@ -759,7 +759,7 @@ export const zhCN = {
   "game.lavaFountain.board.ariaLabel": "{{title}} {{rows}}×{{cols}} 图腾棋盘",
   "game.lavaFountain.board.cellAria": "第 {{row}} 行 第 {{col}} 列：{{state}}{{hint}}",
   "game.lavaFountain.board.cellFire": "火焰图腾（亮着）",
-  "game.lavaFountain.board.cellWater": "流水图腾（已熄灭）",
+  "game.lavaFountain.board.cellWater": "水之图腾（已熄灭）",
   "game.lavaFountain.board.cellHintSuffix": "，推荐按下",
   "game.lavaFountain.board.cellOverlayHint": "推荐按下",
   "game.lavaFountain.board.cellOverlayParity": "被按了奇数次",
@@ -769,11 +769,11 @@ export const zhCN = {
   "game.lavaFountain.board.cellPosition": "第 {{row}} 行 第 {{col}} 列",
   "game.lavaFountain.board.summary.head": "{{title}} {{rows}}×{{cols}} 棋盘，{{topo}}{{wrap}}。",
   "game.lavaFountain.board.summary.wrap": "，边缘可以环绕",
-  "game.lavaFountain.board.summary.counts": "{{lit}} 个火焰图腾，{{water}} 个流水图腾。",
+  "game.lavaFountain.board.summary.counts": "{{lit}} 个火焰图腾，{{water}} 个水之图腾。",
   "game.lavaFountain.board.summary.orientation": "第 1 行在最上方，第 1 列在最左侧。",
   "game.lavaFountain.board.summary.row": "第 {{row}} 行：{{cells}}。",
   "game.lavaFountain.board.word.fire": "火焰",
-  "game.lavaFountain.board.word.water": "流水",
+  "game.lavaFountain.board.word.water": "水之图腾",
   "game.lavaFountain.board.topologyWord.cross": "十字形影响范围（上下左右）",
   "game.lavaFountain.board.topologyWord.diagonal": "对角影响范围",
   "game.lavaFountain.board.topologyWord.burst": "3×3 扩散范围",
@@ -884,9 +884,9 @@ export const zhCN = {
   "game.lavaFountain.guide.objective.lead": "棋盘上的每个图腾不是点着的",
   "game.lavaFountain.guide.objective.fireTotem": "火焰图腾",
   "game.lavaFountain.guide.objective.mid": "就是已熄灭的",
-  "game.lavaFountain.guide.objective.waterTotem": "流水图腾",
+  "game.lavaFountain.guide.objective.waterTotem": "水之图腾",
   "game.lavaFountain.guide.objective.tail":
-    "。按下任意图腾，它自己和受影响的邻居都会在火焰与流水之间切换。把所有火焰图腾都变成流水图腾就过关了！",
+    "。按下任意图腾，它自己和受影响的邻居都会在火焰与水之图腾之间切换。把所有火焰图腾都变成水之图腾就过关了！",
   "game.lavaFountain.guide.rulesHeading": "两条基本规律",
   "game.lavaFountain.guide.rules.orderLabel": "先后顺序无所谓：",
   "game.lavaFountain.guide.rules.orderText":
@@ -936,13 +936,13 @@ export const zhCN = {
   "game.lavaFountain.guide.tools.jumpDesc": "跳到推荐图腾",
   "game.lavaFountain.guide.screenReader.heading": "读屏与键盘操作",
   "game.lavaFountain.guide.screenReader.coords":
-    "行从上到下、列从左到右，从 1 开始编号。每个图腾会朗读为“火焰图腾（亮着）”或“流水图腾（已熄灭）”，并报出行列。",
+    "行从上到下、列从左到右，从 1 开始编号。每个图腾会朗读为“火焰图腾（亮着）”或“水之图腾（已熄灭）”，并报出行列。",
   "game.lavaFountain.guide.screenReader.movement":
     "用方向键在图腾间移动（开启边缘环绕时走到边缘会绕到对侧，否则停在边缘），Home/End 跳到行首或行尾，Page Up/Page Down 跳 5 行，回车或空格按下当前图腾。",
   "game.lavaFountain.guide.screenReader.announcements":
     "每次按下后，会朗读哪些图腾变了、它们的新状态，以及还剩几个火焰图腾。按 D 逐行朗读整张棋盘，按 J 显示并跳到推荐的图腾。",
   "game.lavaFountain.guide.screenReader.optional":
-    "提示、奇偶标记和影响范围预览都是可选辅助，默认关闭；只看火焰和流水的状态、按上面的规律就能解出谜题。",
+    "提示、奇偶标记和影响范围预览都是可选辅助，默认关闭；只看火焰和水之图腾的状态、按上面的规律就能解出谜题。",
   "game.lavaFountain.guide.tools.forgeSaveLabel": "自制、保存与棋盘库",
   "game.lavaFountain.guide.tools.forgeSaveText1": "：游玩时随时可以点击",
   "game.lavaFountain.guide.tools.forgeWord": "自制",
