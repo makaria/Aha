@@ -190,14 +190,6 @@ export async function idbListHistory<T>(
   );
 }
 
-export async function idbDeleteHistoryEntry(id: number): Promise<void> {
-  await runTx<void>("history", "readwrite", undefined, (tx, resolve) => {
-    const req = tx.objectStore("history").delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => resolve();
-  });
-}
-
 export async function idbClearHistory(game: string): Promise<void> {
   return runTx<void>("history", "readwrite", undefined, (tx, resolve) => {
     const store = tx.objectStore("history");

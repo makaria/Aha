@@ -52,7 +52,8 @@ export const zhCN = {
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "确认清空历史记录",
   "app.restore.failedTitle": "无法恢复已保存的数据",
-  "app.restore.failedDescription": "部分本地数据无效，已重置；其他数据不受影响。",
+  "app.restore.failedDescription":
+    "部分本地数据无效，暂时无法加载；原始数据已保留，其他数据不受影响。",
   "app.restore.dismiss": "知道了",
   "app.share.share": "分享",
   "app.share.copied": "已复制！",

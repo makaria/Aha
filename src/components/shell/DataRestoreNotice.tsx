@@ -8,7 +8,8 @@ import {
 
 /**
  * Non-blocking prompt shown when persisted local data failed to parse on restore.
- * The corrupt stored value has already been discarded; this tells the user why state reset.
+ * Invalid data is excluded from app state while raw storage remains untouched; this tells
+ * the user why part of their data could not be loaded.
  */
 export function DataRestoreNotice() {
   const t = useT();

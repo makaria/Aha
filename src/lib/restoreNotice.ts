@@ -1,7 +1,7 @@
 /**
  * Minimal store for user-facing notices when persisted data fails to parse during restore.
- * The corrupt stored value is discarded from storage at the parse boundary and the user is
- * prompted that it could not be restored.
+ * Invalid data is excluded from app state while raw stored data is left untouched; the user
+ * is prompted that it could not be restored.
  */
 export interface RestoreIssue {
   id: number;

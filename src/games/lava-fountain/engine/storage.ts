@@ -248,7 +248,6 @@ export async function loadSavedForgedBoards(
   if (loaded === null) return [];
   if (!Array.isArray(loaded)) {
     reportRestoreIssue("forged-boards");
-    await store.set(FORGED_BOARDS_KEY, []);
     return [];
   }
   const out: SavedForgedBoard[] = [];
@@ -261,8 +260,8 @@ export async function loadSavedForgedBoards(
     }
   }
   if (dropped) {
+    // Keep the raw stored list untouched for recovery; just exclude invalid entries in memory.
     reportRestoreIssue("forged-boards");
-    await store.set(FORGED_BOARDS_KEY, out);
   }
   return out;
 }

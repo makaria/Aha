@@ -78,8 +78,8 @@ describe("createLocalStore", () => {
     });
     expect(rejected.getSnapshot()).toBe(false);
     expect(onParseError).toHaveBeenCalledTimes(1);
-    // Corrupt stored state is discarded so it is never re-parsed on the next load.
-    expect(rejectedStorage.data.has("rejected:value")).toBe(false);
+    // Raw stored data is preserved for recovery; only the in-memory snapshot falls back.
+    expect(rejectedStorage.data.get("rejected:value")).toBe(JSON.stringify("nope"));
   });
 
   it("writes through, notifies subscribers, and keeps snapshot references stable", () => {

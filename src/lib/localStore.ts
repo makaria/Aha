@@ -64,17 +64,6 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
     for (const listener of listeners) listener();
   }
 
-  function discardStored(): void {
-    if (storage) {
-      try {
-        storage.removeItem(key);
-      } catch {
-        // Ignore storage removal failures.
-      }
-    }
-    memoryValues.delete(key);
-  }
-
   function loadFromStorage(): T {
     const raw = readRaw(storage, key);
     if (raw === null) return defaultValue;
@@ -83,14 +72,12 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
       decoded = JSON.parse(raw);
     } catch (error) {
       onParseError?.(error);
-      discardStored();
       return defaultValue;
     }
     try {
       return parse(decoded);
     } catch (error) {
       onParseError?.(error);
-      discardStored();
       return defaultValue;
     }
   }

@@ -225,13 +225,14 @@ describe("Lava Fountain serialization & URL codec", () => {
         rawStore.set(key, value);
       },
     };
-    // corrupt entries are dropped from memory AND removed from the store
+    // corrupt entries are excluded from app state but raw stored data is preserved
     const { resetRestoreIssuesForTests, getRestoreIssues } = await import("@/lib/restoreNotice");
     resetRestoreIssuesForTests();
+    const rawBefore = rawStore.get("lava-fountain:forged-boards");
     const boards = await loadSavedForgedBoards(store);
     expect(boards).toHaveLength(1);
     expect(boards[0].id).toBe("ok");
     expect(getRestoreIssues().some((issue) => issue.source === "forged-boards")).toBe(true);
-    expect(rawStore.get("lava-fountain:forged-boards")).toEqual([boards[0]]);
+    expect(rawStore.get("lava-fountain:forged-boards")).toBe(rawBefore);
   });
 });

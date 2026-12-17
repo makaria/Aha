@@ -52,7 +52,8 @@ export const zhTW = {
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "確認清空歷史記錄",
   "app.restore.failedTitle": "無法還原已儲存的資料",
-  "app.restore.failedDescription": "部分本機資料無效，已重設；其他資料不受影響。",
+  "app.restore.failedDescription":
+    "部分本機資料無效，暫時無法載入；原始資料已保留，其他資料不受影響。",
   "app.restore.dismiss": "知道了",
   "app.share.share": "分享",
   "app.share.copied": "已複製！",

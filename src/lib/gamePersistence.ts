@@ -1,7 +1,6 @@
 import {
   idbAddHistory,
   idbClearHistory,
-  idbDeleteHistoryEntry,
   idbGetConfig,
   idbListHistory,
   idbSetConfig,
@@ -27,7 +26,7 @@ export interface GamePersistenceSpec<TConfig extends object, TPayload extends ob
   configKey: string;
   defaultConfig: TConfig;
   maxHistory?: number;
-  /** Strict parser for stored config JSON. Throwing discards the bad stored value. */
+  /** Strict parser for stored config JSON. Throwing falls back to defaults without touching storage. */
   parseConfig?: (raw: unknown) => TConfig;
   /** Strict parser for a restored history payload. Throwing discards the corrupt row. */
   parseHistoryPayload?: (raw: unknown) => TPayload;
@@ -62,8 +61,8 @@ export function bestWinValue<T>(
 /**
  * Factory producing a typed IndexedDB PersistenceAdapter for any Aha! game,
  * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable.
- * Stored JSON is parsed strictly at restore time; values that fail parsing are discarded from
- * storage (never kept in app state) and a user-facing restore notice is reported.
+ * Stored JSON is parsed strictly at restore time; values that fail parsing are excluded from
+ * app state while raw stored data stays untouched, and a user-facing restore notice is reported.
  */
 export function createGamePersistence<TConfig extends object, TPayload extends object, TState>(
   spec: GamePersistenceSpec<TConfig, TPayload, TState>,
@@ -113,7 +112,7 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
         } catch (error) {
           toParseError(error);
           reportRestoreIssue("history");
-          if (typeof row.id === "number") void idbDeleteHistoryEntry(row.id);
+          // Keep the raw stored row untouched for recovery; just exclude it from app state.
         }
       }
       return out;

@@ -270,7 +270,6 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
           candidate = cbs.gameFromSearch(parsed);
         } catch {
           reportRestoreIssue("session");
-          void persistence.saveActiveSession(null);
           candidate = null;
         }
         if (
