@@ -495,9 +495,9 @@ test.describe("Chat Noir E2E smoke", () => {
           .__sharedPayloads,
     );
     expect(payloads[0]?.text).toContain("Chat Noir");
-    expect(payloads[0]?.url).toMatch(/^http/);
+    expect(payloads[0]?.text).toMatch(/https?:\/\//);
     expect(payloads[1]?.text).toContain("Chat Noir");
-    expect(payloads[1]?.url).toMatch(/^http/);
+    expect(payloads[1]?.text).toMatch(/https?:\/\//);
 
     expect(errors).toEqual([]);
   });
