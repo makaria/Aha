@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { unlockAudioContext } from "@/lib/audio";
 import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
@@ -71,11 +72,12 @@ const TotemCell = memo(function TotemCell({
   onKeyDown,
   registerRef,
 }: TotemCellProps) {
+  const t = useT();
   const overlayNotes: string[] = [];
-  if (isHint) overlayNotes.push("recommended move");
-  if (hasParityDot) overlayNotes.push("pressed odd number of times");
-  if (isReplayStep) overlayNotes.push("current replay step");
-  if (inFootprint) overlayNotes.push("in toggle footprint");
+  if (isHint) overlayNotes.push(t("game.lavaFountain.board.cellOverlayHint"));
+  if (hasParityDot) overlayNotes.push(t("game.lavaFountain.board.cellOverlayParity"));
+  if (isReplayStep) overlayNotes.push(t("game.lavaFountain.board.cellOverlayReplay"));
+  if (inFootprint) overlayNotes.push(t("game.lavaFountain.board.cellOverlayFootprint"));
   if (footprintSummary) overlayNotes.push(footprintSummary);
   const extra = overlayNotes.length > 0 ? `, ${overlayNotes.join(", ")}` : "";
   return (
@@ -86,7 +88,14 @@ const TotemCell = memo(function TotemCell({
       aria-colindex={col + 1}
       tabIndex={isFocusStop ? 0 : -1}
       disabled={!isInteractive}
-      aria-label={`Row ${row + 1} Column ${col + 1}: ${isFire ? "Fire Totem (lit)" : "Water Totem (extinguished)"}${extra}`}
+      aria-label={t("game.lavaFountain.board.cellAria", {
+        row: row + 1,
+        col: col + 1,
+        state: isFire
+          ? t("game.lavaFountain.board.cellFire")
+          : t("game.lavaFountain.board.cellWater"),
+        hint: extra,
+      })}
       data-testid={`totem-${row}-${col}`}
       data-state={isFire ? "fire" : "water"}
       data-replay-step={isReplayStep ? "true" : undefined}
@@ -143,6 +152,7 @@ export function TotemBoard({
   onToggleCell,
   focusRequest,
 }: TotemBoardProps) {
+  const t = useT();
   const { rows, cols } = config;
   const isInteractive = isForge || status !== "won";
   const cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -228,17 +238,18 @@ export function TotemBoard({
   return (
     <div className="lf-well flex w-full items-center justify-center rounded-xl p-1.5 sm:p-2.5">
       <p id={instructionsId} className="sr-only">
-        Lava Fountain board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost
-        column. Use arrow keys to move between totems, Home and End for the start and end of a row,
-        and Page Up or Page Down to jump five rows. Enter or Space presses the focused totem. Press
-        D to describe the whole board and J to jump to a recommended totem.
+        {t("game.lavaFountain.board.srInstructions", { cols, rows })}
       </p>
       <div
         role="grid"
         aria-rowcount={rows}
         aria-colcount={cols}
         aria-describedby={instructionsId}
-        aria-label={`Lava Fountain ${rows} by ${cols} totem board`}
+        aria-label={t("game.lavaFountain.board.ariaLabel", {
+          title: t("game.lavaFountain.meta.title"),
+          rows,
+          cols,
+        })}
         className="grid max-w-[min(92vw,500px)] select-none"
         style={{
           width: `min(100%, calc(min(60dvh, 500px) * ${cols} / ${rows}))`,
@@ -274,9 +285,16 @@ export function TotemBoard({
               const isFocusedCell = idx === hoveredIdx || idx === focusIdx;
               const footprintSummary =
                 showHoverFootprint && isFocusedCell && footprintIndices && idx === hoveredIdx
-                  ? `pressing toggles ${footprintIndices
-                      .map((i) => `Row ${Math.floor(i / cols) + 1} Column ${(i % cols) + 1}`)
-                      .join(", ")}`
+                  ? t("game.lavaFountain.board.footprintPresses", {
+                      cells: footprintIndices
+                        .map((i) =>
+                          t("game.lavaFountain.board.cellPosition", {
+                            row: Math.floor(i / cols) + 1,
+                            col: (i % cols) + 1,
+                          }),
+                        )
+                        .join(", "),
+                    })
                   : undefined;
 
               return (

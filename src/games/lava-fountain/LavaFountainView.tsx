@@ -4,6 +4,8 @@ import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useShareMeta } from "@/hooks/useShareMeta";
+import { useGameCopy } from "@/i18n/gameCopy";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { TotemBoard } from "./components/board/TotemBoard";
 import { ActionBar } from "./components/controls/ActionBar";
@@ -22,6 +24,7 @@ import {
   type SavedForgedBoard,
   type TotemBoardConfig,
 } from "./engine";
+import { gameConfig } from "./game.config";
 import { useLavaFountainSession } from "./hooks/useLavaFountainSession";
 import "./lava-fountain.css";
 
@@ -30,10 +33,15 @@ export interface LavaFountainViewProps {
   standalone?: boolean;
 }
 
-const TOPOLOGY_SHORT: Record<LavaFountainState["config"]["topology"], string> = {
-  cross: "Cross",
-  diagonal: "Diag",
-  burst: "3×3",
+type TopologyShortKey =
+  | "game.lavaFountain.topologyShort.cross"
+  | "game.lavaFountain.topologyShort.diagonal"
+  | "game.lavaFountain.topologyShort.burst";
+
+const TOPOLOGY_SHORT_KEY: Record<LavaFountainState["config"]["topology"], TopologyShortKey> = {
+  cross: "game.lavaFountain.topologyShort.cross",
+  diagonal: "game.lavaFountain.topologyShort.diagonal",
+  burst: "game.lavaFountain.topologyShort.burst",
 };
 
 function LavaFountainBoardsButton({
@@ -57,6 +65,7 @@ function LavaFountainBoardsButton({
   onEditSaved: (cfg: TotemBoardConfig, board: readonly number[], name?: string) => void;
   onDeleteSaved: (id: string) => void;
 }) {
+  const t = useT();
   const [boardsOpen, setBoardsOpen] = useState(false);
 
   return (
@@ -65,8 +74,8 @@ function LavaFountainBoardsButton({
         variant="secondary"
         className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1.5"
         onClick={() => setBoardsOpen(true)}
-        aria-label="Open Shaman Trials and Forged Boards"
-        title="Browse Shaman Trials & Saved Forged Boards"
+        aria-label={t("game.lavaFountain.boards.buttonAria")}
+        title={t("game.lavaFountain.boards.buttonTitle")}
       >
         <svg
           aria-hidden="true"
@@ -79,7 +88,7 @@ function LavaFountainBoardsButton({
         <span
           className={savedForgedBoards.length > 0 ? "inline-flex items-center" : "hidden sm:inline"}
         >
-          <span className="hidden sm:inline">Boards</span>
+          <span className="hidden sm:inline">{t("game.lavaFountain.boards.button")}</span>
           {savedForgedBoards.length > 0 && (
             <span className="tabular-nums">
               <span className="hidden sm:inline"> </span>({savedForgedBoards.length})
@@ -90,7 +99,7 @@ function LavaFountainBoardsButton({
 
       <SheetDialog
         open={boardsOpen}
-        title="Trials & Forged Boards"
+        title={t("game.lavaFountain.boards.dialogTitle")}
         onClose={() => setBoardsOpen(false)}
         size="lg"
         mobileOnly={false}
@@ -105,7 +114,11 @@ function LavaFountainBoardsButton({
             setBoardsOpen(false);
           }}
           onEditTrial={(level) => {
-            onEditTrial(level.config, level.board, `${level.name} (Forged)`);
+            onEditTrial(
+              level.config,
+              level.board,
+              t("game.lavaFountain.saveName.forgedNamed", { name: t(level.nameKey) }),
+            );
             setBoardsOpen(false);
           }}
           onPlaySaved={(saved) => {
@@ -113,7 +126,11 @@ function LavaFountainBoardsButton({
             setBoardsOpen(false);
           }}
           onEditSaved={(saved) => {
-            onEditSaved(saved.config, saved.board, `${saved.name} (Copy)`);
+            onEditSaved(
+              saved.config,
+              saved.board,
+              t("game.lavaFountain.saveName.copyNamed", { name: saved.name }),
+            );
             setBoardsOpen(false);
           }}
           onDeleteSaved={onDeleteSaved}
@@ -128,7 +145,9 @@ function LavaFountainBoardsButton({
 }
 
 export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountainViewProps) {
-  useDocumentTitle("Lava Fountain · Aha!");
+  const t = useT();
+  const gameCopy = useGameCopy(gameConfig);
+  useDocumentTitle(t("game.lavaFountain.documentTitle", { title: gameCopy.title }));
 
   const {
     state,
@@ -170,13 +189,21 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
   const getShareSummary = useCallback(() => {
     const href = typeof window !== "undefined" ? window.location.href : "";
     const shareUrl = buildLavaFountainShareUrl(state, href);
-    const parPart = state.parMoves !== null ? ` (Par ${state.parMoves})` : "";
-    return `Lava Fountain ${state.config.rows}×${state.config.cols} · ${state.cursor} moves${parPart}\n${shareUrl}`.trim();
-  }, [state]);
+    const parPart =
+      state.parMoves !== null ? t("game.lavaFountain.share.parPart", { par: state.parMoves }) : "";
+    return t("game.lavaFountain.share.summary", {
+      title: gameCopy.title,
+      rows: state.config.rows,
+      cols: state.config.cols,
+      moves: state.cursor,
+      parPart,
+      url: shareUrl,
+    }).trim();
+  }, [state, t, gameCopy.title]);
 
   useShareMeta({
-    title: "Lava Fountain · Aha!",
-    description: "Quell the Shaman's fiery totems with Water magic in this GF(2) Lights Out trial.",
+    title: t("game.lavaFountain.documentTitle", { title: gameCopy.title }),
+    description: t("game.lavaFountain.meta.description"),
   });
 
   const [focusRequest, setFocusRequest] = useState<{ idx: number; nonce: number } | null>(null);
@@ -217,8 +244,8 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
   const isOptimal = state.parMoves !== null && state.cursor <= state.parMoves;
 
   const configLabel = activeLevel
-    ? activeLevel.name
-    : `${state.config.rows}×${state.config.cols} · ${TOPOLOGY_SHORT[state.config.topology]}${state.config.wrap ? " · Wrap" : ""}`;
+    ? t(activeLevel.nameKey)
+    : `${state.config.rows}×${state.config.cols} · ${t(TOPOLOGY_SHORT_KEY[state.config.topology])}${state.config.wrap ? t("game.lavaFountain.topology.wrapSuffix") : ""}`;
   const statusTone =
     state.status === "won" && state.mode !== "forge"
       ? "bg-brand-soft text-brand-ink border-brand-line"
@@ -227,36 +254,46 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         : "bg-subtle text-ink-secondary border-line";
   const statusText =
     state.mode === "forge"
-      ? `Forge · ${litCount} lit`
+      ? t("game.lavaFountain.status.forgeLit", { count: litCount })
       : state.status === "won"
-        ? `Calmed in ${state.cursor}m`
-        : `Fire: ${litCount} · Moves: ${state.cursor}${state.parMoves !== null ? ` / ${state.parMoves}` : ""}`;
+        ? t("game.lavaFountain.status.calmedIn", { moves: state.cursor })
+        : state.parMoves !== null
+          ? t("game.lavaFountain.status.playingWithPar", {
+              lit: litCount,
+              moves: state.cursor,
+              par: state.parMoves,
+            })
+          : t("game.lavaFountain.status.playing", { lit: litCount, moves: state.cursor });
   const statusShort =
     state.mode === "forge"
-      ? "Forge"
+      ? t("game.lavaFountain.status.forgeShort")
       : state.status === "won"
-        ? `Win · ${state.cursor}m`
-        : `${litCount} Fire · ${state.cursor}m`;
+        ? t("game.lavaFountain.status.winShort", { moves: state.cursor })
+        : t("game.lavaFountain.status.shortPlaying", { lit: litCount, moves: state.cursor });
   const showStatusBadge = state.mode === "forge" || state.status === "won";
 
   return (
     <GamePageFrame
       dataGame="lava-fountain"
       uiPrefs={{ ...prefs, showActionBar: prefs.showActionBar || state.mode === "forge" }}
-      seedLabel={state.seed > 0 ? `#${state.seed}${isDaily ? " · Daily" : ""}` : undefined}
+      seedLabel={
+        state.seed > 0
+          ? `#${state.seed}${isDaily ? t("game.lavaFountain.status.dailySuffix") : ""}`
+          : undefined
+      }
       storageAvailable={storageAvailable}
       historyCount={history.length}
       getShareSummary={getShareSummary}
       liveAnnouncement={announcement}
       topBar={{
-        title: "Lava Fountain",
+        title: gameCopy.title,
         standalone,
         isDaily,
         dailyTitle: isDaily
-          ? "Playing today's Daily Trial (click to restart)"
-          : "Play today's shared Daily Trial",
+          ? t("game.lavaFountain.topBar.dailyActive")
+          : t("game.lavaFountain.topBar.dailyIdle"),
         onStartDaily: () => startMode("daily"),
-        newGameTitle: "Start a fresh random board (Shortcut: N)",
+        newGameTitle: t("game.lavaFountain.topBar.newGameTitle"),
         onNewGame: () => startNewRandomGame(),
         badges: (
           <span className="inline-flex min-w-0 items-center truncate rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
@@ -278,9 +315,9 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         ),
       }}
       guide={{
-        title: "Lava Fountain Guide",
-        ariaLabel: "How to play and rules guide",
-        tooltip: "Rules & Guide",
+        title: t("game.lavaFountain.guide.title"),
+        ariaLabel: t("game.lavaFountain.guide.ariaLabel"),
+        tooltip: t("game.lavaFountain.guide.tooltip"),
         render: () => <GuideDialog />,
       }}
       board={
@@ -295,7 +332,9 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
               <span className="font-mono font-bold tracking-wider">
                 {String(litCount).padStart(2, "0")}
               </span>
-              <span className="text-[10px] tracking-wide uppercase">Fire</span>
+              <span className="text-[10px] tracking-wide uppercase">
+                {t("game.lavaFountain.board.fireLabel")}
+              </span>
             </div>
 
             {showStatusBadge ? (
@@ -310,12 +349,14 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
               </span>
             ) : (
               <div className="lf-shrine-title hidden text-[11px] font-semibold tracking-widest uppercase sm:block">
-                Maelstrom Shrine
+                {t("game.lavaFountain.board.shrineTitle")}
               </div>
             )}
 
             <div className="lf-rune-counter lf-water-counter flex items-center gap-1.5 rounded-lg px-2.5 py-1">
-              <span className="text-[10px] tracking-wide uppercase">Moves</span>
+              <span className="text-[10px] tracking-wide uppercase">
+                {t("game.lavaFountain.board.movesLabel")}
+              </span>
               <span className="font-mono font-bold tracking-wider">
                 {String(state.cursor).padStart(2, "0")}
               </span>
@@ -346,23 +387,32 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
         tone: "win",
         placement: "bottom",
         dismissKey: `${state.mode}:${state.seed}:${state.campaignId ?? ""}:${state.finishedAt ?? 0}`,
-        title: `Totems Calmed! ${isOptimal ? "Optimal Par!" : ""}`,
+        title: isOptimal
+          ? t("game.lavaFountain.banner.winTitleOptimal")
+          : t("game.lavaFountain.banner.winTitle"),
         subtitle: (
           <>
-            Solved in <strong>{state.cursor}</strong> moves
-            {state.parMoves !== null ? ` (Par ${state.parMoves})` : ""} ·{" "}
-            {(state.elapsedMs / 1000).toFixed(1)}s
+            {t("game.lavaFountain.banner.solvedIn")} <strong>{state.cursor}</strong>{" "}
+            {state.parMoves !== null
+              ? t("game.lavaFountain.banner.movesWithPar", { par: state.parMoves })
+              : t("game.lavaFountain.banner.movesOnly")}{" "}
+            · {(state.elapsedMs / 1000).toFixed(1)}s
           </>
         ),
         announcement:
           state.mode !== "forge"
-            ? `All totems calmed in ${state.cursor} moves${isOptimal ? " with optimal par" : ""}!`
+            ? isOptimal
+              ? t("game.lavaFountain.announce.allCalmedOptimal", { moves: state.cursor })
+              : t("game.lavaFountain.announce.allCalmed", { moves: state.cursor })
             : undefined,
         getSharePayload: getShareSummary,
         primaryAction:
           state.mode === "campaign" && nextCampaignLevel
-            ? { label: "Next Trial", onClick: () => startMode("campaign", nextCampaignLevel.id) }
-            : { label: "New Game", onClick: () => startNewRandomGame() },
+            ? {
+                label: t("game.lavaFountain.banner.nextTrial"),
+                onClick: () => startMode("campaign", nextCampaignLevel.id),
+              }
+            : { label: t("app.topBar.newGame"), onClick: () => startNewRandomGame() },
       }}
       actionBar={
         <ActionBar

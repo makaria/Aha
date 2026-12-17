@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, GameActionBar } from "@/components";
 import { useShare } from "@/hooks/useShare";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { announce } from "@/lib/announcer";
 import type { LavaFountainState, SolverResult } from "../../engine";
@@ -41,6 +42,7 @@ export function ActionBar({
   onCycleOptimalHint,
   getShareSummary,
 }: ActionBarProps) {
+  const t = useT();
   const isForge = state.mode === "forge";
   const [saveOpen, setSaveOpen] = useState(false);
   const [boardName, setBoardName] = useState("");
@@ -71,18 +73,21 @@ export function ActionBar({
   const optimalCount = solverResult?.optimalSolutions.length ?? 0;
   const optimalLabel =
     hintMode === "optimal" && optimalCount > 0
-      ? `Hint ${(hintSolutionIndex % optimalCount) + 1}/${optimalCount}`
-      : "Hint";
+      ? t("game.lavaFountain.action.hintCounter", {
+          index: (hintSolutionIndex % optimalCount) + 1,
+          total: optimalCount,
+        })
+      : t("game.lavaFountain.action.hint");
   const canSaveForge = !solving && Boolean(solverResult?.solvable) && litCount > 0;
   const canSavePlay =
     state.status === "won" ? state.initialBoard.some((cell) => cell === 1) : litCount > 0;
   const canSave = isForge ? canSaveForge : canSavePlay;
   const forgeDisabledReason = solving
-    ? "Wait for the solvability check to finish."
+    ? t("game.lavaFountain.action.waitSolvability")
     : !solverResult?.solvable
-      ? "This board is unsolvable; add or remove fire totems first."
-      : "Add at least one fire totem first.";
-  const playSaveDisabledReason = "There is no dark totem to save on this board.";
+      ? t("game.lavaFountain.action.unsolvableReason")
+      : t("game.lavaFountain.action.addFireReason");
+  const playSaveDisabledReason = t("game.lavaFountain.action.nothingToSave");
 
   const openSaveForm = () => {
     setBoardName(suggestedSaveName);
@@ -96,7 +101,7 @@ export function ActionBar({
     onSaveForgedBoard(boardName);
     setSaveOpen(false);
     setJustSaved(true);
-    announce("Board saved.");
+    announce(t("game.lavaFountain.announce.boardSaved"));
     if (justSavedTimerRef.current !== null) {
       window.clearTimeout(justSavedTimerRef.current);
     }
@@ -112,7 +117,7 @@ export function ActionBar({
         <>
           <div
             role="group"
-            aria-label="Board mode"
+            aria-label={t("game.lavaFountain.action.modeGroupLabel")}
             className="inline-flex rounded-lg bg-subtle p-0.5"
           >
             <button
@@ -129,12 +134,12 @@ export function ActionBar({
                 !isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
               )}
             >
-              Play
+              {t("game.lavaFountain.action.play")}
             </button>
             <button
               type="button"
               aria-pressed={isForge}
-              title="Forge current board"
+              title={t("game.lavaFountain.action.forgeTitle")}
               onClick={() => {
                 if (!isForge) {
                   setSaveOpen(false);
@@ -146,7 +151,7 @@ export function ActionBar({
                 isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
               )}
             >
-              Forge
+              {t("game.lavaFountain.action.forge")}
             </button>
           </div>
 
@@ -159,7 +164,7 @@ export function ActionBar({
                 title={!canSaveForge ? forgeDisabledReason : undefined}
                 onClick={onPlayFromForge}
               >
-                Play Board
+                {t("game.lavaFountain.action.playBoard")}
               </Button>
               <Button
                 variant="secondary"
@@ -168,14 +173,16 @@ export function ActionBar({
                 title={!canSaveForge ? forgeDisabledReason : undefined}
                 onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
               >
-                {justSaved ? "Saved!" : "Save"}
+                {justSaved
+                  ? t("game.lavaFountain.action.saved")
+                  : t("game.lavaFountain.action.save")}
               </Button>
               <Button
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 onClick={onReset}
               >
-                Clear All
+                {t("game.lavaFountain.action.clearAll")}
               </Button>
               <span
                 className={cn(
@@ -188,10 +195,12 @@ export function ActionBar({
                 )}
               >
                 {solving
-                  ? "Checking..."
+                  ? t("game.lavaFountain.action.checking")
                   : solverResult?.solvable
-                    ? `Solvable (${solverResult.optimalMoves}m)`
-                    : "Unsolvable"}
+                    ? t("game.lavaFountain.action.solvable", {
+                        moves: solverResult.optimalMoves,
+                      })
+                    : t("game.lavaFountain.action.unsolvable")}
               </span>
             </>
           ) : (
@@ -200,10 +209,10 @@ export function ActionBar({
                 variant="secondary"
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 onClick={onReset}
-                title="Restart same puzzle (Shortcut: R)"
+                title={t("game.lavaFountain.action.retryTitle")}
                 aria-keyshortcuts="R"
               >
-                Retry
+                {t("game.lavaFountain.action.retry")}
               </Button>
             )
           )}
@@ -219,7 +228,7 @@ export function ActionBar({
                   aria-pressed={hintMode === "optimal"}
                   className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                   onClick={onCycleOptimalHint}
-                  title="Cycle optimal GF(2) solutions (Shortcut: H)"
+                  title={t("game.lavaFountain.action.hintTitle")}
                   aria-keyshortcuts="H"
                 >
                   {optimalLabel}
@@ -230,9 +239,13 @@ export function ActionBar({
                 className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
                 disabled={!canSavePlay}
                 onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-                title={canSavePlay ? "Save current board to Forged Boards" : playSaveDisabledReason}
+                title={
+                  canSavePlay ? t("game.lavaFountain.action.saveTitle") : playSaveDisabledReason
+                }
               >
-                {justSaved ? "Saved!" : "Save"}
+                {justSaved
+                  ? t("game.lavaFountain.action.saved")
+                  : t("game.lavaFountain.action.save")}
               </Button>
             </>
           )}
@@ -244,9 +257,11 @@ export function ActionBar({
               onClick={() => void shareState.share("summary")}
             >
               <span className="inline-grid items-center justify-items-center">
-                <span className="invisible col-start-1 row-start-1">Copied!</span>
+                <span className="invisible col-start-1 row-start-1">{t("app.share.copied")}</span>
                 <span className="col-start-1 row-start-1">
-                  {shareState.copiedMode === "summary" ? "Copied!" : "Share"}
+                  {shareState.copiedMode === "summary"
+                    ? t("app.share.copied")
+                    : t("app.share.share")}
                 </span>
               </span>
             </Button>
@@ -264,8 +279,8 @@ export function ActionBar({
               type="text"
               value={boardName}
               onChange={(e) => setBoardName(e.target.value)}
-              placeholder="Board name..."
-              aria-label="Forged board name"
+              placeholder={t("game.lavaFountain.action.boardNamePlaceholder")}
+              aria-label={t("game.lavaFountain.action.boardNameLabel")}
               maxLength={48}
               className="min-w-0 flex-1 rounded-lg border border-line bg-subtle px-2.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"
             />
@@ -275,7 +290,7 @@ export function ActionBar({
               disabled={!canSave}
               className="h-7 px-2.5 py-0 text-xs"
             >
-              Save Board
+              {t("game.lavaFountain.action.saveBoard")}
             </Button>
             <Button
               type="button"
@@ -283,7 +298,7 @@ export function ActionBar({
               className="h-7 px-2 py-0 text-xs"
               onClick={() => setSaveOpen(false)}
             >
-              Cancel
+              {t("game.lavaFountain.action.cancel")}
             </Button>
           </form>
         ) : undefined

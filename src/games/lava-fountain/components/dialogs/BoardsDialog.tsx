@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { CAMPAIGN_LEVELS, type CampaignLevel, type SavedForgedBoard } from "../../engine";
 
@@ -18,10 +19,15 @@ export interface BoardsDialogProps {
   onStartFreshForge: () => void;
 }
 
-const TOPOLOGY_SHORT: Record<SavedForgedBoard["config"]["topology"], string> = {
-  cross: "Cross",
-  diagonal: "Diag",
-  burst: "3×3",
+type TopologyShortKey =
+  | "game.lavaFountain.topologyShort.cross"
+  | "game.lavaFountain.topologyShort.diagonal"
+  | "game.lavaFountain.topologyShort.burst";
+
+const TOPOLOGY_SHORT_KEY: Record<SavedForgedBoard["config"]["topology"], TopologyShortKey> = {
+  cross: "game.lavaFountain.topologyShort.cross",
+  diagonal: "game.lavaFountain.topologyShort.diagonal",
+  burst: "game.lavaFountain.topologyShort.burst",
 };
 
 export function BoardsDialog({
@@ -36,6 +42,7 @@ export function BoardsDialog({
   onDeleteSaved,
   onStartFreshForge,
 }: BoardsDialogProps) {
+  const t = useT();
   const [tab, setTab] = useState<BoardsDialogTab>(initialTab);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const baseId = useId();
@@ -82,7 +89,7 @@ export function BoardsDialog({
     <div className="flex flex-col gap-4 text-sm">
       <div
         role="tablist"
-        aria-label="Board library"
+        aria-label={t("game.lavaFountain.boards.libraryLabel")}
         className="flex rounded-xl bg-subtle p-1"
         onKeyDown={handleTabKeyDown}
       >
@@ -99,7 +106,7 @@ export function BoardsDialog({
             tab === "trials" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
           )}
         >
-          Shaman Trials ({CAMPAIGN_LEVELS.length})
+          {t("game.lavaFountain.boards.trialsTab", { count: CAMPAIGN_LEVELS.length })}
         </button>
         <button
           type="button"
@@ -114,7 +121,7 @@ export function BoardsDialog({
             tab === "forged" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
           )}
         >
-          Forged Boards ({savedForgedBoards.length})
+          {t("game.lavaFountain.boards.forgedTab", { count: savedForgedBoards.length })}
         </button>
       </div>
 
@@ -126,13 +133,14 @@ export function BoardsDialog({
         {tab === "trials" ? (
           <div
             role="region"
-            aria-label="Shaman Trials list"
+            aria-label={t("game.lavaFountain.boards.trialsListLabel")}
             tabIndex={0}
             className="flex max-h-[55dvh] flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
             style={{ scrollbarGutter: "stable" }}
           >
             {CAMPAIGN_LEVELS.map((level) => {
               const active = activeCampaignId === level.id;
+              const levelName = t(level.nameKey);
               return (
                 <div
                   key={level.id}
@@ -144,25 +152,27 @@ export function BoardsDialog({
                   )}
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold">{level.name}</div>
-                    <div className="truncate text-[11px] text-ink-muted">{level.subtitle}</div>
+                    <div className="truncate text-xs font-semibold">{levelName}</div>
+                    <div className="truncate text-[11px] text-ink-muted">
+                      {t(level.subtitleKey)}
+                    </div>
                   </div>
                   <div className="flex h-8 shrink-0 items-center gap-1.5">
                     <Button
                       variant="secondary"
                       className="h-8 px-2.5 py-0 text-xs"
                       onClick={() => onEditTrial(level)}
-                      aria-label={`Forge ${level.name}`}
+                      aria-label={t("game.lavaFountain.boards.forgeNamed", { name: levelName })}
                     >
-                      Forge
+                      {t("game.lavaFountain.action.forge")}
                     </Button>
                     <Button
                       variant="primary"
                       className="h-8 px-2.5 py-0 text-xs"
                       onClick={() => onPlayTrial(level.id)}
-                      aria-label={`Play ${level.name}`}
+                      aria-label={t("game.lavaFountain.boards.playNamed", { name: levelName })}
                     >
-                      Play
+                      {t("game.lavaFountain.action.play")}
                     </Button>
                   </div>
                 </div>
@@ -174,35 +184,52 @@ export function BoardsDialog({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-ink-muted">
                 {storageAvailable
-                  ? "Saved custom boards stored locally in this browser."
-                  : "Local storage unavailable in this context."}
+                  ? t("game.lavaFountain.boards.savedNote")
+                  : t("game.lavaFountain.boards.unavailableNote")}
               </span>
               <Button
                 variant="secondary"
                 className="h-8 shrink-0 px-2.5 py-0 text-xs"
                 onClick={onStartFreshForge}
               >
-                + New in Forge
+                {t("game.lavaFountain.boards.newInForge")}
               </Button>
             </div>
 
             {savedForgedBoards.length === 0 ? (
               <div className="rounded-xl border border-dashed border-line bg-subtle px-4 py-6 text-center text-xs text-ink-muted">
-                No saved forged boards yet. Click <strong>Forge</strong> below the board (or{" "}
-                <strong>Save</strong> during play, or <strong>Forge</strong> on any Shaman Trial) to
-                sculpt and save custom boards.
+                {t("game.lavaFountain.boards.emptyLead")}{" "}
+                <strong>{t("game.lavaFountain.boards.emptyForgeWord")}</strong>{" "}
+                {t("game.lavaFountain.boards.emptyMid1")}{" "}
+                <strong>{t("game.lavaFountain.boards.emptySaveWord")}</strong>{" "}
+                {t("game.lavaFountain.boards.emptyMid2")}{" "}
+                <strong>{t("game.lavaFountain.boards.emptyForgeWord")}</strong>{" "}
+                {t("game.lavaFountain.boards.emptyTail")}
               </div>
             ) : (
               <div
                 role="region"
-                aria-label="Saved forged boards list"
+                aria-label={t("game.lavaFountain.boards.forgedListLabel")}
                 tabIndex={0}
                 className="flex max-h-[50dvh] flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                 style={{ scrollbarGutter: "stable" }}
               >
                 {savedForgedBoards.map((item) => {
                   const isConfirming = confirmDeleteId === item.id;
-                  const meta = `${item.config.rows}×${item.config.cols} · ${TOPOLOGY_SHORT[item.config.topology]}${item.config.wrap ? " · Wrap" : ""} · Par ${item.parMoves}`;
+                  const dims = `${item.config.rows}×${item.config.cols}`;
+                  const topo = t(TOPOLOGY_SHORT_KEY[item.config.topology]);
+                  const meta = item.config.wrap
+                    ? t("game.lavaFountain.boards.itemMetaWrap", {
+                        dims,
+                        topo,
+                        wrap: t("game.lavaFountain.topology.wrapWord"),
+                        par: item.parMoves,
+                      })
+                    : t("game.lavaFountain.boards.itemMeta", {
+                        dims,
+                        topo,
+                        par: item.parMoves,
+                      });
                   return (
                     <div
                       key={item.id}
@@ -215,7 +242,9 @@ export function BoardsDialog({
                       <div className="flex h-8 shrink-0 items-center gap-1.5">
                         {isConfirming ? (
                           <>
-                            <span className="text-[11px] font-medium text-warn-ink">Delete?</span>
+                            <span className="text-[11px] font-medium text-warn-ink">
+                              {t("game.lavaFountain.boards.deletePrompt")}
+                            </span>
                             <Button
                               ref={confirmRef}
                               variant="secondary"
@@ -226,7 +255,7 @@ export function BoardsDialog({
                                 onDeleteSaved(item.id);
                               }}
                             >
-                              Confirm
+                              {t("game.lavaFountain.boards.confirm")}
                             </Button>
                             <Button
                               ref={cancelRef}
@@ -234,7 +263,7 @@ export function BoardsDialog({
                               className="h-8 px-2 py-0 text-xs"
                               onClick={() => setConfirmDeleteId(null)}
                             >
-                              Cancel
+                              {t("game.lavaFountain.boards.cancel")}
                             </Button>
                           </>
                         ) : (
@@ -243,17 +272,21 @@ export function BoardsDialog({
                               variant="secondary"
                               className="h-8 px-2.5 py-0 text-xs"
                               onClick={() => onEditSaved(item)}
-                              aria-label={`Forge ${item.name}`}
+                              aria-label={t("game.lavaFountain.boards.forgeNamed", {
+                                name: item.name,
+                              })}
                             >
-                              Forge
+                              {t("game.lavaFountain.action.forge")}
                             </Button>
                             <Button
                               variant="primary"
                               className="h-8 px-2.5 py-0 text-xs"
                               onClick={() => onPlaySaved(item)}
-                              aria-label={`Play ${item.name}`}
+                              aria-label={t("game.lavaFountain.boards.playNamed", {
+                                name: item.name,
+                              })}
                             >
-                              Play
+                              {t("game.lavaFountain.action.play")}
                             </Button>
                             <Button
                               ref={(el) => {
@@ -262,9 +295,11 @@ export function BoardsDialog({
                               variant="ghost"
                               className="h-8 px-2 py-0 text-xs text-ink-muted hover:text-warn-ink"
                               onClick={() => setConfirmDeleteId(item.id)}
-                              aria-label={`Delete ${item.name}`}
+                              aria-label={t("game.lavaFountain.boards.deleteNamed", {
+                                name: item.name,
+                              })}
                             >
-                              Delete
+                              {t("game.lavaFountain.boards.delete")}
                             </Button>
                           </>
                         )}
