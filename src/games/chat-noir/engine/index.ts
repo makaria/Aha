@@ -73,7 +73,8 @@ export {
   hasSearchParams,
   searchEquals,
   stateToSearch,
-  validateChatNoirSearch,
+  parseChatNoirSearch,
+  parseChatNoirSearchParams,
   type ChatNoirSearch,
 } from "./serialization";
 export { playBlockSound, playMeowSound, playWinSound, preloadChatNoirSounds } from "./sound";
@@ -81,6 +82,8 @@ export {
   chatNoirPersistence,
   computeBestMoves,
   DEFAULT_CHAT_NOIR_CONFIG,
+  parseChatNoirConfig,
+  parseChatNoirHistoryPayload,
   type ChatNoirConfig,
   type ChatNoirHistoryEntry,
   type ChatNoirHistoryPayload,

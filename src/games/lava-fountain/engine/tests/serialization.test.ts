@@ -10,6 +10,10 @@ import {
   encodeMoves,
   gameFromConfig,
   gameFromSearch,
+  loadSavedForgedBoards,
+  parseLavaFountainHistoryPayload,
+  parseLavaFountainPreferences,
+  parseLavaFountainSearch,
   hasSearchParams,
   searchEquals,
   seekStep,
@@ -121,5 +125,113 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(campaignRt.cursor).toBe(0);
     expect(campaignRt.moves.map((m) => m.index)).toEqual([4]);
     expect(seekStep(campaignRt, 1).status).toBe("won");
+  });
+
+  it("strictly parses restored search, config, history, and forged boards", async () => {
+    expect(parseLavaFountainSearch({ m: "random", p: "6x6", t: "diagonal", s: 42 })).toEqual({
+      m: "random",
+      p: "6x6",
+      t: "diagonal",
+      s: 42,
+    });
+    expect(() => parseLavaFountainSearch({ m: "bogus" })).toThrow();
+    expect(() => parseLavaFountainSearch({ r: 999 })).toThrow();
+    expect(() => parseLavaFountainSearch({ w: 9 })).toThrow();
+    expect(() => parseLavaFountainSearch({ d: "not-a-date" })).toThrow();
+    expect(() => gameFromSearch({ m: "bogus" } as never)).toThrow();
+
+    expect(
+      parseLavaFountainPreferences({
+        preset: "5x5",
+        customRows: 5,
+        customCols: 5,
+        topology: "cross",
+        wrap: false,
+        showTotemMind: false,
+        showHoverFootprint: false,
+        showClickParity: false,
+        showDailyButton: true,
+        showActionBar: true,
+        showHintButton: false,
+        showReplayBar: false,
+        showGameOverBanner: true,
+        keyboardShortcuts: true,
+      }),
+    ).toMatchObject({ preset: "5x5", topology: "cross" });
+    expect(parseLavaFountainPreferences({})).toMatchObject({ preset: "5x5" });
+    expect(() => parseLavaFountainPreferences({ preset: "bogus" })).toThrow();
+    expect(() => parseLavaFountainPreferences({ customRows: 999 })).toThrow();
+    expect(() => parseLavaFountainPreferences({ wrap: "yes" })).toThrow();
+    expect(() => gameFromConfig({ preset: "bogus" } as never)).toThrow();
+
+    const validHistory = {
+      mode: "random" as const,
+      preset: "5x5" as const,
+      rows: 5,
+      cols: 5,
+      topology: "cross" as const,
+      wrap: false,
+      seed: 42,
+      dailyDate: null,
+      campaignId: null,
+      moves: 3,
+      moveIndices: [1, 2, 3],
+      parMoves: 2,
+      elapsedMs: 1000,
+      won: true,
+    };
+    expect(parseLavaFountainHistoryPayload(validHistory)).toEqual(validHistory);
+    expect(() => parseLavaFountainHistoryPayload({ ...validHistory, mode: "bogus" })).toThrow();
+    expect(() =>
+      parseLavaFountainHistoryPayload({ ...validHistory, moveIndices: [999] }),
+    ).toThrow();
+    expect(() => parseLavaFountainHistoryPayload({ ...validHistory, won: "yes" })).toThrow();
+
+    const rawStore = new Map<string, unknown>([
+      [
+        "lava-fountain:forged-boards",
+        [
+          {
+            id: "ok",
+            name: "Good",
+            config: { rows: 2, cols: 2, topology: "cross", wrap: false },
+            board: [1, 0, 0, 1],
+            parMoves: 1,
+            createdAt: 123,
+          },
+          {
+            id: "bad-config",
+            name: "Bad",
+            config: { rows: 2, cols: 2, topology: "bogus", wrap: false },
+            board: [1, 0, 0, 1],
+            parMoves: 1,
+            createdAt: 123,
+          },
+          {
+            id: "bad-board",
+            name: "Bad board",
+            config: { rows: 2, cols: 2, topology: "cross", wrap: false },
+            board: [1, 2, 0, 1],
+            parMoves: 1,
+            createdAt: 123,
+          },
+          null,
+        ],
+      ],
+    ]);
+    const store = {
+      get: async <T>(key: string) => (rawStore.get(key) as T | undefined) ?? null,
+      set: async <T>(key: string, value: T) => {
+        rawStore.set(key, value);
+      },
+    };
+    // corrupt entries are dropped from memory AND removed from the store
+    const { resetRestoreIssuesForTests, getRestoreIssues } = await import("@/lib/restoreNotice");
+    resetRestoreIssuesForTests();
+    const boards = await loadSavedForgedBoards(store);
+    expect(boards).toHaveLength(1);
+    expect(boards[0].id).toBe("ok");
+    expect(getRestoreIssues().some((issue) => issue.source === "forged-boards")).toBe(true);
+    expect(rawStore.get("lava-fountain:forged-boards")).toEqual([boards[0]]);
   });
 });

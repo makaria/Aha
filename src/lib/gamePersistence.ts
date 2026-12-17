@@ -1,16 +1,15 @@
 import {
   idbAddHistory,
   idbClearHistory,
+  idbDeleteHistoryEntry,
   idbGetConfig,
   idbListHistory,
   idbSetConfig,
   isIdbAvailable,
 } from "./idb";
 import { createLocalStore } from "./localStore";
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+import { toParseError } from "./parse";
+import { reportRestoreIssue } from "./restoreNotice";
 
 export interface PersistenceAdapter<TConfig, THistory, TState> {
   isAvailable: () => Promise<boolean>;
@@ -28,6 +27,10 @@ export interface GamePersistenceSpec<TConfig extends object, TPayload extends ob
   configKey: string;
   defaultConfig: TConfig;
   maxHistory?: number;
+  /** Strict parser for stored config JSON. Throwing discards the bad stored value. */
+  parseConfig?: (raw: unknown) => TConfig;
+  /** Strict parser for a restored history payload. Throwing discards the corrupt row. */
+  parseHistoryPayload?: (raw: unknown) => TPayload;
   toHistoryPayload: (state: TState) => TPayload | null;
 }
 
@@ -58,18 +61,28 @@ export function bestWinValue<T>(
 
 /**
  * Factory producing a typed IndexedDB PersistenceAdapter for any Aha! game,
- * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable in tests.
+ * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable.
+ * Stored JSON is parsed strictly at restore time; values that fail parsing are discarded from
+ * storage (never kept in app state) and a user-facing restore notice is reported.
  */
 export function createGamePersistence<TConfig extends object, TPayload extends object, TState>(
   spec: GamePersistenceSpec<TConfig, TPayload, TState>,
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
-  const { gameId, configKey, defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
+  const {
+    gameId,
+    configKey,
+    defaultConfig,
+    maxHistory = 100,
+    parseConfig,
+    parseHistoryPayload,
+    toHistoryPayload,
+  } = spec;
   const sessionKey = `${gameId}:active-session`;
   const configStore = createLocalStore<TConfig>({
     key: configKey,
     defaultValue: defaultConfig,
-    parse: (raw) =>
-      isPlainRecord(raw) ? { ...defaultConfig, ...(raw as Partial<TConfig>) } : defaultConfig,
+    parse: parseConfig ?? ((raw: unknown) => raw as TConfig),
+    onParseError: () => reportRestoreIssue("config"),
   });
 
   return {
@@ -90,11 +103,20 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
       limit = DEFAULT_HISTORY_LIMIT,
     ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
       const rows = await idbListHistory<TPayload>(gameId, limit);
-      return rows.map((row) => ({
-        id: row.id,
-        playedAt: row.playedAt,
-        ...row.data,
-      }));
+      const out: Array<TPayload & { id: number; playedAt: number }> = [];
+      for (const row of rows) {
+        try {
+          const payload = parseHistoryPayload
+            ? parseHistoryPayload(row.data)
+            : (row.data as TPayload);
+          out.push({ id: row.id, playedAt: row.playedAt, ...payload });
+        } catch (error) {
+          toParseError(error);
+          reportRestoreIssue("history");
+          if (typeof row.id === "number") void idbDeleteHistoryEntry(row.id);
+        }
+      }
+      return out;
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
       const payload = toHistoryPayload(state);

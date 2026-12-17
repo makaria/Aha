@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_HISTORY_LIMIT, type PersistenceAdapter } from "@/lib/gamePersistence";
+import { reportRestoreIssue } from "@/lib/restoreNotice";
 
 export interface UrlSyncAdapter<TSearch> {
   search: TSearch;
@@ -21,6 +22,8 @@ export interface UseGameSessionOptions<TState, TConfig extends object, THistory,
   hasReplayParams?: (search: TSearch) => boolean;
   searchEquals: (a: TSearch, b: TSearch) => boolean;
   stateToSearch: (state: TState, options?: { includeReplay?: boolean }) => TSearch;
+  /** Strict parser for restored active-session snapshots; throws on invalid data. */
+  parseRestoredSearch?: (raw: unknown) => TSearch;
   gameFromSearch: (search: TSearch) => TState;
   gameFromConfig: (config: TConfig) => TState;
   /** Returns true when the current state can be safely replaced by hydrated config/session on mount. */
@@ -98,6 +101,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
   hasReplayParams,
   searchEquals,
   stateToSearch,
+  parseRestoredSearch,
   gameFromSearch,
   gameFromConfig,
   canHydrateState,
@@ -132,6 +136,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     hasReplayParams,
     searchEquals,
     stateToSearch,
+    parseRestoredSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState,
@@ -143,6 +148,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     hasReplayParams,
     searchEquals,
     stateToSearch,
+    parseRestoredSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState,
@@ -233,9 +239,9 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       }
 
       const [savedConfig, savedHistory, savedSession] = await Promise.all([
-        persistence.loadConfig(),
-        persistence.loadHistory(historyLimit),
-        persistence.loadActiveSession(),
+        persistence.loadConfig().catch(() => defaultConfig),
+        persistence.loadHistory(historyLimit).catch(() => [] as THistory[]),
+        persistence.loadActiveSession().catch(() => null),
       ]);
       if (!active) return;
 
@@ -256,8 +262,19 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
       const cbs = callbacksRef.current;
       let restoredSession = false;
       if (savedSession && typeof savedSession === "object" && cbs.isInProgress) {
-        const candidate = cbs.gameFromSearch(savedSession as TSearch);
+        let candidate: TState | null = null;
+        try {
+          const parsed = cbs.parseRestoredSearch
+            ? cbs.parseRestoredSearch(savedSession)
+            : (savedSession as TSearch);
+          candidate = cbs.gameFromSearch(parsed);
+        } catch {
+          reportRestoreIssue("session");
+          void persistence.saveActiveSession(null);
+          candidate = null;
+        }
         if (
+          candidate &&
           cbs.isInProgress(candidate) &&
           shouldRestoreActiveSession({
             hasInitialUrlParams: hasInitialUrlParamsRef.current,
@@ -285,9 +302,13 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
           canHydrateState: cbs.canHydrateState(stateRef.current),
         })
       ) {
-        const next = cbs.gameFromConfig(merged);
-        stateRef.current = next;
-        setState(next);
+        try {
+          const next = cbs.gameFromConfig(merged);
+          stateRef.current = next;
+          setState(next);
+        } catch {
+          // Corrupt persisted config: keep the already-initialized safe state.
+        }
       }
     });
     return () => {

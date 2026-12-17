@@ -1,4 +1,6 @@
-export type Difficulty = "easy" | "normal" | "hard";
+export const DIFFICULTIES = ["easy", "normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
 export type GameStatus = "playing" | "win" | "lose";
 
 export interface HexCoord {

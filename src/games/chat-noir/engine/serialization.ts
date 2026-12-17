@@ -1,13 +1,13 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
 import { buildSearchUrl } from "@/lib/searchParams";
-import type { ChatNoirSearch } from "../search";
+import { parseChatNoirSearch, type ChatNoirSearch } from "../search";
 import { AI_STRATEGIES } from "./ai/strategies";
-import { clampGridSize, createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
+import { createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
 import { toIndex } from "./hex";
 import type { ChatNoirState } from "./types";
 
-export { validateChatNoirSearch, type ChatNoirSearch } from "../search";
+export { parseChatNoirSearch, parseChatNoirSearchParams, type ChatNoirSearch } from "../search";
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -95,16 +95,17 @@ export function hasReplayParams(search: ChatNoirSearch): boolean {
 }
 
 export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
-  const rows = clampGridSize(search.r ?? DEFAULT_GRID_SIZE);
-  const cols = clampGridSize(search.c ?? DEFAULT_GRID_SIZE);
-  const moves = search.m ? decodeMoves(search.m, rows * cols) : [];
+  const safe = parseChatNoirSearch(search);
+  const rows = safe.r ?? DEFAULT_GRID_SIZE;
+  const cols = safe.c ?? DEFAULT_GRID_SIZE;
+  const moves = safe.m ? decodeMoves(safe.m, rows * cols) : [];
   return createChatNoirGame({
     rows,
     cols,
-    difficulty: search.d ?? "normal",
-    seed: search.s,
+    difficulty: safe.d ?? "normal",
+    seed: safe.s,
     moves,
-    cursor: search.t,
+    cursor: safe.t,
   });
 }
 

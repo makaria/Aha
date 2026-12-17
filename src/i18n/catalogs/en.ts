@@ -52,6 +52,10 @@ export const en = {
   "app.history.confirmClear": "Confirm",
   "app.history.cancelClear": "Cancel",
   "app.history.confirmClearLabel": "Confirm clear history",
+  "app.restore.failedTitle": "Saved data could not be restored",
+  "app.restore.failedDescription":
+    "Some stored local data was invalid and has been reset. Your other data is untouched.",
+  "app.restore.dismiss": "Dismiss",
   "app.share.share": "Share",
   "app.share.copied": "Copied!",
   "app.share.copiedAnnounce": "Copied to clipboard.",

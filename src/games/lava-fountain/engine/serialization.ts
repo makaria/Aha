@@ -10,7 +10,8 @@ import {
   createRandomGame,
   playFromForge,
 } from "./game";
-import { DEFAULT_LAVA_FOUNTAIN_PREFS } from "./storage";
+import { parseLavaFountainSearch } from "../search";
+import { DEFAULT_LAVA_FOUNTAIN_PREFS, parseLavaFountainPreferences } from "./storage";
 import type {
   LavaFountainMove,
   LavaFountainPreferences,
@@ -254,12 +255,13 @@ function buildStateFromSearch(
   return baseState;
 }
 
-/** Builds state from validated URL params, falling back to defaults for anything not specified. */
+/** Builds state from raw/restored search params, validating every field first. */
 export function gameFromSearch(search: LavaFountainSearchParams): LavaFountainState {
-  return buildStateFromSearch(search, DEFAULT_LAVA_FOUNTAIN_PREFS);
+  const safe = parseLavaFountainSearch(search);
+  return buildStateFromSearch(safe, DEFAULT_LAVA_FOUNTAIN_PREFS);
 }
 
-/** Builds a fresh game from persisted preferences (used when the URL has no overrides). */
+/** Builds a fresh game from persisted preferences (parsed before use). */
 export function gameFromConfig(prefs: LavaFountainPreferences): LavaFountainState {
-  return buildStateFromSearch({}, prefs);
+  return buildStateFromSearch({}, parseLavaFountainPreferences(prefs));
 }

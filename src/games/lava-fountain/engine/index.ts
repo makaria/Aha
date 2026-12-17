@@ -9,3 +9,4 @@ export * from "./sound";
 export * from "./storage";
 export * from "./topology";
 export * from "./types";
+export { parseLavaFountainSearch, parseLavaFountainSearchParams } from "../search";

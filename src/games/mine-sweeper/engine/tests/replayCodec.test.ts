@@ -7,6 +7,9 @@ import {
   decodeMineSweeperReplay,
   encodeMineSweeperReplay,
   gameFromSearch,
+  parseMineSweeperConfig,
+  parseMineSweeperHistoryPayload,
+  parseMineSweeperSearch,
   revealCell,
   seekStep,
   stateToSearch,
@@ -14,7 +17,7 @@ import {
   toIndex,
   type MineSweeperState,
 } from "../index";
-import { validateMineSweeperSearch } from "../../search";
+import { parseMineSweeperSearchParams } from "../../search";
 
 function playAutoMoves(initial: MineSweeperState, maxSteps: number): MineSweeperState {
   let state = initial;
@@ -215,7 +218,9 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     expect(parsedUrl.searchParams.get("f")).toBeNull();
     expect(parsedUrl.searchParams.get("t")).toBeNull();
 
-    const search = validateMineSweeperSearch(Object.fromEntries(parsedUrl.searchParams.entries()));
+    const search = parseMineSweeperSearchParams(
+      Object.fromEntries(parsedUrl.searchParams.entries()),
+    );
     const restored = gameFromSearch(search);
     expect(restored.status).toBe("playing");
     expect(restored.moves).toEqual(state.moves);
@@ -227,7 +232,7 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     const scrubbedUrl = new URL(buildMineSweeperShareUrl(scrubbed, shareUrl));
     expect(scrubbedUrl.searchParams.get("t")).toBe("2");
     const restoredScrubbed = gameFromSearch(
-      validateMineSweeperSearch(Object.fromEntries(scrubbedUrl.searchParams.entries())),
+      parseMineSweeperSearchParams(Object.fromEntries(scrubbedUrl.searchParams.entries())),
     );
     expect(restoredScrubbed.cursor).toBe(2);
     expect(restoredScrubbed.moves).toEqual(state.moves);
@@ -251,6 +256,72 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     const branched = revealCell(step0, toIndex(1, 1, 9));
     expect(branched.moves).toEqual([toIndex(1, 1, 9)]);
     expect(branched.cursor).toBe(1);
+  });
+
+  it("strictly parses restored search, config, and history data", () => {
+    expect(parseMineSweeperSearch({ p: "beginner", s: 123, f: 40 })).toEqual({
+      p: "beginner",
+      s: 123,
+      f: 40,
+    });
+    expect(() => parseMineSweeperSearch({ p: "bogus" })).toThrow();
+    expect(() => parseMineSweeperSearch({ r: -5 })).toThrow();
+    expect(() => parseMineSweeperSearch({ c: 99999 })).toThrow();
+    expect(() => parseMineSweeperSearch({ ng: 7 })).toThrow();
+    expect(() => parseMineSweeperSearch({ g: 123 })).toThrow();
+    expect(() => gameFromSearch({ p: "bogus", r: -5, c: 99999 } as never)).toThrow();
+
+    expect(
+      parseMineSweeperConfig({
+        preset: "beginner",
+        rows: 9,
+        cols: 9,
+        mines: 10,
+        noGuess: true,
+        showProbabilities: false,
+        showDeduced: false,
+        showSolverMind: false,
+        showDailyButton: true,
+        showActionBar: true,
+        showHintButton: false,
+        showReplayBar: false,
+        showGameOverBanner: true,
+        keyboardShortcuts: true,
+      }),
+    ).toMatchObject({ preset: "beginner", rows: 9, cols: 9, mines: 10 });
+    expect(parseMineSweeperConfig({})).toMatchObject({ preset: "beginner", rows: 9, cols: 9 });
+    expect(
+      parseMineSweeperConfig({ preset: "custom", rows: 20, cols: 25, mines: 30 }),
+    ).toMatchObject({
+      preset: "custom",
+      rows: 20,
+      cols: 25,
+      mines: 30,
+    });
+    expect(() => parseMineSweeperConfig({ preset: "bogus" })).toThrow();
+    expect(() => parseMineSweeperConfig({ preset: "beginner", rows: 20 })).toThrow();
+    expect(() => parseMineSweeperConfig({ preset: "custom", rows: 999 })).toThrow();
+    expect(() => parseMineSweeperConfig({ noGuess: "no" })).toThrow();
+
+    const validHistory = {
+      seed: 42,
+      preset: "beginner" as const,
+      rows: 9,
+      cols: 9,
+      mines: 10,
+      noGuess: true,
+      outcome: "win" as const,
+      elapsedMs: 1234,
+      threeBv: 12,
+      clicks: 20,
+      firstClickIdx: 40,
+      moves: [40, -41],
+    };
+    expect(parseMineSweeperHistoryPayload(validHistory)).toEqual(validHistory);
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, preset: "bogus" })).toThrow();
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, moves: [99999] })).toThrow();
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, outcome: "playing" })).toThrow();
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, rows: 2 })).toThrow();
   });
 
   it("rejects corrupted replay strings gracefully and falls back in gameFromSearch", () => {

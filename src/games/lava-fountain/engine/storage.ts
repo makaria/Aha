@@ -1,6 +1,21 @@
 import { createGamePersistence, type PersistenceAdapter } from "@/lib/gamePersistence";
 import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
+import {
+  parseArray,
+  parseBoolean,
+  parseEnum,
+  parseFiniteNumber,
+  parseIntegerInRange,
+  parseNonNegInt,
+  parseNonEmptyString,
+  parseOptional,
+  parseRecord,
+  parseString,
+  parseUiPrefs,
+  parseWithDefault,
+} from "@/lib/parse";
+import { reportRestoreIssue } from "@/lib/restoreNotice";
 import { encodeBoardHex } from "./serialization";
 import type {
   GameMode,
@@ -52,6 +67,111 @@ export type LavaFountainPersistence = PersistenceAdapter<
   LavaFountainState
 >;
 
+const GRID_PRESETS = ["3x3", "4x4", "5x5", "6x6", "7x7", "custom"] as const;
+const TOPOLOGIES = ["cross", "diagonal", "burst"] as const;
+const GAME_MODES = ["random", "daily", "campaign", "forge"] as const;
+
+/** Strict parser for persisted Lava Fountain preferences. Missing fields use defaults; bad values throw. */
+export function parseLavaFountainPreferences(raw: unknown): LavaFountainPreferences {
+  const source = parseRecord(raw, "config");
+  const defaults = DEFAULT_LAVA_FOUNTAIN_PREFS;
+  return {
+    preset: parseWithDefault(
+      source.preset,
+      (v, p) => parseEnum(v, GRID_PRESETS, p),
+      defaults.preset,
+      "config.preset",
+    ),
+    customRows: parseWithDefault(
+      source.customRows,
+      (v, p) => parseIntegerInRange(v, 2, 16, p),
+      defaults.customRows,
+      "config.customRows",
+    ),
+    customCols: parseWithDefault(
+      source.customCols,
+      (v, p) => parseIntegerInRange(v, 2, 16, p),
+      defaults.customCols,
+      "config.customCols",
+    ),
+    topology: parseWithDefault(
+      source.topology,
+      (v, p) => parseEnum(v, TOPOLOGIES, p),
+      defaults.topology,
+      "config.topology",
+    ),
+    wrap: parseWithDefault(source.wrap, parseBoolean, defaults.wrap, "config.wrap"),
+    showTotemMind: parseWithDefault(
+      source.showTotemMind,
+      parseBoolean,
+      defaults.showTotemMind,
+      "config.showTotemMind",
+    ),
+    showHoverFootprint: parseWithDefault(
+      source.showHoverFootprint,
+      parseBoolean,
+      defaults.showHoverFootprint,
+      "config.showHoverFootprint",
+    ),
+    showClickParity: parseWithDefault(
+      source.showClickParity,
+      parseBoolean,
+      defaults.showClickParity,
+      "config.showClickParity",
+    ),
+    ...parseUiPrefs(source, defaults, "config"),
+  };
+}
+
+function parseNullableString(value: unknown, path: string): string | null {
+  return value === null ? null : parseString(value, path);
+}
+
+/** Strict parser for a restored Lava Fountain history payload. Throws ParseError if corrupt. */
+export function parseLavaFountainHistoryPayload(raw: unknown): LavaFountainHistoryPayload {
+  const source = parseRecord(raw, "history");
+  const rows = parseIntegerInRange(source.rows, 2, 16, "history.rows");
+  const cols = parseIntegerInRange(source.cols, 2, 16, "history.cols");
+  const cells = rows * cols;
+  const moveIndices = parseOptional(
+    source.moveIndices,
+    (v, p) => {
+      const list = parseArray(v, (item, ip) => parseIntegerInRange(item, 0, cells - 1, ip), p);
+      if (list.length > cells * 2) throw new Error("too many move indices");
+      return list;
+    },
+    "history.moveIndices",
+  );
+  const boardHex = parseOptional(
+    source.boardHex,
+    (v, p) => {
+      const hex = parseString(v, p);
+      if (!/^[0-9a-fA-F]+$/.test(hex)) throw new Error("expected hex string");
+      return hex;
+    },
+    "history.boardHex",
+  );
+  const parMoves =
+    source.parMoves === null ? null : parseNonNegInt(source.parMoves, "history.parMoves");
+  return {
+    mode: parseEnum(source.mode, GAME_MODES, "history.mode"),
+    preset: parseEnum(source.preset, GRID_PRESETS, "history.preset"),
+    rows,
+    cols,
+    topology: parseEnum(source.topology, TOPOLOGIES, "history.topology"),
+    wrap: parseBoolean(source.wrap, "history.wrap"),
+    seed: parseNonNegInt(source.seed, "history.seed"),
+    dailyDate: parseNullableString(source.dailyDate, "history.dailyDate"),
+    campaignId: parseNullableString(source.campaignId, "history.campaignId"),
+    moves: parseNonNegInt(source.moves, "history.moves"),
+    ...(moveIndices !== undefined ? { moveIndices } : {}),
+    ...(boardHex !== undefined ? { boardHex } : {}),
+    parMoves,
+    elapsedMs: parseFiniteNumber(source.elapsedMs, "history.elapsedMs"),
+    won: parseBoolean(source.won, "history.won"),
+  };
+}
+
 export const lavaFountainPersistence: LavaFountainPersistence = createGamePersistence<
   LavaFountainPreferences,
   LavaFountainHistoryPayload,
@@ -61,6 +181,8 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
   configKey: "lava-fountain:config",
   defaultConfig: DEFAULT_LAVA_FOUNTAIN_PREFS,
   maxHistory: 100,
+  parseConfig: parseLavaFountainPreferences,
+  parseHistoryPayload: parseLavaFountainHistoryPayload,
   toHistoryPayload: (state) => {
     if (state.status !== "won") return null;
     return {
@@ -89,20 +211,60 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
 const FORGED_BOARDS_KEY = "lava-fountain:forged-boards";
 const MAX_SAVED_FORGED_BOARDS = 50;
 
+/** Strict parser for a saved forged board entry. Throws ParseError if corrupt. */
+export function parseSavedForgedBoard(raw: unknown): SavedForgedBoard {
+  const source = parseRecord(raw, "forgedBoard");
+  const configSource = parseRecord(source.config, "forgedBoard.config");
+  const rows = parseIntegerInRange(configSource.rows, 2, 16, "forgedBoard.config.rows");
+  const cols = parseIntegerInRange(configSource.cols, 2, 16, "forgedBoard.config.cols");
+  const total = rows * cols;
+  const board = parseArray(
+    source.board,
+    (cell, p) => parseIntegerInRange(cell, 0, 1, p),
+    "forgedBoard.board",
+  );
+  if (board.length !== total) throw new Error("forgedBoard.board: wrong length");
+  const createdAt = parseFiniteNumber(source.createdAt, "forgedBoard.createdAt");
+  if (createdAt < 0) throw new Error("forgedBoard.createdAt: must be non-negative");
+  return {
+    id: parseNonEmptyString(source.id, "forgedBoard.id"),
+    name: parseString(source.name, "forgedBoard.name"),
+    config: {
+      rows,
+      cols,
+      topology: parseEnum(configSource.topology, TOPOLOGIES, "forgedBoard.config.topology"),
+      wrap: parseBoolean(configSource.wrap, "forgedBoard.config.wrap"),
+    },
+    board,
+    parMoves: parseNonNegInt(source.parMoves, "forgedBoard.parMoves"),
+    createdAt,
+  };
+}
+
 export async function loadSavedForgedBoards(
   store: KeyValueStore = idbKeyValueStore,
 ): Promise<SavedForgedBoard[]> {
-  const loaded = await store.get<SavedForgedBoard[]>(FORGED_BOARDS_KEY);
-  if (!Array.isArray(loaded)) return [];
-  return loaded.filter(
-    (item) =>
-      item &&
-      typeof item.id === "string" &&
-      typeof item.name === "string" &&
-      item.config &&
-      Array.isArray(item.board) &&
-      item.board.length === item.config.rows * item.config.cols,
-  );
+  const loaded = await store.get<unknown>(FORGED_BOARDS_KEY);
+  if (loaded === null) return [];
+  if (!Array.isArray(loaded)) {
+    reportRestoreIssue("forged-boards");
+    await store.set(FORGED_BOARDS_KEY, []);
+    return [];
+  }
+  const out: SavedForgedBoard[] = [];
+  let dropped = false;
+  for (const item of loaded) {
+    try {
+      out.push(parseSavedForgedBoard(item));
+    } catch {
+      dropped = true;
+    }
+  }
+  if (dropped) {
+    reportRestoreIssue("forged-boards");
+    await store.set(FORGED_BOARDS_KEY, out);
+  }
+  return out;
 }
 
 export async function persistSavedForgedBoards(
