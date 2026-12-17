@@ -53,6 +53,7 @@ function writeRaw(storage: StorageLike | null, key: string, value: string): void
 export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T> {
   const { key, defaultValue } = options;
   const parse = options.parse ?? ((raw: unknown) => raw as T);
+  const onParseError = options.onParseError;
   const storage = resolveStorage(options.storage);
   const listeners = new Set<() => void>();
 
@@ -63,25 +64,22 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
     for (const listener of listeners) listener();
   }
 
-  function parseValue(raw: unknown): T | undefined {
-    try {
-      return parse(raw);
-    } catch {
-      return undefined;
-    }
-  }
-
   function loadFromStorage(): T {
     const raw = readRaw(storage, key);
     if (raw === null) return defaultValue;
     let decoded: unknown;
     try {
       decoded = JSON.parse(raw);
-    } catch {
+    } catch (error) {
+      onParseError?.(error);
       return defaultValue;
     }
-    const parsed = parseValue(decoded);
-    return parsed === undefined ? defaultValue : parsed;
+    try {
+      return parse(decoded);
+    } catch (error) {
+      onParseError?.(error);
+      return defaultValue;
+    }
   }
 
   function ensureLoaded(): void {

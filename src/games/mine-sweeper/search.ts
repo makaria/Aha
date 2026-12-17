@@ -1,4 +1,13 @@
+import {
+  parseEnum,
+  parseIntegerInRange,
+  parseNonEmptyString,
+  parseNonNegInt,
+  parseOptional,
+  parseRecord,
+} from "@/lib/parse";
 import { parseOptionalNonNegInt } from "@/lib/searchParams";
+import { MAX_DIM, MIN_DIM } from "./engine/board";
 import type { PresetId } from "./engine/types";
 
 export interface MineSweeperSearch {
@@ -29,7 +38,7 @@ function parsePreset(val: unknown): PresetId | undefined {
   return undefined;
 }
 
-export function validateMineSweeperSearch(raw: Record<string, unknown>): MineSweeperSearch {
+export function parseMineSweeperSearchParams(raw: Record<string, unknown>): MineSweeperSearch {
   const out: MineSweeperSearch = {};
   const p = parsePreset(raw.p);
   if (p !== undefined) out.p = p;
@@ -51,4 +60,39 @@ export function validateMineSweeperSearch(raw: Record<string, unknown>): MineSwe
   const t = parseOptionalNonNegInt(raw.t);
   if (t !== undefined) out.t = t;
   return out;
+}
+
+const PRESET_IDS = ["beginner", "intermediate", "expert", "custom"] as const;
+
+/** Strict parser for restored/active-session search snapshots. Throws ParseError on bad data. */
+export function parseMineSweeperSearch(raw: unknown): MineSweeperSearch {
+  const source = parseRecord(raw, "search");
+  const result: MineSweeperSearch = {};
+  const p = parseOptional(source.p, (v, path) => parseEnum(v, PRESET_IDS, path), "search.p");
+  if (p !== undefined) result.p = p;
+  const r = parseOptional(
+    source.r,
+    (v, path) => parseIntegerInRange(v, MIN_DIM, MAX_DIM, path),
+    "search.r",
+  );
+  if (r !== undefined) result.r = r;
+  const c = parseOptional(
+    source.c,
+    (v, path) => parseIntegerInRange(v, MIN_DIM, MAX_DIM, path),
+    "search.c",
+  );
+  if (c !== undefined) result.c = c;
+  const m = parseOptional(source.m, parseNonNegInt, "search.m");
+  if (m !== undefined) result.m = m;
+  const s = parseOptional(source.s, parseNonNegInt, "search.s");
+  if (s !== undefined) result.s = s;
+  const ng = parseOptional(source.ng, (v, path) => parseIntegerInRange(v, 0, 1, path), "search.ng");
+  if (ng !== undefined) result.ng = ng;
+  const f = parseOptional(source.f, parseNonNegInt, "search.f");
+  if (f !== undefined) result.f = f;
+  const g = parseOptional(source.g, parseNonEmptyString, "search.g");
+  if (g !== undefined) result.g = g;
+  const t = parseOptional(source.t, parseNonNegInt, "search.t");
+  if (t !== undefined) result.t = t;
+  return result;
 }

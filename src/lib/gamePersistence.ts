@@ -1,15 +1,25 @@
 import {
   idbAddHistory,
   idbClearHistory,
+  idbDeleteHistoryEntry,
   idbGetConfig,
   idbListHistory,
   idbSetConfig,
   isIdbAvailable,
 } from "./idb";
 import { createLocalStore } from "./localStore";
+import { toParseError } from "./parse";
+import { reportRestoreIssue } from "./restoreNotice";
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+export interface UnreadableHistoryEntry {
+  id: number;
+  playedAt: number;
+  unreadable: true;
+}
+
+export interface LoadedHistory<THistory> {
+  entries: THistory[];
+  unreadable: UnreadableHistoryEntry[];
 }
 
 export interface PersistenceAdapter<TConfig, THistory, TState> {
@@ -18,8 +28,9 @@ export interface PersistenceAdapter<TConfig, THistory, TState> {
   saveConfig: (config: TConfig) => Promise<void>;
   loadActiveSession: () => Promise<unknown | null>;
   saveActiveSession: (snapshot: unknown | null) => Promise<void>;
-  loadHistory: (limit?: number) => Promise<THistory[]>;
+  loadHistory: (limit?: number) => Promise<LoadedHistory<THistory>>;
   recordGame: (state: TState) => Promise<THistory | null>;
+  deleteHistoryEntry: (id: number) => Promise<void>;
   clearHistory: () => Promise<void>;
 }
 
@@ -28,6 +39,10 @@ export interface GamePersistenceSpec<TConfig extends object, TPayload extends ob
   configKey: string;
   defaultConfig: TConfig;
   maxHistory?: number;
+  /** Strict parser for stored config JSON. Throwing falls back to defaults without touching storage. */
+  parseConfig?: (raw: unknown) => TConfig;
+  /** Strict parser for a restored history payload. Throwing discards the corrupt row. */
+  parseHistoryPayload?: (raw: unknown) => TPayload;
   toHistoryPayload: (state: TState) => TPayload | null;
 }
 
@@ -58,18 +73,28 @@ export function bestWinValue<T>(
 
 /**
  * Factory producing a typed IndexedDB PersistenceAdapter for any Aha! game,
- * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable in tests.
+ * eliminating per-game CRUD boilerplate while keeping an in-memory adapter trivially substitutable.
+ * Stored JSON is parsed strictly at restore time; values that fail parsing are excluded from
+ * app state while raw stored data stays untouched, and a user-facing restore notice is reported.
  */
 export function createGamePersistence<TConfig extends object, TPayload extends object, TState>(
   spec: GamePersistenceSpec<TConfig, TPayload, TState>,
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
-  const { gameId, configKey, defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
+  const {
+    gameId,
+    configKey,
+    defaultConfig,
+    maxHistory = 100,
+    parseConfig,
+    parseHistoryPayload,
+    toHistoryPayload,
+  } = spec;
   const sessionKey = `${gameId}:active-session`;
   const configStore = createLocalStore<TConfig>({
     key: configKey,
     defaultValue: defaultConfig,
-    parse: (raw) =>
-      isPlainRecord(raw) ? { ...defaultConfig, ...(raw as Partial<TConfig>) } : defaultConfig,
+    parse: parseConfig ?? ((raw: unknown) => raw as TConfig),
+    onParseError: () => reportRestoreIssue("config"),
   });
 
   return {
@@ -88,13 +113,25 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
-    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
+    ): Promise<LoadedHistory<TPayload & { id: number; playedAt: number }>> {
       const rows = await idbListHistory<TPayload>(gameId, limit);
-      return rows.map((row) => ({
-        id: row.id,
-        playedAt: row.playedAt,
-        ...row.data,
-      }));
+      const entries: Array<TPayload & { id: number; playedAt: number }> = [];
+      const unreadable: UnreadableHistoryEntry[] = [];
+      for (const row of rows) {
+        try {
+          const payload = parseHistoryPayload
+            ? parseHistoryPayload(row.data)
+            : (row.data as TPayload);
+          entries.push({ id: row.id, playedAt: row.playedAt, ...payload });
+        } catch (error) {
+          toParseError(error);
+          reportRestoreIssue("history");
+          // Keep the raw stored row untouched for recovery; expose it as an unreadable
+          // entry so the user can still see and delete it from history.
+          unreadable.push({ id: row.id, playedAt: row.playedAt, unreadable: true });
+        }
+      }
+      return { entries, unreadable };
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
       const payload = toHistoryPayload(state);
@@ -102,6 +139,9 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
       const id = await idbAddHistory(gameId, payload, maxHistory);
       if (id === null) return null;
       return { id, playedAt: Date.now(), ...payload };
+    },
+    async deleteHistoryEntry(id: number): Promise<void> {
+      await idbDeleteHistoryEntry(id);
     },
     async clearHistory(): Promise<void> {
       await idbClearHistory(gameId);
@@ -140,8 +180,8 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
-    ): Promise<Array<TPayload & { id: number; playedAt: number }>> {
-      return history.slice(0, limit);
+    ): Promise<LoadedHistory<TPayload & { id: number; playedAt: number }>> {
+      return { entries: history.slice(0, limit), unreadable: [] };
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
       const payload = toHistoryPayload(state);
@@ -149,6 +189,9 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
       const entry = { id: nextId++, playedAt: Date.now(), ...payload };
       history = [entry, ...history].slice(0, maxHistory);
       return entry;
+    },
+    async deleteHistoryEntry(id: number): Promise<void> {
+      history = history.filter((entry) => entry.id !== id);
     },
     async clearHistory(): Promise<void> {
       history = [];

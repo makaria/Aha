@@ -23,6 +23,8 @@ import {
   hasReplayParams,
   hasSearchParams,
   isDailyState,
+  parseChatNoirConfig,
+  parseChatNoirSearch,
   playBlockSound,
   playMeowSound,
   playWinSound,
@@ -90,9 +92,16 @@ export function useChatNoirSession({
     hasReplayParams,
     searchEquals,
     stateToSearch,
+    parseRestoredSearch: parseChatNoirSearch,
     gameFromSearch,
-    gameFromConfig: (cfg) =>
-      createChatNoirGame({ rows: cfg.rows, cols: cfg.cols, difficulty: cfg.difficulty }),
+    gameFromConfig: (cfg) => {
+      const safe = parseChatNoirConfig(cfg);
+      return createChatNoirGame({
+        rows: safe.rows,
+        cols: safe.cols,
+        difficulty: safe.difficulty,
+      });
+    },
     canHydrateState: (cur) => cur.cursor === 0 && cur.moves.length === 0,
     isInProgress: (s) => s.moves.length > 0 && s.status === "playing",
     onExternalSync: () => {
@@ -272,6 +281,7 @@ export function useChatNoirSession({
     state,
     config,
     history: base.history,
+    unreadableHistory: base.unreadableHistory,
     storageAvailable: base.storageAvailable,
     field,
     catDist,
@@ -291,6 +301,7 @@ export function useChatNoirSession({
     seek,
     loadFromHistory,
     updateConfig,
+    deleteHistoryEntry: base.deleteHistoryEntry,
     clearHistory: base.clearHistory,
   };
 }

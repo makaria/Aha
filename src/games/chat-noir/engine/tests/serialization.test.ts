@@ -2,6 +2,9 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createChatNoirGame,
   decodeMoves,
+  parseChatNoirConfig,
+  parseChatNoirHistoryPayload,
+  parseChatNoirSearch,
   encodeMoves,
   gameFromSearch,
   playTurn,
@@ -9,7 +12,7 @@ import {
   stateToSearch,
   toIndex,
   undoTurn,
-  validateChatNoirSearch,
+  parseChatNoirSearchParams,
 } from "../index";
 
 describe("chat-noir replay, undo, branching, and URL serialization", () => {
@@ -50,7 +53,7 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
 
     // Encode & validate search params at step 1 and restore cleanly.
     const encoded = encodeMoves(scrubbed.moves, 11 * 11);
-    const validated = validateChatNoirSearch({
+    const validated = parseChatNoirSearchParams({
       d: scrubbed.difficulty,
       s: String(scrubbed.seed),
       m: encoded,
@@ -85,6 +88,62 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
     );
     const largeEncoded = encodeMoves(large.moves, 100 * 100);
     expect(decodeMoves(largeEncoded, 100 * 100)).toEqual([toIndex(80, 90, 100)]);
+  });
+
+  it("strictly parses restored search snapshots and rejects invalid fields", () => {
+    expect(parseChatNoirSearch({ d: "hard", s: 12345, r: 9, c: 9 })).toEqual({
+      d: "hard",
+      s: 12345,
+      r: 9,
+      c: 9,
+    });
+    expect(() => parseChatNoirSearch({ d: "expert", s: 12345 })).toThrow();
+    expect(() => parseChatNoirSearch({ s: -5 })).toThrow();
+    expect(() => parseChatNoirSearch({ r: 999 })).toThrow();
+    expect(() => parseChatNoirSearch({ m: 123 })).toThrow();
+    expect(() => parseChatNoirSearch({ t: -3 })).toThrow();
+    expect(() => gameFromSearch({ d: "expert", s: 12345 } as never)).toThrow();
+  });
+
+  it("strictly parses config and history payloads", () => {
+    expect(
+      parseChatNoirConfig({
+        difficulty: "hard",
+        rows: 9,
+        cols: 9,
+        showHeatmap: true,
+        showPaths: false,
+        showWhatIf: false,
+        showMindSteps: false,
+        showCoords: true,
+        showDailyButton: true,
+        showActionBar: false,
+        showHintButton: false,
+        showReplayBar: true,
+        showGameOverBanner: true,
+        keyboardShortcuts: true,
+      }),
+    ).toMatchObject({ difficulty: "hard", rows: 9, cols: 9, showCoords: true });
+    expect(parseChatNoirConfig({})).toMatchObject({ difficulty: "normal", rows: 11, cols: 11 });
+    expect(() => parseChatNoirConfig({ difficulty: "bogus" })).toThrow();
+    expect(() => parseChatNoirConfig({ rows: "999" })).toThrow();
+    expect(() => parseChatNoirConfig({ rows: 3 })).toThrow();
+    expect(() => parseChatNoirConfig({ showPaths: 1 })).toThrow();
+
+    const validHistory = {
+      seed: 1,
+      difficulty: "hard",
+      rows: 9,
+      cols: 9,
+      outcome: "win",
+      movesCount: 1,
+      moves: [12],
+    };
+    expect(parseChatNoirHistoryPayload(validHistory)).toEqual(validHistory);
+    expect(() => parseChatNoirHistoryPayload({ ...validHistory, difficulty: "expert" })).toThrow();
+    expect(() => parseChatNoirHistoryPayload({ ...validHistory, moves: [999] })).toThrow();
+    expect(() => parseChatNoirHistoryPayload({ ...validHistory, rows: 3 })).toThrow();
+    expect(() => parseChatNoirHistoryPayload({ ...validHistory, outcome: "playing" })).toThrow();
   });
 
   it("guards out-of-bounds playTurn and handles non-square 7x100 boards quickly", () => {

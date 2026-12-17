@@ -10,3 +10,4 @@ export * from "./solver";
 export * from "./sound";
 export * from "./storage";
 export * from "./types";
+export { parseMineSweeperSearch, parseMineSweeperSearchParams } from "../search";

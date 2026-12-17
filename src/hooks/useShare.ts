@@ -20,8 +20,11 @@ export function parseSharePayload(raw: string | SharePayload): {
     const lastLine = lines[lines.length - 1]?.trim() ?? "";
     if (HTTP_URL_RE.test(lastLine)) {
       const text = lines.slice(0, -1).join("\n").trim();
+      // A bare URL shares as `url`; a text block that already ends with its URL keeps the
+      // URL inline in `text` so share targets that only copy the text field (e.g. the macOS
+      // share sheet) still retain the link, without duplicating it via a separate `url`.
       return {
-        shareData: text ? { text, url: lastLine } : { url: lastLine },
+        shareData: text ? { text: raw } : { url: lastLine },
         clipboardText: raw,
       };
     }

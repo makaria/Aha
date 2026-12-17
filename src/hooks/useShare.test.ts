@@ -6,17 +6,22 @@ describe("useShare / Web Share API helper", () => {
     vi.unstubAllGlobals();
   });
 
-  it("extracts trailing HTTP(S) URL from string payloads and omits file:// URLs from native shareData", () => {
+  it("keeps trailing HTTP(S) URL inline in text payloads, shares bare links as url, and omits file:// URLs from native shareData", () => {
     const httpParsed = parseSharePayload(
       "Cleared in 10.00s\nhttps://aha.example/Mine-Sweeper?g=abc",
     );
     expect(httpParsed.shareData).toEqual({
-      text: "Cleared in 10.00s",
-      url: "https://aha.example/Mine-Sweeper?g=abc",
+      text: "Cleared in 10.00s\nhttps://aha.example/Mine-Sweeper?g=abc",
     });
     expect(httpParsed.clipboardText).toBe(
       "Cleared in 10.00s\nhttps://aha.example/Mine-Sweeper?g=abc",
     );
+
+    const linkParsed = parseSharePayload("https://aha.example/Mine-Sweeper?g=abc");
+    expect(linkParsed.shareData).toEqual({
+      url: "https://aha.example/Mine-Sweeper?g=abc",
+    });
+    expect(linkParsed.clipboardText).toBe("https://aha.example/Mine-Sweeper?g=abc");
 
     const fileParsed = parseSharePayload({
       title: "Mine Sweeper",

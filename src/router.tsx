@@ -8,9 +8,9 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { Layout } from "@/components";
-import { validateChatNoirSearch } from "@/games/chat-noir/search";
-import { validateLavaFountainSearch } from "@/games/lava-fountain/search";
-import { validateMineSweeperSearch } from "@/games/mine-sweeper/search";
+import { parseChatNoirSearchParams } from "@/games/chat-noir/search";
+import { parseLavaFountainSearchParams } from "@/games/lava-fountain/search";
+import { parseMineSweeperSearchParams } from "@/games/mine-sweeper/search";
 import { useT } from "@/i18n/react";
 import { t } from "@/i18n/translate";
 import { Home } from "@/pages/Home";
@@ -128,7 +128,7 @@ const homeRoute = createRoute({
 export const chatNoirRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Chat-Noir",
-  validateSearch: validateChatNoirSearch,
+  validateSearch: parseChatNoirSearchParams,
   pendingComponent: PageFallback,
   errorComponent: RouteErrorFallback,
   component: lazyRouteComponent(() => import("@/games/chat-noir/ChatNoir")),
@@ -137,7 +137,7 @@ export const chatNoirRoute = createRoute({
 export const mineSweeperRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Mine-Sweeper",
-  validateSearch: validateMineSweeperSearch,
+  validateSearch: parseMineSweeperSearchParams,
   pendingComponent: PageFallback,
   errorComponent: RouteErrorFallback,
   component: lazyRouteComponent(() => import("@/games/mine-sweeper/MineSweeper")),
@@ -146,7 +146,7 @@ export const mineSweeperRoute = createRoute({
 export const lavaFountainRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/Lava-Fountain",
-  validateSearch: validateLavaFountainSearch,
+  validateSearch: parseLavaFountainSearchParams,
   pendingComponent: PageFallback,
   errorComponent: RouteErrorFallback,
   component: lazyRouteComponent(() => import("@/games/lava-fountain/LavaFountain")),

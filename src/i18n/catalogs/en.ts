@@ -52,6 +52,17 @@ export const en = {
   "app.history.confirmClear": "Confirm",
   "app.history.cancelClear": "Cancel",
   "app.history.confirmClearLabel": "Confirm clear history",
+  "app.history.corruptedEntry": "Corrupted entry",
+  "app.history.corruptedSubtitle": "Stored data could not be read",
+  "app.history.delete": "Delete",
+  "app.history.deleteNamed": "Delete {{title}}",
+  "app.history.deletePrompt": "Delete?",
+  "app.history.confirmDelete": "Confirm",
+  "app.history.cancelDelete": "Cancel",
+  "app.restore.failedTitle": "Saved data could not be restored",
+  "app.restore.failedDescription":
+    "Some stored local data was invalid and couldn't be loaded. The raw data was left untouched; your other data is unaffected.",
+  "app.restore.dismiss": "Dismiss",
   "app.share.share": "Share",
   "app.share.copied": "Copied!",
   "app.share.copiedAnnounce": "Copied to clipboard.",
@@ -235,7 +246,7 @@ export const en = {
   "game.chatNoir.share.meta.playingDescription":
     "{{title}} ({{difficulty}} · {{grid}} · {{outcome}} · #{{seed}}) — Trap the black cat before it reaches the edge.",
   "game.chatNoir.share.summary":
-    "{{title}} ({{difficulty}} · {{grid}} · #{{seed}})\n{{outcome}}\n{{miniGrid}}\n{{url}}",
+    "{{title}} ({{difficulty}} · {{grid}} · #{{seed}})\n{{outcome}}\n{{url}}",
   "game.chatNoir.share.menuLabel": "Share options",
   "game.chatNoir.share.copyStepLink": "Copy Step Link",
   "game.chatNoir.share.copyResultSummary": "Copy Result Summary",

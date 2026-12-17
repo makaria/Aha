@@ -10,6 +10,7 @@ import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
 import { Footer } from "./Footer";
 import { Navbar } from "./Navbar";
 import { PWAUpdatePrompt } from "./PWAUpdatePrompt";
+import { DataRestoreNotice } from "./DataRestoreNotice";
 
 export function Layout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -84,6 +85,7 @@ export function Layout() {
       </main>
       {!lockedGame && <Footer />}
       <PWAUpdatePrompt />
+      <DataRestoreNotice />
       <A11yAnnouncer />
     </div>
   );

@@ -1,7 +1,8 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import type { MineSweeperSearch } from "../search";
-import { clampDim, clampMines, detectPreset, PRESETS } from "./board";
+import { parseMineSweeperSearch, type MineSweeperSearch } from "../search";
+import { ParseError } from "@/lib/parse";
+import { detectPreset, maxMinesForBoard, PRESETS } from "./board";
 import { createMineSweeperGame, revealCell } from "./game";
 import {
   decodeMineSweeperReplay,
@@ -81,34 +82,34 @@ export function stateToSearch(
 }
 
 export function gameFromSearch(search: MineSweeperSearch): MineSweeperState {
-  if (search.g) {
-    const decoded = decodeMineSweeperReplay(search.g, search.t);
+  const safe = parseMineSweeperSearch(search);
+  if (safe.g) {
+    const decoded = decodeMineSweeperReplay(safe.g, safe.t);
     if (decoded) return decoded;
   }
 
-  const presetSpec = search.p && search.p !== "custom" ? PRESETS[search.p] : undefined;
-  const rows = clampDim(search.r ?? presetSpec?.rows ?? PRESETS.beginner.rows);
-  const cols = clampDim(search.c ?? presetSpec?.cols ?? PRESETS.beginner.cols);
-  const mines = clampMines(search.m ?? presetSpec?.mines ?? PRESETS.beginner.mines, rows, cols);
+  const presetSpec = safe.p && safe.p !== "custom" ? PRESETS[safe.p] : undefined;
+  const rows = safe.r ?? presetSpec?.rows ?? PRESETS.beginner.rows;
+  const cols = safe.c ?? presetSpec?.cols ?? PRESETS.beginner.cols;
+  const rawMines = safe.m ?? presetSpec?.mines ?? PRESETS.beginner.mines;
+  if (rawMines < 1 || rawMines > maxMinesForBoard(rows, cols)) {
+    throw new ParseError("search.m", "mine count out of range for board");
+  }
+  const mines = rawMines;
   const preset = detectPreset(rows, cols, mines);
-  const noGuess = search.ng !== 0;
+  const noGuess = safe.ng !== 0;
 
   const base = createMineSweeperGame({
     preset,
     rows,
     cols,
     mines,
-    seed: search.s,
+    seed: safe.s,
     noGuess,
   });
 
-  if (
-    search.f !== undefined &&
-    Number.isInteger(search.f) &&
-    search.f >= 0 &&
-    search.f < rows * cols
-  ) {
-    return revealCell(base, search.f);
+  if (safe.f !== undefined && Number.isInteger(safe.f) && safe.f >= 0 && safe.f < rows * cols) {
+    return revealCell(base, safe.f);
   }
   return base;
 }

@@ -25,6 +25,8 @@ import {
   hasSearchParams,
   isDailyState,
   mineSweeperPersistence,
+  parseMineSweeperConfig,
+  parseMineSweeperSearch,
   playBoomSound,
   playChordSound,
   playFlagSound,
@@ -84,15 +86,18 @@ export function useMineSweeperSession({
     hasReplayParams,
     searchEquals,
     stateToSearch,
+    parseRestoredSearch: parseMineSweeperSearch,
     gameFromSearch,
-    gameFromConfig: (cfg) =>
-      createMineSweeperGame({
-        preset: cfg.preset,
-        rows: cfg.rows,
-        cols: cfg.cols,
-        mines: cfg.mines,
-        noGuess: cfg.noGuess,
-      }),
+    gameFromConfig: (cfg) => {
+      const safe = parseMineSweeperConfig(cfg);
+      return createMineSweeperGame({
+        preset: safe.preset,
+        rows: safe.rows,
+        cols: safe.cols,
+        mines: safe.mines,
+        noGuess: safe.noGuess,
+      });
+    },
     canHydrateState: (cur) => cur.status === "ready" && cur.clicks === 0,
     isInProgress: (s) => s.moves.length > 0 && s.status === "playing",
     onExternalSync: () => {
@@ -416,6 +421,7 @@ export function useMineSweeperSession({
     state,
     config,
     history: base.history,
+    unreadableHistory: base.unreadableHistory,
     storageAvailable: base.storageAvailable,
     mode,
     setMode,
@@ -439,6 +445,7 @@ export function useMineSweeperSession({
     toggleNoGuess,
     updateConfig,
     loadFromHistory,
+    deleteHistoryEntry: base.deleteHistoryEntry,
     clearHistory: base.clearHistory,
     requestHint,
     describeBoard,

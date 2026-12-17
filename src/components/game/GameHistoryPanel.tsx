@@ -15,6 +15,8 @@ export interface HistoryListItem {
   actionLabel: string;
   /** Renders a non-interactive row (e.g. legacy entries that cannot be replayed). */
   disabled?: boolean;
+  /** Hides the action label entirely (e.g. unreadable stored entries). */
+  hideActionLabel?: boolean;
 }
 
 export interface GameHistoryPanelProps {
@@ -22,6 +24,7 @@ export interface GameHistoryPanelProps {
   items: readonly HistoryListItem[];
   emptyMessage: string;
   onSelectItem: (id: number) => void;
+  onDeleteItem: (id: number) => void;
   onClearAll: () => void;
 }
 
@@ -42,12 +45,17 @@ export function GameHistoryPanel({
   items,
   emptyMessage,
   onSelectItem,
+  onDeleteItem,
   onClearAll,
 }: GameHistoryPanelProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const headingId = useId();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const clearRef = useRef<HTMLButtonElement | null>(null);
+  const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
+  const deleteRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const previousConfirmDeleteIdRef = useRef<number | null>(null);
   const wasConfirmingRef = useRef(false);
   const t = useT();
 
@@ -60,11 +68,25 @@ export function GameHistoryPanel({
     wasConfirmingRef.current = confirmingClear;
   }, [confirmingClear]);
 
+  useEffect(() => {
+    if (confirmDeleteId !== null) {
+      confirmDeleteRef.current?.focus();
+    } else if (previousConfirmDeleteIdRef.current !== null) {
+      deleteRefs.current[previousConfirmDeleteIdRef.current]?.focus();
+    }
+    previousConfirmDeleteIdRef.current = confirmDeleteId;
+  }, [confirmDeleteId]);
+
   return (
     <div
       className="flex flex-col gap-3"
       onKeyDown={(e) => {
-        if (e.key === "Escape" && confirmingClear) {
+        if (e.key !== "Escape") return;
+        if (confirmDeleteId !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          setConfirmDeleteId(null);
+        } else if (confirmingClear) {
           e.preventDefault();
           e.stopPropagation();
           setConfirmingClear(false);
@@ -135,8 +157,7 @@ export function GameHistoryPanel({
       ) : (
         <ul aria-labelledby={headingId} className="flex flex-col gap-1.5">
           {items.map((item) => {
-            const rowClassName =
-              "flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-subtle px-3 py-2 text-left text-xs";
+            const isConfirming = confirmDeleteId === item.id;
             const rowBody = (
               <>
                 <div className="min-w-0 flex-1">
@@ -145,32 +166,80 @@ export function GameHistoryPanel({
                     {item.subtitle}
                   </div>
                 </div>
-                <span
-                  className={cn(
-                    "shrink-0 text-[11px] font-semibold",
-                    item.disabled ? "text-ink-muted" : "text-brand-ink",
-                  )}
-                >
-                  {item.actionLabel}
-                </span>
+                {!isConfirming && !item.hideActionLabel && (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-semibold",
+                      item.disabled ? "text-ink-muted" : "text-brand-ink",
+                    )}
+                  >
+                    {item.actionLabel}
+                  </span>
+                )}
               </>
             );
             return (
               <li key={item.id} className="min-w-0">
-                {item.disabled ? (
-                  <div className={cn(rowClassName, "opacity-70")}>{rowBody}</div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onSelectItem(item.id)}
-                    className={cn(
-                      rowClassName,
-                      "cursor-pointer transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-line bg-subtle px-3 py-2 text-xs">
+                  {item.disabled || isConfirming ? (
+                    <div
+                      className={cn(
+                        "flex min-w-0 flex-1 items-center justify-between gap-2",
+                        item.disabled && "opacity-70",
+                      )}
+                    >
+                      {rowBody}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onSelectItem(item.id)}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    >
+                      {rowBody}
+                    </button>
+                  )}
+                  <div className="flex h-8 shrink-0 items-center gap-1.5">
+                    {isConfirming ? (
+                      <>
+                        <span className="text-[11px] font-medium whitespace-nowrap text-warn-ink">
+                          {t("app.history.deletePrompt")}
+                        </span>
+                        <button
+                          ref={confirmDeleteRef}
+                          type="button"
+                          onClick={() => {
+                            previousConfirmDeleteIdRef.current = null;
+                            setConfirmDeleteId(null);
+                            onDeleteItem(item.id);
+                          }}
+                          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg border border-warn-line bg-warn-soft px-2 text-xs font-medium whitespace-nowrap text-warn-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        >
+                          {t("app.history.confirmDelete")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2 text-xs font-medium whitespace-nowrap text-ink-secondary hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                        >
+                          {t("app.history.cancelDelete")}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        ref={(el) => {
+                          deleteRefs.current[item.id] = el;
+                        }}
+                        type="button"
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        aria-label={t("app.history.deleteNamed", { title: item.title })}
+                        className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg px-2 text-xs font-medium whitespace-nowrap text-ink-muted hover:text-warn-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                      >
+                        {t("app.history.delete")}
+                      </button>
                     )}
-                  >
-                    {rowBody}
-                  </button>
-                )}
+                  </div>
+                </div>
               </li>
             );
           })}

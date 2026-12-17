@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useT } from "@/i18n/react";
 import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
 import { SoundToggleButton } from "../primitives/SoundToggleButton";
+import { DataRestoreNotice } from "./DataRestoreNotice";
 
 export interface OfflineGameShellProps {
   title: string;
@@ -33,6 +34,7 @@ export function OfflineGameShell({ title, children }: OfflineGameShellProps) {
       >
         {children}
       </main>
+      <DataRestoreNotice />
       <A11yAnnouncer />
     </div>
   );

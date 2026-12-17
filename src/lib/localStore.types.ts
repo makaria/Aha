@@ -12,8 +12,10 @@ export interface LocalStoreOptions<T> {
   /** localStorage key holding the JSON-encoded value. */
   key: string;
   defaultValue: T;
-  /** Validates / normalizes the decoded JSON. Returning a value always succeeds; throwing falls back to the default. */
+  /** Parses the decoded JSON into T. Throwing falls back to the default without touching stored data. */
   parse?: (raw: unknown) => T;
+  /** Called when decoding or parsing the stored value fails; stored data is left untouched. */
+  onParseError?: (error: unknown) => void;
   /** Storage override (defaults to `window.localStorage` when available, else an in-memory fallback). */
   storage?: StorageLike;
 }

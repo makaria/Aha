@@ -264,10 +264,12 @@ export function MineSweeperView({
           )}
           dailyStreak={computeDailyStreak(session.history)}
           history={session.history}
+          unreadableHistory={session.unreadableHistory}
           onReplayHistory={(entry) => {
             session.loadFromHistory(entry);
             closeSheet();
           }}
+          onDeleteHistoryEntry={(id) => void session.deleteHistoryEntry(id)}
           onClearHistory={() => void session.clearHistory()}
         />
       )}

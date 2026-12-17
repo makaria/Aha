@@ -51,6 +51,17 @@ export const zhTW = {
   "app.history.confirmClear": "確認清除",
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "確認清空歷史記錄",
+  "app.history.corruptedEntry": "損壞的記錄",
+  "app.history.corruptedSubtitle": "儲存的資料無法讀取",
+  "app.history.delete": "刪除",
+  "app.history.deleteNamed": "刪除 {{title}}",
+  "app.history.deletePrompt": "確定刪除？",
+  "app.history.confirmDelete": "刪除",
+  "app.history.cancelDelete": "取消",
+  "app.restore.failedTitle": "無法還原已儲存的資料",
+  "app.restore.failedDescription":
+    "部分本機資料無效，暫時無法載入；原始資料已保留，其他資料不受影響。",
+  "app.restore.dismiss": "知道了",
   "app.share.share": "分享",
   "app.share.copied": "已複製！",
   "app.share.copiedAnnounce": "已複製到剪貼簿。",
@@ -230,7 +241,7 @@ export const zhTW = {
   "game.chatNoir.share.meta.playingDescription":
     "{{title}}（{{difficulty}} · {{grid}} · {{outcome}} · #{{seed}}）— 在黑貓逃到邊緣前把它圍住。",
   "game.chatNoir.share.summary":
-    "{{title}}（{{difficulty}} · {{grid}} · #{{seed}}）\n{{outcome}}\n{{miniGrid}}\n{{url}}",
+    "{{title}}（{{difficulty}} · {{grid}} · #{{seed}}）\n{{outcome}}\n{{url}}",
   "game.chatNoir.share.menuLabel": "分享選項",
   "game.chatNoir.share.copyStepLink": "複製目前步驟連結",
   "game.chatNoir.share.copyResultSummary": "複製結果摘要",

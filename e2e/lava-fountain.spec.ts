@@ -369,9 +369,9 @@ test.describe("Lava Fountain E2E smoke", () => {
           .__sharedPayloads,
     );
     expect(payloads[0]?.text).toContain("Lava Fountain");
-    expect(payloads[0]?.url).toMatch(/^http/);
+    expect(payloads[0]?.text).toMatch(/https?:\/\//);
     expect(payloads[1]?.text).toContain("Lava Fountain");
-    expect(payloads[1]?.url).toMatch(/^http/);
+    expect(payloads[1]?.text).toMatch(/https?:\/\//);
 
     expect(errors).toEqual([]);
   });

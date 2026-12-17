@@ -64,6 +64,8 @@ describe("createLocalStore", () => {
     });
     expect(corrupt.getSnapshot()).toBe(7);
 
+    const onParseError = vi.fn();
+    const rejectedStorage = createFakeStorage({ "rejected:value": JSON.stringify("nope") });
     const rejected = createLocalStore<boolean>({
       key: "rejected:value",
       defaultValue: false,
@@ -71,9 +73,13 @@ describe("createLocalStore", () => {
         if (typeof raw !== "boolean") throw new Error("invalid");
         return raw;
       },
-      storage: createFakeStorage({ "rejected:value": JSON.stringify("nope") }),
+      onParseError,
+      storage: rejectedStorage,
     });
     expect(rejected.getSnapshot()).toBe(false);
+    expect(onParseError).toHaveBeenCalledTimes(1);
+    // Raw stored data is preserved for recovery; only the in-memory snapshot falls back.
+    expect(rejectedStorage.data.get("rejected:value")).toBe(JSON.stringify("nope"));
   });
 
   it("writes through, notifies subscribers, and keeps snapshot references stable", () => {

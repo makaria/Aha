@@ -1,7 +1,18 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
 import { DEFAULT_GAME_UI_PREFS, type GameUiPreferences } from "@/lib/gameUiPrefs";
-import { DEFAULT_GRID_SIZE } from "./game";
-import type { ChatNoirState, Difficulty } from "./types";
+import {
+  ParseError,
+  parseArray,
+  parseBoolean,
+  parseEnum,
+  parseIntegerInRange,
+  parseNonNegInt,
+  parseRecord,
+  parseUiPrefs,
+  parseWithDefault,
+} from "@/lib/parse";
+import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE } from "./game";
+import { DIFFICULTIES, type ChatNoirState, type Difficulty } from "./types";
 
 export interface ChatNoirConfig extends GameUiPreferences {
   difficulty: Difficulty;
@@ -41,6 +52,86 @@ export const DEFAULT_CHAT_NOIR_CONFIG: ChatNoirConfig = {
   ...DEFAULT_GAME_UI_PREFS,
 };
 
+/** Strict parser for persisted Chat Noir settings. Missing fields use defaults; bad values throw. */
+export function parseChatNoirConfig(raw: unknown): ChatNoirConfig {
+  const source = parseRecord(raw, "config");
+  const defaults = DEFAULT_CHAT_NOIR_CONFIG;
+  return {
+    difficulty: parseWithDefault(
+      source.difficulty,
+      (v, p) => parseEnum(v, DIFFICULTIES, p),
+      defaults.difficulty,
+      "config.difficulty",
+    ),
+    rows: parseWithDefault(
+      source.rows,
+      (v, p) => parseIntegerInRange(v, MIN_GRID_SIZE, MAX_GRID_SIZE, p),
+      defaults.rows,
+      "config.rows",
+    ),
+    cols: parseWithDefault(
+      source.cols,
+      (v, p) => parseIntegerInRange(v, MIN_GRID_SIZE, MAX_GRID_SIZE, p),
+      defaults.cols,
+      "config.cols",
+    ),
+    showHeatmap: parseWithDefault(
+      source.showHeatmap,
+      parseBoolean,
+      defaults.showHeatmap,
+      "config.showHeatmap",
+    ),
+    showPaths: parseWithDefault(
+      source.showPaths,
+      parseBoolean,
+      defaults.showPaths,
+      "config.showPaths",
+    ),
+    showWhatIf: parseWithDefault(
+      source.showWhatIf,
+      parseBoolean,
+      defaults.showWhatIf,
+      "config.showWhatIf",
+    ),
+    showMindSteps: parseWithDefault(
+      source.showMindSteps,
+      parseBoolean,
+      defaults.showMindSteps,
+      "config.showMindSteps",
+    ),
+    showCoords: parseWithDefault(
+      source.showCoords,
+      parseBoolean,
+      defaults.showCoords,
+      "config.showCoords",
+    ),
+    ...parseUiPrefs(source, defaults, "config"),
+  };
+}
+
+/** Strict parser for a restored Chat Noir history payload. Throws ParseError if corrupt. */
+export function parseChatNoirHistoryPayload(raw: unknown): ChatNoirHistoryPayload {
+  const source = parseRecord(raw, "history");
+  const rows = parseIntegerInRange(source.rows, MIN_GRID_SIZE, MAX_GRID_SIZE, "history.rows");
+  const cols = parseIntegerInRange(source.cols, MIN_GRID_SIZE, MAX_GRID_SIZE, "history.cols");
+  const cells = rows * cols;
+  const moves = parseArray(
+    source.moves,
+    (v, p) => parseIntegerInRange(v, 0, cells - 1, p),
+    "history.moves",
+  );
+  if (moves.length > cells) throw new ParseError("history.moves", "too many moves");
+  return {
+    seed: parseNonNegInt(source.seed, "history.seed"),
+    difficulty: parseEnum(source.difficulty, DIFFICULTIES, "history.difficulty"),
+    rows,
+    cols,
+    outcome: parseEnum(source.outcome, ["win", "lose"] as const, "history.outcome"),
+    movesCount: parseNonNegInt(source.movesCount, "history.movesCount"),
+    moves,
+  };
+}
+
 export const chatNoirPersistence = createGamePersistence<
   ChatNoirConfig,
   ChatNoirHistoryPayload,
@@ -50,6 +141,8 @@ export const chatNoirPersistence = createGamePersistence<
   configKey: "chat-noir:config",
   defaultConfig: DEFAULT_CHAT_NOIR_CONFIG,
   maxHistory: 100,
+  parseConfig: parseChatNoirConfig,
+  parseHistoryPayload: parseChatNoirHistoryPayload,
   toHistoryPayload: (state) => {
     if (state.status === "playing") return null;
     return {
