@@ -51,7 +51,11 @@ export const zhTW = {
   "app.history.confirmClear": "確認清除",
   "app.history.cancelClear": "取消",
   "app.history.confirmClearLabel": "確認清空歷史記錄",
-  "app.history.deleteEntry": "刪除該記錄",
+  "app.history.delete": "刪除",
+  "app.history.deleteNamed": "刪除 {{title}}",
+  "app.history.deletePrompt": "確定刪除？",
+  "app.history.confirmDelete": "刪除",
+  "app.history.cancelDelete": "取消",
   "app.restore.failedTitle": "無法還原已儲存的資料",
   "app.restore.failedDescription":
     "部分本機資料無效，暫時無法載入；原始資料已保留，其他資料不受影響。",

@@ -52,7 +52,11 @@ export const en = {
   "app.history.confirmClear": "Confirm",
   "app.history.cancelClear": "Cancel",
   "app.history.confirmClearLabel": "Confirm clear history",
-  "app.history.deleteEntry": "Delete entry",
+  "app.history.delete": "Delete",
+  "app.history.deleteNamed": "Delete {{title}}",
+  "app.history.deletePrompt": "Delete?",
+  "app.history.confirmDelete": "Confirm",
+  "app.history.cancelDelete": "Cancel",
   "app.restore.failedTitle": "Saved data could not be restored",
   "app.restore.failedDescription":
     "Some stored local data was invalid and couldn't be loaded. The raw data was left untouched; your other data is unaffected.",
