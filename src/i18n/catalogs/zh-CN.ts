@@ -380,6 +380,7 @@ export const zhCN = {
   "game.chatNoir.board.fit": "适应屏幕",
   "game.chatNoir.board.centerCat": "回到黑猫",
   "game.chatNoir.board.canvasAriaLabel": "{{title}} {{rows}}×{{cols}} 可交互画布棋盘",
+  "game.chatNoir.board.meow": "喵~",
 
   "game.mineSweeper.preset.beginner": "初级",
   "game.mineSweeper.preset.intermediate": "中级",

@@ -388,6 +388,7 @@ export const en = {
   "game.chatNoir.board.fit": "Fit",
   "game.chatNoir.board.centerCat": "Center Cat",
   "game.chatNoir.board.canvasAriaLabel": "{{title}} {{rows}} by {{cols}} interactive canvas board",
+  "game.chatNoir.board.meow": "meow~",
 
   "game.mineSweeper.preset.beginner": "Beginner",
   "game.mineSweeper.preset.intermediate": "Intermediate",
