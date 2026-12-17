@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
+import type { Message } from "@/i18n/catalog.types";
+import { msg } from "@/i18n/messages";
+import { useT } from "@/i18n/react";
 import { vibrate } from "@/lib/haptics";
 import type { PersistenceAdapter } from "@/lib/gamePersistence";
 import {
@@ -71,8 +74,9 @@ export function useChatNoirSession({
   persistence = chatNoirPersistence,
   traceDisabled = false,
 }: UseChatNoirSessionOptions = {}) {
+  const t = useT();
   const [hintCellIdx, setHintCellIdx] = useState<number | null>(null);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<Message | string | null>(null);
 
   useEffect(() => {
     preloadChatNoirSounds();
@@ -151,13 +155,13 @@ export function useChatNoirSession({
       setHintCellIdx(null);
       commitState(next, wasReviewing);
       triggerMoveFeedback(next, getSoundEnabled());
-      setAnnouncement(buildMoveAnnouncement(next, x, y));
+      setAnnouncement(buildMoveAnnouncement(next, x, y, t));
 
       if (cur.status === "playing" && next.status !== "playing") {
         recordCompletedGame(next);
       }
     },
-    [stateRef, commitState, recordCompletedGame],
+    [t, stateRef, commitState, recordCompletedGame],
   );
 
   const requestHint = useCallback((): number | null => {
@@ -166,16 +170,16 @@ export function useChatNoirSession({
     setHintCellIdx(hint);
     if (hint !== null) {
       const coord = fromIndex(hint, cur.cols);
-      setAnnouncement(`Hint: try blocking row ${coord.y + 1} column ${coord.x + 1}.`);
+      setAnnouncement(msg("game.chatNoir.announce.hint", { row: coord.y + 1, col: coord.x + 1 }));
     } else {
-      setAnnouncement("No hint available for this board.");
+      setAnnouncement(msg("game.chatNoir.announce.hintUnavailable"));
     }
     return hint;
   }, [stateRef, field]);
 
   const describeBoard = useCallback(() => {
-    setAnnouncement(summarizeHexBoard(stateRef.current, field));
-  }, [stateRef, field]);
+    setAnnouncement(summarizeHexBoard(stateRef.current, field, t));
+  }, [stateRef, field, t]);
 
   const startNewGame = useCallback(
     (overrides?: { difficulty?: Difficulty; rows?: number; cols?: number; seed?: number }) => {
@@ -193,7 +197,13 @@ export function useChatNoirSession({
           seed: nextSeed,
         }),
       );
-      setAnnouncement(`Started new ${nextDiff} ${nextRows} by ${nextCols} game.`);
+      const newGameKey =
+        nextDiff === "easy"
+          ? "game.chatNoir.announce.newGame.easy"
+          : nextDiff === "normal"
+            ? "game.chatNoir.announce.newGame.normal"
+            : "game.chatNoir.announce.newGame.hard";
+      setAnnouncement(msg(newGameKey, { rows: nextRows, cols: nextCols }));
     },
     [stateRef, commitState],
   );
@@ -217,7 +227,7 @@ export function useChatNoirSession({
   const startDaily = useCallback(() => {
     const dailySeed = getDailySeed();
     startNewGame({ rows: DEFAULT_GRID_SIZE, cols: DEFAULT_GRID_SIZE, seed: dailySeed });
-    setAnnouncement("Started today's Daily Challenge.");
+    setAnnouncement(msg("game.chatNoir.announce.startedDaily"));
   }, [startNewGame]);
 
   const undo = useCallback(() => {
@@ -226,7 +236,7 @@ export function useChatNoirSession({
     const wasReviewing = cur.cursor < cur.moves.length;
     setHintCellIdx(null);
     commitState(undoTurn(cur), wasReviewing);
-    setAnnouncement("Undid last move.");
+    setAnnouncement(msg("game.chatNoir.announce.undid"));
   }, [stateRef, commitState]);
 
   const seek = useCallback(
@@ -251,7 +261,7 @@ export function useChatNoirSession({
           cursor: 0,
         }),
       );
-      setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
+      setAnnouncement(msg("game.chatNoir.announce.loadedReplay", { seed: entry.seed }));
     },
     [commitState],
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
+import { useT } from "@/i18n/react";
 import {
   buildTotemPressAnnouncement,
   CAMPAIGN_LEVELS,
@@ -63,6 +64,7 @@ export function useLavaFountainSession({
   urlAdapter = NOOP_URL_ADAPTER,
   persistence = lavaFountainPersistence,
 }: UseLavaFountainSessionOptions = {}) {
+  const t = useT();
   // Transient UI state lives in the hook; game identity + prefs + history live on the shared seam.
   const [savedForgedBoards, setSavedForgedBoards] = useState<SavedForgedBoard[]>([]);
   const [forgeBaseName, setForgeBaseName] = useState<string | null>(null);
@@ -168,9 +170,9 @@ export function useLavaFountainSession({
       // Keep live play URLs clean (in-progress state persists locally in IndexedDB; Share lazily
       // builds move-encoded URLs). Only sync the URL mid-play when branching out of a replay scrub.
       commitState(next, cur.mode === "forge" ? false : wasReviewing);
-      setAnnouncement(buildTotemPressAnnouncement(cur, next, index));
+      setAnnouncement(buildTotemPressAnnouncement(cur, next, index, t));
     },
-    [commitState, recordCompletedGame, stateRef],
+    [t, commitState, recordCompletedGame, stateRef],
   );
 
   const handleSeek = useCallback(
@@ -182,9 +184,14 @@ export function useLavaFountainSession({
       setHintSolutionIndex(0);
       setReplayMode(true);
       commitState(next, true);
-      setAnnouncement(`Replay step ${next.cursor} of ${next.moves.length}.`);
+      setAnnouncement(
+        t("game.lavaFountain.announce.replayStep", {
+          cursor: next.cursor,
+          total: next.moves.length,
+        }),
+      );
     },
-    [commitState, stateRef],
+    [t, commitState, stateRef],
   );
 
   const handleReset = useCallback(() => {
@@ -193,8 +200,10 @@ export function useLavaFountainSession({
     const cur = stateRef.current;
     const next = resetSamePuzzle(cur);
     commitState(next, true);
-    setAnnouncement(`Restarted puzzle. ${countLitTotems(next.board)} fire totems remaining.`);
-  }, [commitState, stateRef]);
+    setAnnouncement(
+      t("game.lavaFountain.announce.restarted", { count: countLitTotems(next.board) }),
+    );
+  }, [t, commitState, stateRef]);
 
   const startNewRandomGame = useCallback(
     (overrides?: {
@@ -232,10 +241,14 @@ export function useLavaFountainSession({
       });
       commitState(next);
       setAnnouncement(
-        `Started new ${next.config.rows} by ${next.config.cols} Lava Fountain with ${countLitTotems(next.board)} fire totems.`,
+        t("game.lavaFountain.announce.newRandom", {
+          rows: next.config.rows,
+          cols: next.config.cols,
+          count: countLitTotems(next.board),
+        }),
       );
     },
-    [commitState, prefsRef, updatePrefs],
+    [t, commitState, prefsRef, updatePrefs],
   );
 
   const updateBoardConfig = useCallback(
@@ -318,8 +331,8 @@ export function useLavaFountainSession({
   );
 
   const suggestedSaveName = useMemo(
-    () => suggestSaveName(state, forgeBaseName, savedForgedBoards.length),
-    [state, forgeBaseName, savedForgedBoards.length],
+    () => suggestSaveName(state, forgeBaseName, savedForgedBoards.length, t),
+    [state, forgeBaseName, savedForgedBoards.length, t],
   );
 
   const saveCurrentForgedBoard = useCallback(
@@ -347,10 +360,8 @@ export function useLavaFountainSession({
         parMoves = res.optimalMoves;
       }
 
-      const trimmed = rawName.trim();
-      const name =
-        trimmed ||
-        `Forged ${state.config.rows}×${state.config.cols} #${savedForgedBoards.length + 1}`;
+      // Store only raw user input; an empty name means "render the localized default".
+      const name = rawName.trim();
       const entry: SavedForgedBoard = {
         id: `forge-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         name,
@@ -359,14 +370,13 @@ export function useLavaFountainSession({
         parMoves,
         createdAt: Date.now(),
       };
-      setForgeBaseName(name);
+      setForgeBaseName(name || null);
       const next = [entry, ...savedForgedBoardsRef.current].slice(0, 50);
       savedForgedBoardsRef.current = next;
       setSavedForgedBoards(next);
       void persistSavedForgedBoards(next);
     },
     [
-      savedForgedBoards.length,
       solverResult,
       state.board,
       state.config,
@@ -379,17 +389,21 @@ export function useLavaFountainSession({
 
   const editCurrentBoard = useCallback(() => {
     const sourceBoard = state.status === "won" ? state.initialBoard : state.board;
+    const campaignLevel =
+      state.mode === "campaign" && state.campaignId
+        ? findCampaignLevel(state.campaignId)
+        : undefined;
     const baseName =
       forgeBaseName ??
-      (state.mode === "campaign" && state.campaignId
-        ? (findCampaignLevel(state.campaignId)?.name ?? null)
+      (campaignLevel
+        ? t(campaignLevel.nameKey)
         : state.mode === "daily" && state.dailyDate
-          ? `Daily ${state.dailyDate}`
+          ? t("game.lavaFountain.saveName.daily", { date: state.dailyDate })
           : null);
     const editName = baseName
       ? baseName.endsWith("(Forged)") || baseName.endsWith("(Copy)")
         ? baseName
-        : `${baseName} (Forged)`
+        : t("game.lavaFountain.saveName.forgedNamed", { name: baseName })
       : undefined;
     editBoardInForge(state.config, sourceBoard, editName);
   }, [
@@ -402,6 +416,7 @@ export function useLavaFountainSession({
     state.initialBoard,
     state.mode,
     state.status,
+    t,
   ]);
 
   const deleteSavedForgedBoard = useCallback((id: string) => {
@@ -421,14 +436,17 @@ export function useLavaFountainSession({
         const next = createDailyGame();
         commitState(next);
         setAnnouncement(
-          `Started today's Daily Lava Fountain with ${countLitTotems(next.board)} fire totems.`,
+          t("game.lavaFountain.announce.startedDaily", { count: countLitTotems(next.board) }),
         );
       } else if (mode === "campaign") {
         setForgeBaseName(null);
         const next = createCampaignGame(campaignId ?? CAMPAIGN_LEVELS[0].id);
         commitState(next);
         setAnnouncement(
-          `Started Shaman Trial ${campaignId ?? CAMPAIGN_LEVELS[0].id} with ${countLitTotems(next.board)} fire totems.`,
+          t("game.lavaFountain.announce.startedCampaign", {
+            id: campaignId ?? CAMPAIGN_LEVELS[0].id,
+            count: countLitTotems(next.board),
+          }),
         );
       } else if (mode === "forge") {
         commitState(createForgeGame(stateRef.current.config, stateRef.current.board));
@@ -436,7 +454,7 @@ export function useLavaFountainSession({
         startNewRandomGame();
       }
     },
-    [commitState, startNewRandomGame, stateRef],
+    [t, commitState, startNewRandomGame, stateRef],
   );
 
   const handlePlayFromForge = useCallback(() => {
@@ -477,22 +495,23 @@ export function useLavaFountainSession({
       const solution = result.optimalSolutions[0];
       setAnnouncement(
         solution
-          ? describeTotemHintSolution(solution, stateRef.current.config.cols)
-          : "Optimal hint unavailable for this board.",
+          ? describeTotemHintSolution(solution, stateRef.current.config.cols, t)
+          : t("game.lavaFountain.announce.hintUnavailable"),
       );
     } else if (solverResult && hintSolutionIndex + 1 < solverResult.optimalSolutions.length) {
       const nextIndex = hintSolutionIndex + 1;
       setHintSolutionIndex(nextIndex);
       const solution = solverResult.optimalSolutions[nextIndex];
       if (solution) {
-        setAnnouncement(describeTotemHintSolution(solution, state.config.cols));
+        setAnnouncement(describeTotemHintSolution(solution, state.config.cols, t));
       }
     } else {
       setHintMode("off");
       setHintSolutionIndex(0);
-      setAnnouncement("Optimal hint turned off.");
+      setAnnouncement(t("game.lavaFountain.announce.hintOff"));
     }
   }, [
+    t,
     hintMode,
     hintSolutionIndex,
     prefsRef,
@@ -513,8 +532,8 @@ export function useLavaFountainSession({
   );
 
   const describeBoard = useCallback(() => {
-    setAnnouncement(summarizeTotemBoard(stateRef.current));
-  }, [stateRef]);
+    setAnnouncement(summarizeTotemBoard(stateRef.current, t));
+  }, [t, stateRef]);
 
   const activeOptimalSolution = useMemo(() => {
     if (!solverResult || solverResult.optimalSolutions.length === 0) return null;

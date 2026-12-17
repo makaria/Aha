@@ -1,63 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { bestWinValue, createGamePersistence, createInMemoryPersistence } from "./gamePersistence";
-import { resetIdbCacheForTests } from "./idb";
 import { parseOptionalNonNegInt } from "./searchParams";
 
-function stubFakeIndexedDb(stored: Map<string, unknown>): void {
-  vi.stubGlobal("indexedDB", {
-    open: () => {
-      const db = {
-        objectStoreNames: { contains: () => true },
-        onclose: null,
-        onversionchange: null,
-        close: () => {},
-        transaction: () => {
-          const tx = {
-            oncomplete: null as (() => void) | null,
-            onerror: null as (() => void) | null,
-            onabort: null as (() => void) | null,
-            objectStore: () => ({
-              get: (key: string) => {
-                const req = {
-                  result: stored.has(key) ? { key, value: stored.get(key) } : undefined,
-                  onsuccess: null as (() => void) | null,
-                  onerror: null as (() => void) | null,
-                };
-                queueMicrotask(() => req.onsuccess?.());
-                return req;
-              },
-              delete: (key: string) => {
-                stored.delete(key);
-                queueMicrotask(() => tx.oncomplete?.());
-              },
-            }),
-          };
-          return tx;
-        },
-      };
-      const req = {
-        result: db,
-        onupgradeneeded: null as (() => void) | null,
-        onsuccess: null as (() => void) | null,
-        onerror: null as (() => void) | null,
-        onblocked: null as (() => void) | null,
-      };
-      queueMicrotask(() => req.onsuccess?.());
-      return req;
-    },
-  });
-}
-
-async function flushAsync(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 describe("shared searchParams & gamePersistence", () => {
-  afterEach(() => {
-    resetIdbCacheForTests();
-    vi.unstubAllGlobals();
-  });
-
   it("parses valid non-negative integers and rejects invalid inputs", () => {
     expect(parseOptionalNonNegInt(0)).toBe(0);
     expect(parseOptionalNonNegInt("42")).toBe(42);
@@ -109,29 +54,6 @@ describe("shared searchParams & gamePersistence", () => {
     // Active sessions and history still depend on IndexedDB.
     await persistence.saveActiveSession({ seed: 1 });
     expect(await persistence.loadActiveSession()).toBeNull();
-  });
-
-  it("migrates a legacy IndexedDB game config into the local store", async () => {
-    const legacyKey = "migrate-game:config";
-    const stored = new Map<string, unknown>([[legacyKey, { level: 4 }]]);
-    stubFakeIndexedDb(stored);
-    vi.stubGlobal("window", {});
-
-    const persistence = createGamePersistence<
-      { level: number; mode: string },
-      { score: number },
-      { done: boolean; score: number }
-    >({
-      gameId: "migrate-game",
-      configKey: legacyKey,
-      defaultConfig: { level: 1, mode: "a" },
-      toHistoryPayload: () => null,
-    });
-
-    expect(await persistence.loadConfig()).toEqual({ level: 1, mode: "a" });
-    await flushAsync();
-    expect(await persistence.loadConfig()).toEqual({ level: 4, mode: "a" });
-    expect(stored.has(legacyKey)).toBe(false);
   });
 
   it("hydrates config and history through the in-memory adapter without a browser", async () => {

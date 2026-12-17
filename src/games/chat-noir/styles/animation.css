@@ -46,7 +46,7 @@
   }
 }
 
-@keyframes miao-float {
+@keyframes meow-float {
   0% {
     transform: translateY(4px) scale(0.7);
     opacity: 0;
@@ -139,8 +139,8 @@
   animation: paw-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both;
 }
 
-.animate-miao-float {
-  animation: miao-float 1.4s ease-out both;
+.animate-meow-float {
+  animation: meow-float 1.4s ease-out both;
 }
 
 .animate-wall-pop {
@@ -164,7 +164,7 @@
   .cn-cat-blink,
   .animate-cat-slump,
   .animate-paw-pop,
-  .animate-miao-float,
+  .animate-meow-float,
   .animate-wall-pop,
   .animate-mind-step,
   .animate-hint-pulse,

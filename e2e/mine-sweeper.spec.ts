@@ -89,17 +89,17 @@ test.describe("Mine Sweeper E2E smoke", () => {
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(480);
     await page.keyboard.press("Escape");
 
-    // Open center and enable Solver Mind + Mine Probabilities via Settings sheet
+    // Open center and enable Solver Logic + Mine Probabilities via Settings sheet
     await page.locator('[role="grid"] [data-cell-idx="255"]').click();
     await page.getByRole("button", { name: "Settings" }).click();
-    await page.getByRole("switch", { name: /Solver Mind/ }).click();
+    await page.getByRole("switch", { name: /Solver Logic/ }).click();
     await page.getByRole("switch", { name: /Mine Probabilities/ }).click();
     await expect(page.getByRole("switch", { name: /Mine Probabilities/ })).toHaveAttribute(
       "aria-checked",
       "true",
     );
     await page.keyboard.press("Escape");
-    await expect(page.getByText("CSP Solver Mind · 3-Stage Deduction")).toBeVisible();
+    await expect(page.getByText("Solver Logic · 3-Step Reasoning")).toBeVisible();
 
     expect(errors).toEqual([]);
   });

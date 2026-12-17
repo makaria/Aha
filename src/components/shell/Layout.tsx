@@ -2,6 +2,9 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { AHA_THEME_COLOR, findGameByPath, GAMES } from "@/config/games";
 import { normalizeRoutePath, usePWAInstall, useRouteManifest } from "@/hooks/usePWAInstall";
+import { manifestPathFor } from "@/i18n/artifactPaths";
+import { getGameCopy, useGameCopy } from "@/i18n/gameCopy";
+import { useLocale, useT } from "@/i18n/react";
 import { announce } from "@/lib/announcer";
 import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
 import { Footer } from "./Footer";
@@ -14,11 +17,14 @@ export function Layout() {
   const { standaloneGameSlug } = usePWAInstall();
   const mainRef = useRef<HTMLElement | null>(null);
   const prevPathnameRef = useRef(pathname);
+  const locale = useLocale();
+  const t = useT();
 
   const lockedGame = standaloneGameSlug
     ? GAMES.find((game) => game.slug === standaloneGameSlug)
     : undefined;
   const currentGame = lockedGame ?? findGameByPath(pathname);
+  const gameCopy = useGameCopy(currentGame ?? GAMES[0]);
 
   useEffect(() => {
     if (!lockedGame) return;
@@ -31,18 +37,20 @@ export function Layout() {
   useRouteManifest(
     currentGame
       ? {
-          manifestPath: currentGame.manifestPath,
+          manifestPath: manifestPathFor("game", currentGame, locale),
           iconPath: currentGame.iconPath,
           appleIconPath: currentGame.appleIconPath,
           themeColor: currentGame.themeColor,
-          shortTitle: currentGame.shortTitle,
+          shortTitle: gameCopy.shortTitle,
+          locale,
         }
       : {
-          manifestPath: "manifest.webmanifest",
+          manifestPath: manifestPathFor("root", undefined, locale),
           iconPath: "icon.svg",
           appleIconPath: "icons/aha-192.png",
           themeColor: AHA_THEME_COLOR,
-          shortTitle: "Aha!",
+          shortTitle: t("app.manifest.root.shortName"),
+          locale,
         },
   );
 
@@ -53,13 +61,17 @@ export function Layout() {
     prevPathnameRef.current = pathname;
     mainRef.current?.focus({ preventScroll: true });
     const destination = findGameByPath(pathname) ?? lockedGame;
-    announce(destination ? `${destination.title} loaded.` : "Aha home loaded.");
-  }, [pathname, lockedGame]);
+    announce(
+      destination
+        ? t("app.route.gameLoaded", { title: getGameCopy(destination, t).title })
+        : t("app.route.homeLoaded"),
+    );
+  }, [pathname, lockedGame, t]);
 
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main-content" className="skip-link">
-        Skip to main content
+        {t("app.skipToContent")}
       </a>
       <Navbar lockedGame={lockedGame} />
       <main

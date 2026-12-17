@@ -1,5 +1,6 @@
 import { GameHistoryPanel } from "@/components";
-import type { ChatNoirHistoryEntry, ChatNoirState } from "../../engine";
+import { useT } from "@/i18n/react";
+import type { ChatNoirHistoryEntry, ChatNoirState, Difficulty } from "../../engine";
 
 export interface HistoryPanelProps {
   state: ChatNoirState;
@@ -10,6 +11,17 @@ export interface HistoryPanelProps {
   onClearHistory: () => void;
 }
 
+type DifficultyRawKey =
+  | "game.chatNoir.difficulty.easy"
+  | "game.chatNoir.difficulty.normal"
+  | "game.chatNoir.difficulty.hard";
+
+const DIFFICULTY_KEY: Record<Difficulty, DifficultyRawKey> = {
+  easy: "game.chatNoir.difficulty.easy",
+  normal: "game.chatNoir.difficulty.normal",
+  hard: "game.chatNoir.difficulty.hard",
+};
+
 export function HistoryPanel({
   state,
   bestMoves,
@@ -18,27 +30,35 @@ export function HistoryPanel({
   onReplayHistory,
   onClearHistory,
 }: HistoryPanelProps) {
+  const t = useT();
   const wins = history.filter((e) => e.outcome === "win").length;
 
   return (
     <GameHistoryPanel
       stats={[
-        { label: "Played", value: history.length },
-        { label: "Trapped", value: wins, tone: "brand" },
+        { label: t("game.chatNoir.history.played"), value: history.length },
+        { label: t("game.chatNoir.history.trapped"), value: wins, tone: "brand" },
         {
-          label: `Best (${state.rows}×${state.cols})`,
+          label: t("game.chatNoir.history.best", { grid: `${state.rows}×${state.cols}` }),
           value: bestMoves !== undefined ? `${bestMoves}m` : "—",
           tone: "warn",
         },
-        { label: "Daily streak", value: dailyStreak, tone: "warn" },
+        { label: t("game.chatNoir.history.dailyStreak"), value: dailyStreak, tone: "warn" },
       ]}
       items={history.map((entry) => ({
         id: entry.id,
-        title: `${entry.outcome === "win" ? "Trapped" : "Escaped"} · ${entry.movesCount} moves`,
-        subtitle: `#${entry.seed} · ${entry.difficulty} · ${entry.rows}×${entry.cols}`,
-        actionLabel: "Replay",
+        title:
+          entry.outcome === "win"
+            ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
+            : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
+        subtitle: t("game.chatNoir.history.itemSubtitle", {
+          seed: entry.seed,
+          difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
+          grid: `${entry.rows}×${entry.cols}`,
+        }),
+        actionLabel: t("game.chatNoir.history.replay"),
       }))}
-      emptyMessage="Finish a game to save it here for replay."
+      emptyMessage={t("game.chatNoir.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((e) => e.id === id);
         if (entry) onReplayHistory(entry);

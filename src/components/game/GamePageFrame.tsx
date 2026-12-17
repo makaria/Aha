@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useGamePageLayout } from "@/hooks/useGamePageLayout";
 import { useShare } from "@/hooks/useShare";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { DesktopSidebar } from "../panels/DesktopSidebar";
 import { GameOverBanner } from "./GameOverBanner";
@@ -37,6 +38,7 @@ export function GamePageFrame({
   const { activeSheet, setActiveSheet, sidebarOpen, setSidebarOpen, sidebarTab, toggleSidebarTab } =
     useGamePageLayout({ desktopSidebar });
   const [guideOpen, setGuideOpen] = useState(false);
+  const t = useT();
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
   const closeSheet = useCallback(() => setActiveSheet(null), [setActiveSheet]);
   const closeDesktopSidebar = useCallback(() => {
@@ -70,7 +72,7 @@ export function GamePageFrame({
       {renderSettings()}
       {seedLabel && (
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3 text-[11px] text-ink-muted">
-          <span>Current Board</span>
+          <span>{t("app.settings.currentBoard")}</span>
           <span className="font-mono font-medium text-ink-secondary">{seedLabel}</span>
         </div>
       )}
@@ -164,7 +166,7 @@ export function GamePageFrame({
       <SheetDialog
         open={activeSheet === "settings"}
         id="game-settings-dialog"
-        title="Settings"
+        title={t("app.settings.label")}
         onClose={closeSheet}
         mobileOnly={false}
       >
@@ -175,7 +177,7 @@ export function GamePageFrame({
         <SheetDialog
           open={activeSheet === "history"}
           id="game-history-dialog"
-          title="Play History"
+          title={t("app.history.title")}
           onClose={closeSheet}
           mobileOnly={false}
         >

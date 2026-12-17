@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button, GameSettingSwitch, GameUiSettingsSection } from "@/components";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import {
   clampDim,
@@ -14,27 +15,35 @@ import {
   type PresetId,
 } from "../../engine";
 
+type InspectorCopyKey =
+  | "game.mineSweeper.settings.inspector.probabilities.label"
+  | "game.mineSweeper.settings.inspector.probabilities.description"
+  | "game.mineSweeper.settings.inspector.deduced.label"
+  | "game.mineSweeper.settings.inspector.deduced.description"
+  | "game.mineSweeper.settings.inspector.mind.label"
+  | "game.mineSweeper.settings.inspector.mind.description";
+
 interface InspectorOption {
   key: "showProbabilities" | "showDeduced" | "showSolverMind";
-  label: string;
-  description: string;
+  labelKey: InspectorCopyKey;
+  descriptionKey: InspectorCopyKey;
 }
 
 const INSPECTOR_OPTIONS: InspectorOption[] = [
   {
     key: "showProbabilities",
-    label: "Mine Probabilities",
-    description: "Overlay exact CSP mine % on frontier tiles.",
+    labelKey: "game.mineSweeper.settings.inspector.probabilities.label",
+    descriptionKey: "game.mineSweeper.settings.inspector.probabilities.description",
   },
   {
     key: "showDeduced",
-    label: "Deduced Moves",
-    description: "Highlight guaranteed safe (green) and mine (red) tiles.",
+    labelKey: "game.mineSweeper.settings.inspector.deduced.label",
+    descriptionKey: "game.mineSweeper.settings.inspector.deduced.description",
   },
   {
     key: "showSolverMind",
-    label: "Solver Mind",
-    description: "Step-by-step CSP deduction trace below the board.",
+    labelKey: "game.mineSweeper.settings.inspector.mind.label",
+    descriptionKey: "game.mineSweeper.settings.inspector.mind.description",
   },
 ];
 
@@ -55,6 +64,7 @@ export function SettingsPanel({
   onToggleNoGuess,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const t = useT();
   const boardDimsKey = `${state.cols}x${state.rows}x${state.minesCount}`;
   const [dimsKey, setDimsKey] = useState(boardDimsKey);
   const [colsInput, setColsInput] = useState(String(state.cols));
@@ -93,9 +103,13 @@ export function SettingsPanel({
       {/* Presets */}
       <div>
         <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Board Preset
+          {t("game.mineSweeper.settings.presetHeading")}
         </h3>
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Difficulty preset">
+        <div
+          className="grid grid-cols-3 gap-2"
+          role="group"
+          aria-label={t("game.mineSweeper.settings.presetGroupLabel")}
+        >
           {PRESET_LIST.map((spec) => {
             const active = activePreset === spec.id;
             return (
@@ -114,7 +128,7 @@ export function SettingsPanel({
                     : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
                 )}
               >
-                <span>{spec.label}</span>
+                <span>{t(spec.labelKey)}</span>
                 <span
                   className={cn(
                     "font-mono text-[10px] font-normal",
@@ -137,14 +151,16 @@ export function SettingsPanel({
                 : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
             )}
           >
-            <span>Custom</span>
+            <span>{t("game.mineSweeper.settings.custom")}</span>
             <span
               className={cn(
                 "font-mono text-[10px] font-normal",
                 customOpen ? "text-brand-ink/80" : "text-ink-muted",
               )}
             >
-              {customOpen ? `${state.cols}×${state.rows} · ${state.minesCount}` : "Set your own"}
+              {customOpen
+                ? `${state.cols}×${state.rows} · ${state.minesCount}`
+                : t("game.mineSweeper.settings.customHint")}
             </span>
           </button>
         </div>
@@ -156,7 +172,7 @@ export function SettingsPanel({
             onSubmit={handleCustomSubmit}
           >
             <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
-              Cols
+              {t("game.mineSweeper.settings.colsLabel")}
               <input
                 type="number"
                 inputMode="numeric"
@@ -168,7 +184,7 @@ export function SettingsPanel({
               />
             </label>
             <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
-              Rows
+              {t("game.mineSweeper.settings.rowsLabel")}
               <input
                 type="number"
                 inputMode="numeric"
@@ -180,7 +196,7 @@ export function SettingsPanel({
               />
             </label>
             <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
-              Mines
+              {t("game.mineSweeper.settings.minesLabel")}
               <input
                 type="number"
                 inputMode="numeric"
@@ -195,7 +211,7 @@ export function SettingsPanel({
               />
             </label>
             <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
-              Apply
+              {t("game.mineSweeper.settings.apply")}
             </Button>
           </form>
         )}
@@ -204,11 +220,11 @@ export function SettingsPanel({
       {/* No-Guess Mode */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Board Generation
+          {t("game.mineSweeper.settings.generationHeading")}
         </h3>
         <GameSettingSwitch
-          label="No-Guess Mode"
-          description="Guarantee logically solvable boards without 50/50 luck."
+          label={t("game.mineSweeper.settings.noGuessLabel")}
+          description={t("game.mineSweeper.settings.noGuessDescription")}
           checked={state.noGuess}
           onChange={() => onToggleNoGuess()}
         />
@@ -217,14 +233,14 @@ export function SettingsPanel({
       {/* CSP Solver Inspector */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Solver Inspector
+          {t("game.mineSweeper.settings.solverInspectorHeading")}
         </h3>
         <div className="flex flex-col gap-1.5">
           {INSPECTOR_OPTIONS.map((opt) => (
             <GameSettingSwitch
               key={opt.key}
-              label={opt.label}
-              description={opt.description}
+              label={t(opt.labelKey)}
+              description={t(opt.descriptionKey)}
               checked={config[opt.key]}
               onChange={(next) => onUpdateConfig({ [opt.key]: next })}
             />

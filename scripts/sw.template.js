@@ -2,6 +2,8 @@
 const SW_REVISION = "__SW_REVISION__";
 const PRECACHE_MANIFEST = /* __PRECACHE_MANIFEST__ */ [];
 const GAME_ROUTES = /* __GAME_ROUTES__ */ [];
+const SUPPORTED_LOCALES = /* __SUPPORTED_LOCALES__ */ [];
+const LOCALE_CHUNKS = /* __LOCALE_CHUNKS__ */ {};
 
 const PRECACHE_PREFIX = "aha-precache-";
 const PRECACHE_NAME = `${PRECACHE_PREFIX}${SW_REVISION}`;
@@ -10,6 +12,36 @@ const PRECACHE_CONCURRENCY = 3;
 
 function normalizePath(pathname) {
   return pathname.endsWith("/") ? pathname : `${pathname}/`;
+}
+
+function normalizeLanguageTag(tag) {
+  return tag.trim().replace(/_/g, "-").toLowerCase();
+}
+
+// Keep in sync with `resolveLocaleFromLanguages` in src/i18n/catalogRegistry.ts:
+// exact tag match first, then a base-language match only when unique.
+function resolveBrowserLocale(languages) {
+  for (const raw of languages ?? []) {
+    if (typeof raw !== "string") continue;
+    const tag = normalizeLanguageTag(raw);
+    if (!tag) continue;
+    const exact = SUPPORTED_LOCALES.find((code) => code.toLowerCase() === tag);
+    if (exact) return exact;
+    const base = tag.split("-")[0];
+    const baseMatches = SUPPORTED_LOCALES.filter(
+      (code) => code.toLowerCase().split("-")[0] === base,
+    );
+    if (baseMatches.length === 1) return baseMatches[0];
+  }
+  return "en";
+}
+
+function getInstallLanguages() {
+  const nav = self.navigator;
+  if (!nav) return [];
+  if (Array.isArray(nav.languages) && nav.languages.length > 0) return nav.languages;
+  if (typeof nav.language === "string" && nav.language.length > 0) return [nav.language];
+  return [];
 }
 
 function isWithinScope(url, scope) {
@@ -101,6 +133,48 @@ async function precacheAll(scope) {
   await Promise.all(workers);
 }
 
+async function cacheLocaleChunk(locale, scope) {
+  const rel = LOCALE_CHUNKS[locale];
+  if (!rel) return false;
+  try {
+    const cache = await caches.open(PRECACHE_NAME);
+    const url = new URL(rel, scope).href;
+    if (await cache.match(url)) return true;
+    const response = await fetch(new Request(url, { cache: "default" }));
+    if (!response.ok) return false;
+    const clean = await cleanResponse(response);
+    await cache.put(url, clean);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Carry over already-cached locale chunks from the previous revision so a saved locale stays
+// available offline right after an update, before the page re-posts CACHE_LOCALE.
+async function preserveLocaleChunks() {
+  const locales = Object.keys(LOCALE_CHUNKS);
+  if (locales.length === 0) return;
+  const oldKeys = (await caches.keys()).filter(
+    (key) => key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME,
+  );
+  if (oldKeys.length === 0) return;
+  const nextCache = await caches.open(PRECACHE_NAME);
+  const scope = self.registration.scope;
+  for (const locale of locales) {
+    const url = new URL(LOCALE_CHUNKS[locale], scope).href;
+    if (await nextCache.match(url)) continue;
+    for (const key of oldKeys) {
+      const oldCache = await caches.open(key);
+      const match = await oldCache.match(url);
+      if (match && match.ok) {
+        await nextCache.put(url, match);
+        break;
+      }
+    }
+  }
+}
+
 async function serveWithRangeSupport(request, cachedResponse) {
   const rangeHeader = request.headers.get("range");
   if (!rangeHeader) return cachedResponse;
@@ -142,25 +216,32 @@ async function serveWithRangeSupport(request, cachedResponse) {
 self.addEventListener("install", (event) => {
   // Never call self.skipWaiting() here so active game sessions are never interrupted;
   // updates activate only after the user confirms via SKIP_WAITING.
-  event.waitUntil(precacheAll(self.registration.scope));
+  event.waitUntil(
+    (async () => {
+      const scope = self.registration.scope;
+      await precacheAll(scope);
+      const locale = resolveBrowserLocale(getInstallLanguages());
+      await cacheLocaleChunk(locale, scope);
+    })(),
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter(
-              (key) =>
-                (key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME) ||
-                key.startsWith("aha-pwa-"),
-            )
-            .map((key) => caches.delete(key)),
-        ),
-      )
-      .then(() => self.clients.claim()),
+    (async () => {
+      await preserveLocaleChunks();
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter(
+            (key) =>
+              (key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME) ||
+              key.startsWith("aha-pwa-"),
+          )
+          .map((key) => caches.delete(key)),
+      );
+      await self.clients.claim();
+    })(),
   );
 });
 
@@ -175,6 +256,13 @@ self.addEventListener("message", (event) => {
 
   if (data.type === "GET_VERSION") {
     event.ports?.[0]?.postMessage({ revision: SW_REVISION });
+    return;
+  }
+
+  if (data.type === "CACHE_LOCALE") {
+    if (typeof data.locale === "string" && data.locale.length > 0) {
+      event.waitUntil(cacheLocaleChunk(data.locale, self.registration.scope));
+    }
   }
 });
 

@@ -1,6 +1,6 @@
 import { versionedAssetPath } from "./assetVersion.ts";
 import type { GameMeta } from "./games.types.ts";
-import type { WebAppManifest } from "./manifest.types.ts";
+import type { GameManifestCopy, RootManifestCopy, WebAppManifest } from "./manifest.types.ts";
 
 export const AHA_THEME_COLOR = "#defbed";
 
@@ -10,17 +10,20 @@ export const AHA_THEME_COLOR = "#defbed";
 export function buildRootManifest(
   games: readonly GameMeta[],
   assetVersions: Readonly<Record<string, string>> = {},
+  copy?: RootManifestCopy,
 ): WebAppManifest {
   const gameList = games.map((g) => g.title).join(", ");
   return {
     id: "./",
-    name: "Aha! — Algorithm Puzzle Games",
-    short_name: "Aha!",
-    description: gameList
-      ? `Interactive algorithm puzzle games: ${gameList}.`
-      : "Interactive algorithm puzzle games.",
-    lang: "en",
-    dir: "ltr",
+    name: copy?.name ?? "Aha! — Algorithm Puzzle Games",
+    short_name: copy?.shortName ?? "Aha!",
+    description:
+      copy?.description ??
+      (gameList
+        ? `Interactive algorithm puzzle games: ${gameList}.`
+        : "Interactive algorithm puzzle games."),
+    lang: copy?.lang ?? "en",
+    dir: copy?.dir ?? "ltr",
     orientation: "any",
     start_url: "./",
     scope: "./",
@@ -58,10 +61,10 @@ export function buildRootManifest(
         purpose: "maskable",
       },
     ],
-    shortcuts: games.map((game) => ({
-      name: game.title,
-      short_name: game.shortTitle,
-      description: game.description,
+    shortcuts: games.map((game, index) => ({
+      name: copy?.shortcuts[index]?.name ?? game.title,
+      short_name: copy?.shortcuts[index]?.shortName ?? game.shortTitle,
+      description: copy?.shortcuts[index]?.description ?? game.description,
       url: `.${game.to}/?launch=suite`,
       icons: [
         {
@@ -80,15 +83,16 @@ export function buildRootManifest(
 export function buildGameManifest(
   game: GameMeta,
   assetVersions: Readonly<Record<string, string>> = {},
+  copy?: GameManifestCopy,
 ): WebAppManifest {
   const routeRel = `..${game.to}`;
   return {
     id: routeRel,
-    name: game.title,
-    short_name: game.shortTitle,
-    description: game.description,
-    lang: "en",
-    dir: "ltr",
+    name: copy?.name ?? game.title,
+    short_name: copy?.shortName ?? game.shortTitle,
+    description: copy?.description ?? game.description,
+    lang: copy?.lang ?? "en",
+    dir: copy?.dir ?? "ltr",
     orientation: "any",
     start_url: `${routeRel}/`,
     scope: routeRel,

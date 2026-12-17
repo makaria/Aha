@@ -14,8 +14,6 @@ export interface LocalStoreOptions<T> {
   defaultValue: T;
   /** Validates / normalizes the decoded JSON. Returning a value always succeeds; throwing falls back to the default. */
   parse?: (raw: unknown) => T;
-  /** Legacy IndexedDB `config` key to migrate from once when the localStorage key is absent. */
-  legacyIdbKey?: string;
   /** Storage override (defaults to `window.localStorage` when available, else an in-memory fallback). */
   storage?: StorageLike;
 }

@@ -1,105 +1,118 @@
+import { useT } from "@/i18n/react";
+
 export function GuideDialog() {
+  const t = useT();
   return (
     <div className="flex flex-col gap-4 text-sm leading-relaxed text-ink-secondary">
       <section>
-        <h3 className="font-semibold text-ink">Objective</h3>
+        <h3 className="font-semibold text-ink">{t("game.lavaFountain.guide.objectiveHeading")}</h3>
         <p className="mt-1">
-          Every totem on the board is either a burning{" "}
-          <strong className="text-brand-ink">Fire Totem</strong> or a calmed{" "}
-          <strong className="text-(--lf-water-counter-ink)">Water Totem</strong>. Pressing any totem
-          toggles itself and its linked neighbors. Calm every Fire Totem into Water to win!
+          {t("game.lavaFountain.guide.objective.lead")}{" "}
+          <strong className="text-brand-ink">
+            {t("game.lavaFountain.guide.objective.fireTotem")}
+          </strong>{" "}
+          {t("game.lavaFountain.guide.objective.mid")}{" "}
+          <strong className="text-(--lf-water-counter-ink)">
+            {t("game.lavaFountain.guide.objective.waterTotem")}
+          </strong>
+          {t("game.lavaFountain.guide.objective.tail")}
         </p>
       </section>
 
       <section>
-        <h3 className="font-semibold text-ink">Two Golden Rules</h3>
+        <h3 className="font-semibold text-ink">{t("game.lavaFountain.guide.rulesHeading")}</h3>
         <ul className="mt-1.5 list-disc space-y-1 pl-5 text-xs">
           <li>
-            <strong>Order doesn&apos;t matter:</strong> Pressing A then B gives the exact same board
-            as B then A. You can never lock yourself out.
+            <strong>{t("game.lavaFountain.guide.rules.orderLabel")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.orderText")}
           </li>
           <li>
-            <strong>Neighbourhoods in words:</strong> on a <strong>Cross (+)</strong> board a press
-            toggles the totem itself plus the totems directly above, below, left and right.{" "}
-            <strong>Diagonal (×)</strong> toggles the totem itself plus its four diagonal corners.{" "}
-            <strong>Burst (3×3)</strong> toggles the totem itself plus all eight surrounding totems.
-            With <strong>Wrap-Around</strong> enabled, a row or column that goes past an edge
-            continues on the opposite edge.
+            <strong>{t("game.lavaFountain.guide.rules.neighbourhood.label")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.neighbourhood.body1")}{" "}
+            <strong>{t("game.lavaFountain.guide.rules.neighbourhood.cross")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.neighbourhood.body2")}{" "}
+            <strong>{t("game.lavaFountain.guide.rules.neighbourhood.diagonal")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.neighbourhood.body3")}{" "}
+            <strong>{t("game.lavaFountain.guide.rules.neighbourhood.burst")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.neighbourhood.body4")}{" "}
+            <strong>{t("game.lavaFountain.guide.rules.neighbourhood.wrap")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.neighbourhood.body5")}
           </li>
           <li>
-            <strong>Pressing twice cancels out:</strong> Every clean solution presses each totem 0
-            or 1 times. Enable <strong>Show Click Parity Dots</strong> in Settings to spot and
-            cancel redundant clicks.
+            <strong>{t("game.lavaFountain.guide.rules.parityLabel")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.parityBody")}{" "}
+            <strong>{t("game.lavaFountain.guide.rules.parityToggle")}</strong>{" "}
+            {t("game.lavaFountain.guide.rules.parityTail")}
           </li>
         </ul>
       </section>
 
       <section>
-        <h3 className="font-semibold text-ink">Human Strategies</h3>
+        <h3 className="font-semibold text-ink">{t("game.lavaFountain.guide.strategiesHeading")}</h3>
         <ul className="mt-1.5 list-disc space-y-1.5 pl-5 text-xs">
           <li>
-            <strong>Footprints &amp; Symmetry:</strong> Look for dense clusters (such as 4 of 5 lit
-            in a <code className="rounded bg-subtle px-1 font-mono">+</code>) to clear multiple
-            totems in one tap. On symmetric boards (like <em>Molten Core</em> or{" "}
-            <em>Draenor Spire</em>), mirror your moves to cut decisions by 4×–8×.
+            <strong>{t("game.lavaFountain.guide.strategies.footprintsLabel")}</strong>{" "}
+            {t("game.lavaFountain.guide.strategies.footprintsBody1")}{" "}
+            <code className="rounded bg-subtle px-1 font-mono">+</code>
+            {t("game.lavaFountain.guide.strategies.footprintsBody2")}{" "}
+            <em>{t("game.lavaFountain.guide.strategies.moltenCore")}</em>{" "}
+            {t("game.lavaFountain.guide.strategies.or")}{" "}
+            <em>{t("game.lavaFountain.guide.strategies.draenorSpire")}</em>
+            {t("game.lavaFountain.guide.strategies.footprintsTail")}
           </li>
           <li>
-            <strong>Diagonal (×) Checkerboard Split:</strong> Light and dark checkerboard squares
-            never interact on flat (or even Wrap) boards — solve one color completely, then the
-            other.
+            <strong>{t("game.lavaFountain.guide.strategies.diagonalLabel")}</strong>{" "}
+            {t("game.lavaFountain.guide.strategies.diagonalText")}
           </li>
           <li>
-            <strong>Classic 5×5 &ldquo;Chase the Lights&rdquo;:</strong> Press directly below each
-            Fire Totem row by row down to the bottom row, then apply a 5×5 top-row seed (for
-            example, bottom <code className="rounded bg-subtle px-1 font-mono">●●●..</code> &rarr;
-            press top <code className="rounded bg-subtle px-1 font-mono">.●...</code>, or bottom{" "}
-            <code className="rounded bg-subtle px-1 font-mono">..●●●</code> &rarr; press top{" "}
-            <code className="rounded bg-subtle px-1 font-mono">...●.</code>) and chase down once
-            more. On arbitrary 8×8+ boards, clear local footprints with Parity Dots and use{" "}
-            <strong>Hint</strong> when sparse lights remain.
+            <strong>{t("game.lavaFountain.guide.strategies.chaseLabel")}</strong>{" "}
+            {t("game.lavaFountain.guide.strategies.chaseBody1")}{" "}
+            <code className="rounded bg-subtle px-1 font-mono">●●●..</code> &rarr;{" "}
+            {t("game.lavaFountain.guide.strategies.chasePressTop")}{" "}
+            <code className="rounded bg-subtle px-1 font-mono">.●...</code>
+            {t("game.lavaFountain.guide.strategies.chaseOrBottom")}{" "}
+            <code className="rounded bg-subtle px-1 font-mono">..●●●</code> &rarr;{" "}
+            {t("game.lavaFountain.guide.strategies.chasePressTop")}{" "}
+            <code className="rounded bg-subtle px-1 font-mono">...●.</code>
+            {t("game.lavaFountain.guide.strategies.chaseBody5")}{" "}
+            <strong>{t("game.lavaFountain.guide.strategies.chaseHint")}</strong>{" "}
+            {t("game.lavaFountain.guide.strategies.chaseBody6")}
           </li>
         </ul>
       </section>
 
       <section>
-        <h3 className="font-semibold text-ink">Shortcuts &amp; Tools</h3>
+        <h3 className="font-semibold text-ink">{t("game.lavaFountain.guide.toolsHeading")}</h3>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
           <li>
-            <strong>H</strong>: Cycle Optimal GF(2) Hint &nbsp;·&nbsp; <strong>R</strong>: Retry
-            &nbsp;·&nbsp; <strong>N</strong>: New Game &nbsp;·&nbsp; <strong>D</strong>: Describe
-            board &nbsp;·&nbsp; <strong>J</strong>: Jump to recommended totem
+            <strong>H</strong>: {t("game.lavaFountain.guide.tools.hintDesc")} &nbsp;·&nbsp;{" "}
+            <strong>R</strong>: {t("game.lavaFountain.guide.tools.retryDesc")} &nbsp;·&nbsp;{" "}
+            <strong>N</strong>: {t("game.lavaFountain.guide.tools.newGameDesc")} &nbsp;·&nbsp;{" "}
+            <strong>D</strong>: {t("game.lavaFountain.guide.tools.describeDesc")} &nbsp;·&nbsp;{" "}
+            <strong>J</strong>: {t("game.lavaFountain.guide.tools.jumpDesc")}
           </li>
           <li>
-            <strong>Forge &amp; Save / Boards</strong>: Click <strong>Forge</strong> or{" "}
-            <strong>Save</strong> anytime during play to sculpt or bookmark boards, and open{" "}
-            <strong>Boards</strong> to browse Shaman Trials and Saved Forged Boards.
+            <strong>{t("game.lavaFountain.guide.tools.forgeSaveLabel")}</strong>
+            {t("game.lavaFountain.guide.tools.forgeSaveText1")}{" "}
+            <strong>{t("game.lavaFountain.guide.tools.forgeWord")}</strong>{" "}
+            {t("game.lavaFountain.guide.tools.forgeSaveText2")}{" "}
+            <strong>{t("game.lavaFountain.guide.tools.saveWord")}</strong>{" "}
+            {t("game.lavaFountain.guide.tools.forgeSaveText3")}{" "}
+            <strong>{t("game.lavaFountain.guide.tools.boardsWord")}</strong>{" "}
+            {t("game.lavaFountain.guide.tools.forgeSaveText4")}
           </li>
         </ul>
       </section>
 
       <section>
-        <h3 className="font-semibold text-ink">Screen Reader &amp; Keyboard Play</h3>
+        <h3 className="font-semibold text-ink">
+          {t("game.lavaFountain.guide.screenReader.heading")}
+        </h3>
         <ul className="mt-1 list-disc space-y-1 pl-5 text-xs">
-          <li>
-            Rows are numbered top to bottom and columns left to right, starting at 1. Every totem is
-            announced as either &ldquo;Fire Totem (lit)&rdquo; or &ldquo;Water Totem
-            (extinguished)&rdquo; with its row and column.
-          </li>
-          <li>
-            Use the arrow keys to move between totems (edges wrap when Wrap-Around is on, otherwise
-            the cursor stops at the edge), Home/End for the start and end of a row, Page Up/Page
-            Down to jump five rows, and Enter or Space to press the focused totem.
-          </li>
-          <li>
-            After each press you hear which totems changed, their new fire or water state, and how
-            many Fire totems remain. Press D to hear the whole board row by row, and J to show and
-            jump to a recommended totem.
-          </li>
-          <li>
-            Hints, parity dots, and footprint previews are optional assistance and are off by
-            default; the puzzle can be solved from the fire and water states alone using the rules
-            above.
-          </li>
+          <li>{t("game.lavaFountain.guide.screenReader.coords")}</li>
+          <li>{t("game.lavaFountain.guide.screenReader.movement")}</li>
+          <li>{t("game.lavaFountain.guide.screenReader.announcements")}</li>
+          <li>{t("game.lavaFountain.guide.screenReader.optional")}</li>
         </ul>
       </section>
     </div>

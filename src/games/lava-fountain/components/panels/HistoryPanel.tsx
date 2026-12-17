@@ -1,4 +1,5 @@
 import { GameHistoryPanel } from "@/components";
+import { useT } from "@/i18n/react";
 import type { LavaFountainHistoryRecord } from "../../engine";
 
 export interface HistoryPanelProps {
@@ -7,6 +8,30 @@ export interface HistoryPanelProps {
   onClearHistory: () => Promise<void>;
   onReplaySeed: (record: LavaFountainHistoryRecord) => void;
 }
+
+type TopologyNameKey =
+  | "game.lavaFountain.topology.name.cross"
+  | "game.lavaFountain.topology.name.diagonal"
+  | "game.lavaFountain.topology.name.burst";
+
+const TOPOLOGY_NAME_KEY: Record<LavaFountainHistoryRecord["topology"], TopologyNameKey> = {
+  cross: "game.lavaFountain.topology.name.cross",
+  diagonal: "game.lavaFountain.topology.name.diagonal",
+  burst: "game.lavaFountain.topology.name.burst",
+};
+
+type ModeKey =
+  | "game.lavaFountain.mode.random"
+  | "game.lavaFountain.mode.daily"
+  | "game.lavaFountain.mode.campaign"
+  | "game.lavaFountain.mode.forge";
+
+const MODE_KEY: Record<LavaFountainHistoryRecord["mode"], ModeKey> = {
+  random: "game.lavaFountain.mode.random",
+  daily: "game.lavaFountain.mode.daily",
+  campaign: "game.lavaFountain.mode.campaign",
+  forge: "game.lavaFountain.mode.forge",
+};
 
 function isReplayable(item: LavaFountainHistoryRecord): boolean {
   return (
@@ -22,6 +47,7 @@ export function HistoryPanel({
   onClearHistory,
   onReplaySeed,
 }: HistoryPanelProps) {
+  const t = useT();
   const optimalWins = history.filter(
     (item) => item.parMoves !== null && item.moves <= item.parMoves,
   ).length;
@@ -30,32 +56,39 @@ export function HistoryPanel({
   return (
     <GameHistoryPanel
       stats={[
-        { label: "Played", value: history.length },
-        { label: "Optimal", value: optimalWins, tone: "brand" },
+        { label: t("game.lavaFountain.history.played"), value: history.length },
+        { label: t("game.lavaFountain.history.optimal"), value: optimalWins, tone: "brand" },
         {
-          label: "Best moves",
-          value: bestMoves !== undefined ? `${bestMoves}m` : "—",
+          label: t("game.lavaFountain.history.bestMoves"),
+          value:
+            bestMoves !== undefined
+              ? t("game.lavaFountain.history.bestMovesValue", { moves: bestMoves })
+              : "—",
           tone: "warn",
         },
-        { label: "Daily streak", value: dailyStreak, tone: "warn" },
+        { label: t("game.lavaFountain.history.dailyStreak"), value: dailyStreak, tone: "warn" },
       ]}
       items={history.map((item) => {
         const parText =
           item.parMoves !== null
             ? item.moves <= item.parMoves
-              ? "Optimal!"
-              : `Par ${item.parMoves}`
+              ? t("game.lavaFountain.history.parOptimal")
+              : t("game.lavaFountain.history.parLabel", { par: item.parMoves })
             : "";
         const replayable = isReplayable(item);
+        const title = `${item.rows}×${item.cols} · ${t(TOPOLOGY_NAME_KEY[item.topology])}${item.wrap ? t("game.lavaFountain.history.wrapSuffix") : ""} · ${t(MODE_KEY[item.mode])}`;
+        const subtitle = `${t("game.lavaFountain.history.movesCount", { moves: item.moves })}${parText ? ` (${parText})` : ""} · ${(item.elapsedMs / 1000).toFixed(1)}s`;
         return {
           id: item.id,
-          title: `${item.rows}×${item.cols} · ${item.topology}${item.wrap ? " (wrap)" : ""} · ${item.mode}`,
-          subtitle: `${item.moves} moves${parText ? ` (${parText})` : ""} · ${(item.elapsedMs / 1000).toFixed(1)}s`,
-          actionLabel: replayable ? "Replay" : "Unavailable",
+          title,
+          subtitle,
+          actionLabel: replayable
+            ? t("game.lavaFountain.history.replay")
+            : t("game.lavaFountain.history.unavailable"),
           disabled: !replayable,
         };
       })}
-      emptyMessage="Extinguish all Fire Totems to record your first Shamanic victory."
+      emptyMessage={t("game.lavaFountain.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((item) => item.id === id);
         if (entry && isReplayable(entry)) onReplaySeed(entry);

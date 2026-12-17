@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "react";
+import type { Translate } from "@/i18n/catalog.types";
+import { useT } from "@/i18n/react";
 import {
   SQRT3,
   hexBoardSize,
@@ -46,10 +48,15 @@ export interface HexBoardSvgProps {
   focusRequest?: ChatNoirFocusRequest | null;
 }
 
-const DIFFICULTY_ALGO_TAG: Record<Difficulty, string> = {
-  easy: "Greedy BFS",
-  normal: "DAG Routes",
-  hard: "2-Ply Minimax",
+type AlgoTagKey =
+  | "game.chatNoir.board.algoTag.easy"
+  | "game.chatNoir.board.algoTag.normal"
+  | "game.chatNoir.board.algoTag.hard";
+
+const DIFFICULTY_ALGO_TAG_KEY: Record<Difficulty, AlgoTagKey> = {
+  easy: "game.chatNoir.board.algoTag.easy",
+  normal: "game.chatNoir.board.algoTag.normal",
+  hard: "game.chatNoir.board.algoTag.hard",
 };
 
 function getHexRadius(cols: number): number {
@@ -58,35 +65,43 @@ function getHexRadius(cols: number): number {
   return 14;
 }
 
-function getCellAriaLabel(params: {
-  x: number;
-  y: number;
-  isCat: boolean;
-  isBlocked: boolean;
-  status: GameStatus;
-  dist: number;
-}): string {
-  const pos = `Row ${params.y + 1}, Column ${params.x + 1}`;
-  const distLabel = Number.isFinite(params.dist) ? `${params.dist} steps from edge` : "enclosed";
+function getCellAriaLabel(
+  params: {
+    x: number;
+    y: number;
+    isCat: boolean;
+    isBlocked: boolean;
+    status: GameStatus;
+    dist: number;
+  },
+  t: Translate,
+): string {
+  const pos = t("game.chatNoir.board.cell.position", { row: params.y + 1, col: params.x + 1 });
+  const distLabel = Number.isFinite(params.dist)
+    ? t("game.chatNoir.board.cell.distSteps", { dist: params.dist })
+    : t("game.chatNoir.board.cell.enclosed");
 
   if (params.isCat) {
     if (params.status === "lose") {
-      return `${pos}, Neko's paw print — escaped to freedom`;
+      return t("game.chatNoir.board.cell.catEscaped", { pos });
     }
-    return `${pos}, Black Cat, ${distLabel}`;
+    return t("game.chatNoir.board.cell.cat", { pos, dist: distLabel });
   }
   if (params.isBlocked) {
-    return `${pos}, blocked wall`;
+    return t("game.chatNoir.board.cell.blocked", { pos });
   }
-  return `${pos}, open, ${distLabel}`;
+  return t("game.chatNoir.board.cell.open", { pos, dist: distLabel });
 }
 
-function getWhatIfLabel(preview: WhatIfPreview, difficulty: Difficulty): string {
-  if (preview.trapsCat) return "Winning block — 0 escape routes! Neko is trapped!";
-  if (preview.catEscapes) return "Danger — Neko escapes on the very next hop!";
-  const algo = DIFFICULTY_ALGO_TAG[difficulty];
-  const hops = preview.mindSteps.length;
-  return `What-If (${algo}): ${hops} steps out · ${preview.nextRoutes} shortest routes`;
+function getWhatIfLabel(preview: WhatIfPreview, difficulty: Difficulty, t: Translate): string {
+  if (preview.trapsCat) return t("game.chatNoir.board.whatIfTraps");
+  if (preview.catEscapes) return t("game.chatNoir.board.whatIfEscapes");
+  const algo = t(DIFFICULTY_ALGO_TAG_KEY[difficulty]);
+  return t("game.chatNoir.board.whatIfDetail", {
+    algo,
+    steps: preview.mindSteps.length,
+    routes: preview.nextRoutes,
+  });
 }
 
 const TOUCH_LONG_PRESS_MS = 250;
@@ -114,6 +129,7 @@ export function HexBoardSvg({
   onCellLeave,
   focusRequest,
 }: HexBoardSvgProps) {
+  const t = useT();
   const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
   const radius = getHexRadius(cols);
   const gap = 2.2;
@@ -375,24 +391,20 @@ export function HexBoardSvg({
   return (
     <div className="relative flex w-full flex-col items-center justify-center">
       <p id={instructionsId} className="sr-only">
-        Chat Noir hexagonal board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost
-        column; odd rows sit half a hex to the right. Use arrow keys to move between hexes, Home and
-        End for the start and end of a row, and Page Up or Page Down to jump five rows. Enter or
-        Space places a wall on an open hex. Press D to describe the whole board, J to jump to the
-        cat, and K to jump to the hint.
+        {t("game.chatNoir.board.srInstructions", { rows, cols })}
       </p>
       {touchTipVisible && touchTarget && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/90 px-3 py-1 text-xs font-medium text-white shadow-md">
           R{touchTarget.y + 1} · C{touchTarget.x + 1}
           {whatIfPreview
-            ? ` · ${getWhatIfLabel(whatIfPreview, difficulty)}`
-            : " — release to place"}
+            ? ` · ${getWhatIfLabel(whatIfPreview, difficulty, t)}`
+            : t("game.chatNoir.board.releaseToPlace")}
         </div>
       )}
 
       {!(touchTipVisible && touchTarget) && whatIfPreview && (
         <div className="pointer-events-none absolute top-1 z-10 rounded-full bg-slate-900/85 px-3 py-1 text-xs font-medium text-white shadow-md">
-          {getWhatIfLabel(whatIfPreview, difficulty)}
+          {getWhatIfLabel(whatIfPreview, difficulty, t)}
         </div>
       )}
 
@@ -402,7 +414,11 @@ export function HexBoardSvg({
         aria-rowcount={rows}
         aria-colcount={cols}
         aria-describedby={instructionsId}
-        aria-label={`Chat Noir ${rows} by ${cols} hexagonal board`}
+        aria-label={t("game.chatNoir.board.ariaLabel", {
+          title: t("game.chatNoir.meta.title"),
+          rows,
+          cols,
+        })}
         viewBox={`-10 -18 ${width + 20} ${height + 28}`}
         className="max-h-[calc(100dvh-16rem)] w-full max-w-[min(100%,calc((100dvh-16rem)*1.12))] overflow-visible touch-none select-none sm:max-h-[calc(100dvh-14.5rem)] sm:max-w-[min(100%,calc((100dvh-14.5rem)*1.12))]"
         onMouseLeave={onCellLeave}
@@ -467,14 +483,18 @@ export function HexBoardSvg({
                 isDark,
               });
 
-              const baseLabel = getCellAriaLabel({ x, y, isCat, isBlocked, status, dist });
+              const baseLabel = getCellAriaLabel({ x, y, isCat, isBlocked, status, dist }, t);
               const overlayNotes: string[] = [];
-              if (isHint) overlayNotes.push("hint: recommended wall");
-              if (isLastMove) overlayNotes.push("last wall placed");
-              if (isPath) overlayNotes.push("on shortest escape path");
-              if (isWhatIfNext) overlayNotes.push("what-if: Neko would move here");
+              if (isHint) overlayNotes.push(t("game.chatNoir.board.cell.overlayHint"));
+              if (isLastMove) overlayNotes.push(t("game.chatNoir.board.cell.overlayLastMove"));
+              if (isPath) overlayNotes.push(t("game.chatNoir.board.cell.overlayPath"));
+              if (isWhatIfNext) overlayNotes.push(t("game.chatNoir.board.cell.overlayWhatIfNext"));
               if (whatIfPreview && whatIfPreview.hoverIdx === idx) {
-                overlayNotes.push(`what-if: ${getWhatIfLabel(whatIfPreview, difficulty)}`);
+                overlayNotes.push(
+                  t("game.chatNoir.board.cell.overlayWhatIf", {
+                    detail: getWhatIfLabel(whatIfPreview, difficulty, t),
+                  }),
+                );
               }
               const ariaLabel =
                 overlayNotes.length > 0 ? `${baseLabel}, ${overlayNotes.join(", ")}` : baseLabel;

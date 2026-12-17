@@ -9,6 +9,8 @@ import {
   generateRandomMines,
   PRESETS,
 } from "./board";
+import type { Translate } from "@/i18n/catalog.types";
+import { getEnglishTranslator } from "@/i18n/translate";
 import { randomSeed } from "@/lib/prng";
 import { diagnoseLoss, generateNoGuessMines } from "./solver";
 import type { CachedMineBoard, MineSweeperAction, MineSweeperState, PresetId } from "./types";
@@ -429,21 +431,33 @@ export function formatCounterTime(elapsedMs: number): string {
   return String(secs).padStart(3, "0");
 }
 
-export function formatActionLabel(action: MineSweeperAction, cols: number): string {
+export function formatActionLabel(
+  action: MineSweeperAction,
+  cols: number,
+  translate: Translate = getEnglishTranslator(),
+): string {
   const row = Math.floor(action.idx / cols) + 1;
   const col = (action.idx % cols) + 1;
   switch (action.kind) {
     case "flag":
-      return `Flagged R${row}, C${col}`;
+      return translate.t("game.mineSweeper.action.label.flagged", { row, col });
     case "unflag":
-      return `Unflagged R${row}, C${col}`;
+      return translate.t("game.mineSweeper.action.label.unflagged", { row, col });
     case "chord":
       return action.revealedDelta > 0
-        ? `Chorded R${row}, C${col} (+${action.revealedDelta})`
-        : `Chorded R${row}, C${col}`;
+        ? translate.t("game.mineSweeper.action.label.chordedDelta", {
+            row,
+            col,
+            delta: action.revealedDelta,
+          })
+        : translate.t("game.mineSweeper.action.label.chorded", { row, col });
     case "reveal":
       return action.revealedDelta > 1
-        ? `Revealed R${row}, C${col} (+${action.revealedDelta})`
-        : `Revealed R${row}, C${col}`;
+        ? translate.t("game.mineSweeper.action.label.revealedDelta", {
+            row,
+            col,
+            delta: action.revealedDelta,
+          })
+        : translate.t("game.mineSweeper.action.label.revealed", { row, col });
   }
 }

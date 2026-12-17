@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { Button } from "../primitives/Button";
 import { DesktopSidebarToggles } from "../panels/DesktopSidebarToggles";
@@ -15,12 +16,12 @@ export function GameTopBar({
   extraActions,
   showDaily = true,
   isDaily,
-  dailyTitle = "Play today's shared Daily board",
+  dailyTitle,
   onStartDaily,
-  newGameTitle = "Start a new random board",
+  newGameTitle,
   onNewGame,
-  guideAriaLabel = "How to play and guide",
-  guideTooltip = "Rules & Guide",
+  guideAriaLabel,
+  guideTooltip,
   onOpenGuide,
   showDesktopSidebarToggles,
   storageAvailable,
@@ -29,6 +30,12 @@ export function GameTopBar({
   sidebarTab,
   onToggleSidebarTab,
 }: GameTopBarProps) {
+  const t = useT();
+  const resolvedDailyTitle = dailyTitle ?? t("app.topBar.dailyTitle");
+  const resolvedNewGameTitle = newGameTitle ?? t("app.topBar.newGameTitle");
+  const resolvedGuideAriaLabel = guideAriaLabel ?? t("app.topBar.guideLabel");
+  const resolvedGuideTooltip = guideTooltip ?? t("app.topBar.guideTooltip");
+
   return (
     <div
       data-game-slot="top-bar"
@@ -45,9 +52,9 @@ export function GameTopBar({
           {showDaily && (
             <Button
               variant="secondary"
-              aria-label="Daily"
+              aria-label={t("app.topBar.daily")}
               aria-pressed={isDaily}
-              title={dailyTitle}
+              title={resolvedDailyTitle}
               className={cn(
                 "min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:px-2.5 sm:py-1.5",
                 isDaily && "border-warn-line bg-warn-soft text-warn-ink hover:opacity-90",
@@ -69,13 +76,13 @@ export function GameTopBar({
                   clipRule="evenodd"
                 />
               </svg>
-              <span className="hidden sm:inline">Daily</span>
+              <span className="hidden sm:inline">{t("app.topBar.daily")}</span>
             </Button>
           )}
           <Button
             variant="primary"
-            aria-label="New Game"
-            title={newGameTitle}
+            aria-label={t("app.topBar.newGame")}
+            title={resolvedNewGameTitle}
             className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:px-2.5 sm:py-1.5"
             onClick={onNewGame}
           >
@@ -91,14 +98,14 @@ export function GameTopBar({
                 clipRule="evenodd"
               />
             </svg>
-            <span className="hidden sm:inline">New Game</span>
+            <span className="hidden sm:inline">{t("app.topBar.newGame")}</span>
           </Button>
           <Button
             variant="ghost"
             className="min-h-9 min-w-9 shrink-0 px-2 py-1 text-xs text-ink-secondary sm:py-1.5"
             onClick={onOpenGuide}
-            aria-label={guideAriaLabel}
-            title={guideTooltip}
+            aria-label={resolvedGuideAriaLabel}
+            title={resolvedGuideTooltip}
           >
             <svg
               aria-hidden="true"

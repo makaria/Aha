@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useT } from "@/i18n/react";
 import catPawUrl from "../../assets/cat-paw.svg";
 import type { GameStatus } from "../../engine";
 import {
@@ -129,6 +130,7 @@ export function CatSprite({
   hop: hopProp,
   escapeDir,
 }: CatSpriteProps) {
+  const t = useT();
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const hop = reduceMotion ? null : hopProp;
   const hopKey = hop?.key ?? null;
@@ -228,7 +230,7 @@ export function CatSprite({
     );
   }
 
-  // Escaped: the cat dashes off the board (if we saw the hop) and leaves a paw print + "miao~".
+  // Escaped: the cat dashes off the board (if we saw the hop) and leaves a paw print + "meow~".
   const delayMs = hop ? Math.round(HOP_SEQUENCE.length * FRAME_MS) : 0;
   const delayStyle: CSSProperties = { animationDelay: `${delayMs}ms` };
   const s = uiScale;
@@ -241,10 +243,10 @@ export function CatSprite({
       </g>
       {cat}
       <g
-        key={`miao-${hopKey ?? "static"}`}
+        key={`meow-${hopKey ?? "static"}`}
         transform={translate(cx + (isLeftward(escapeDir) ? -6 : 6) * s, cy - 18 * s)}
       >
-        <g className="animate-miao-float" style={delayStyle}>
+        <g className="animate-meow-float" style={delayStyle}>
           <rect
             x={-22 * s}
             y={-12 * s}
@@ -264,7 +266,7 @@ export function CatSprite({
             fontWeight="700"
             fill="#b45309"
           >
-            miao~
+            {t("game.chatNoir.board.meow")}
           </text>
         </g>
       </g>

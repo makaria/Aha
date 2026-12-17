@@ -31,10 +31,32 @@ export interface SolverResult {
   nullspaceBasis: number[][];
 }
 
+export type CampaignLevelNameKey =
+  | "game.lavaFountain.campaign.spark-3x3.name"
+  | "game.lavaFountain.campaign.corners-3x3.name"
+  | "game.lavaFountain.campaign.totem-ring-4x4.name"
+  | "game.lavaFountain.campaign.molten-cross-5x5.name"
+  | "game.lavaFountain.campaign.ragnaros-crown-5x5.name"
+  | "game.lavaFountain.campaign.diagonal-storm-5x5.name"
+  | "game.lavaFountain.campaign.burst-totem-5x5.name"
+  | "game.lavaFountain.campaign.toroidal-throne-5x5.name"
+  | "game.lavaFountain.campaign.elemental-6x6.name";
+
+export type CampaignLevelSubtitleKey =
+  | "game.lavaFountain.campaign.spark-3x3.subtitle"
+  | "game.lavaFountain.campaign.corners-3x3.subtitle"
+  | "game.lavaFountain.campaign.totem-ring-4x4.subtitle"
+  | "game.lavaFountain.campaign.molten-cross-5x5.subtitle"
+  | "game.lavaFountain.campaign.ragnaros-crown-5x5.subtitle"
+  | "game.lavaFountain.campaign.diagonal-storm-5x5.subtitle"
+  | "game.lavaFountain.campaign.burst-totem-5x5.subtitle"
+  | "game.lavaFountain.campaign.toroidal-throne-5x5.subtitle"
+  | "game.lavaFountain.campaign.elemental-6x6.subtitle";
+
 export interface CampaignLevel {
   id: string;
-  name: string;
-  subtitle: string;
+  nameKey: CampaignLevelNameKey;
+  subtitleKey: CampaignLevelSubtitleKey;
   config: TotemBoardConfig;
   /** Initial lit (Fire = 1) cells as 0/1 array of length rows * cols. */
   board: number[];
@@ -42,6 +64,7 @@ export interface CampaignLevel {
 
 export interface SavedForgedBoard {
   id: string;
+  /** User-entered name; empty means render the localized default at display time. */
   name: string;
   config: TotemBoardConfig;
   board: number[];

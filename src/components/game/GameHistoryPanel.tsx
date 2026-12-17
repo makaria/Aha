@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 
 export interface HistoryStatItem {
@@ -48,6 +49,7 @@ export function GameHistoryPanel({
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const clearRef = useRef<HTMLButtonElement | null>(null);
   const wasConfirmingRef = useRef(false);
+  const t = useT();
 
   useEffect(() => {
     if (confirmingClear) {
@@ -86,7 +88,7 @@ export function GameHistoryPanel({
           id={headingId}
           className="shrink-0 font-semibold tracking-wide text-ink-muted uppercase"
         >
-          Recent Games
+          {t("app.history.recentGames")}
         </h3>
         {items.length > 0 && !confirmingClear && (
           <button
@@ -95,13 +97,13 @@ export function GameHistoryPanel({
             onClick={() => setConfirmingClear(true)}
             className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-[11px] font-medium whitespace-nowrap text-ink-muted hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            Clear All
+            {t("app.history.clearAll")}
           </button>
         )}
         {items.length > 0 && confirmingClear && (
           <div
             role="group"
-            aria-label="Confirm clear history"
+            aria-label={t("app.history.confirmClearLabel")}
             className="flex shrink-0 items-center gap-1.5"
           >
             <button
@@ -113,14 +115,14 @@ export function GameHistoryPanel({
               }}
               className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md bg-red-600 px-2 text-[11px] font-semibold whitespace-nowrap text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
-              Confirm
+              {t("app.history.confirmClear")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmingClear(false)}
               className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-md px-2 text-[11px] font-medium whitespace-nowrap text-ink-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              Cancel
+              {t("app.history.cancelClear")}
             </button>
           </div>
         )}

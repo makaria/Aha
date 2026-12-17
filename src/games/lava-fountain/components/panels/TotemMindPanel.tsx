@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useT } from "@/i18n/react";
 import type { GameStatus, SolverResult, TotemBoardConfig } from "../../engine";
 import type { HintOverlayMode } from "../../hooks/useLavaFountainSession";
 
@@ -19,19 +20,24 @@ export function TotemMindPanel({
   hintMode,
   onSelectHintMode,
 }: TotemMindPanelProps) {
+  const t = useT();
   const total = config.rows * config.cols;
   const disabledReasonId = useId();
 
   return (
     <aside
-      aria-label="Totem Mind GF(2) Inspector"
+      aria-label={t("game.lavaFountain.mind.ariaLabel")}
       className="w-full rounded-2xl border border-line bg-surface p-4 text-xs shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-ink">Totem Mind · GF(2) Inspector</h2>
+          <h2 className="text-sm font-semibold text-ink">{t("game.lavaFountain.mind.title")}</h2>
           <p className="text-ink-muted">
-            Linear algebra over &#x1D53D;&#x2082; ({config.rows}×{config.cols} = {total} variables)
+            {t("game.lavaFountain.mind.subtitle", {
+              rows: config.rows,
+              cols: config.cols,
+              total,
+            })}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -47,11 +53,11 @@ export function TotemMindPanel({
                 : "border border-line bg-subtle text-ink-secondary hover:text-ink"
             }`}
           >
-            Optimal GF(2)
+            {t("game.lavaFountain.mind.optimalToggle")}
           </button>
           {status === "won" && (
             <span id={disabledReasonId} className="sr-only">
-              Unavailable because the puzzle is already solved.
+              {t("game.lavaFountain.mind.unavailableSolved")}
             </span>
           )}
         </div>
@@ -59,34 +65,42 @@ export function TotemMindPanel({
 
       {solving ? (
         <p role="status" className="mt-3 text-ink-muted">
-          Solving over GF(2)...
+          {t("game.lavaFountain.mind.solving")}
         </p>
       ) : solverResult ? (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-xl bg-subtle px-3 py-2">
-            <div className="text-[11px] text-ink-muted">Status</div>
+            <div className="text-[11px] text-ink-muted">{t("game.lavaFountain.mind.status")}</div>
             <div className="mt-0.5 font-semibold text-ink">
-              {solverResult.solvable ? "Solvable" : "Unsolvable"}
+              {solverResult.solvable
+                ? t("game.lavaFountain.mind.solvable")
+                : t("game.lavaFountain.mind.unsolvable")}
             </div>
           </div>
           <div className="rounded-xl bg-subtle px-3 py-2">
-            <div className="text-[11px] text-ink-muted">Optimal Remaining</div>
+            <div className="text-[11px] text-ink-muted">
+              {t("game.lavaFountain.mind.optimalRemaining")}
+            </div>
             <div className="mt-0.5 font-mono font-semibold text-brand-ink">
-              {solverResult.solvable ? `${solverResult.optimalMoves} moves` : "—"}
+              {solverResult.solvable
+                ? t("game.lavaFountain.mind.optimalMoves", { moves: solverResult.optimalMoves })
+                : "—"}
             </div>
           </div>
           <div className="rounded-xl bg-subtle px-3 py-2">
-            <div className="text-[11px] text-ink-muted">Matrix Rank</div>
+            <div className="text-[11px] text-ink-muted">
+              {t("game.lavaFountain.mind.matrixRank")}
+            </div>
             <div className="mt-0.5 font-mono font-semibold text-ink">
               {solverResult.rank} / {total}
             </div>
           </div>
           <div className="rounded-xl bg-subtle px-3 py-2">
-            <div className="text-[11px] text-ink-muted">Nullity (Quiet Basis)</div>
+            <div className="text-[11px] text-ink-muted">{t("game.lavaFountain.mind.nullity")}</div>
             <div className="mt-0.5 font-mono font-semibold text-ink">
               {solverResult.solvable
-                ? `${solverResult.nullity} (${1 << Math.min(solverResult.nullity, 16)}${solverResult.nullity > 16 ? "+" : ""} solutions)`
-                : `${solverResult.nullity} (0 solutions)`}
+                ? `${solverResult.nullity} (${1 << Math.min(solverResult.nullity, 16)}${solverResult.nullity > 16 ? "+" : ""} ${t("game.lavaFountain.mind.solutions")})`
+                : `${solverResult.nullity} (${t("game.lavaFountain.mind.zeroSolutions")})`}
             </div>
           </div>
         </div>

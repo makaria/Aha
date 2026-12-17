@@ -58,7 +58,7 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
   LavaFountainState
 >({
   gameId: "lava-fountain",
-  configKey: "lava-fountain:prefs",
+  configKey: "lava-fountain:config",
   defaultConfig: DEFAULT_LAVA_FOUNTAIN_PREFS,
   maxHistory: 100,
   toHistoryPayload: (state) => {

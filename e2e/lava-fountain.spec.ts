@@ -76,9 +76,7 @@ test.describe("Lava Fountain E2E smoke", () => {
     const totemMind = sidebar.getByRole("switch", { name: /Totem Mind/ });
     await totemMind.click();
     await expect(totemMind).toHaveAttribute("aria-checked", "true");
-    await expect(
-      page.getByRole("complementary", { name: "Totem Mind GF(2) Inspector" }),
-    ).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Totem Mind Analyzer" })).toBeVisible();
 
     // Switch to Custom 14x14
     await sidebar.getByRole("button", { name: "Custom" }).click();

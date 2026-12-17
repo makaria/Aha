@@ -1,3 +1,6 @@
+import type { Message, Translate } from "@/i18n/catalog.types";
+import { msg } from "@/i18n/messages";
+import { formatMessage, getEnglishTranslator } from "@/i18n/translate";
 import { findCampaignLevel } from "./campaign";
 import {
   applyMoveIndices,
@@ -10,7 +13,7 @@ import {
 } from "./game";
 import { decodeBoardHex } from "./serialization";
 import type { LavaFountainHistoryRecord } from "./storage";
-import type { LavaFountainState } from "./types";
+import type { LavaFountainState, SavedForgedBoard } from "./types";
 
 /**
  * Pure game-rule helpers for Lava Fountain. The session hook stays an adapter over these; the
@@ -54,21 +57,61 @@ export function replayFromHistory(rec: LavaFountainHistoryRecord): LavaFountainS
   return base;
 }
 
-/** Suggests a default save name for the current board, mirroring the in-app naming rules. */
+/** Descriptor for the default save name of the current board. */
+export function suggestSaveNameMessage(
+  state: LavaFountainState,
+  forgeBaseName: string | null,
+  savedCount: number,
+): Message {
+  if (forgeBaseName) {
+    return msg("game.lavaFountain.saveName.custom", { name: forgeBaseName });
+  }
+  if (state.mode === "campaign" && state.campaignId) {
+    const level = findCampaignLevel(state.campaignId);
+    return level ? msg(level.nameKey) : msg("game.lavaFountain.saveName.fallback");
+  }
+  if (state.mode === "daily" && state.dailyDate) {
+    return msg("game.lavaFountain.saveName.daily", { date: state.dailyDate });
+  }
+  if (state.mode === "random" && state.seed > 0) {
+    return msg("game.lavaFountain.saveName.seeded", {
+      r: state.config.rows,
+      c: state.config.cols,
+      n: state.seed,
+    });
+  }
+  return msg("game.lavaFountain.saveName.forged", {
+    r: state.config.rows,
+    c: state.config.cols,
+    n: savedCount + 1,
+  });
+}
+
+/** Suggests a default save name for the current board (English by default). */
 export function suggestSaveName(
   state: LavaFountainState,
   forgeBaseName: string | null,
   savedCount: number,
+  translate: Translate = getEnglishTranslator(),
 ): string {
-  if (forgeBaseName) return forgeBaseName;
-  if (state.mode === "campaign" && state.campaignId) {
-    return findCampaignLevel(state.campaignId)?.name ?? "Shaman Trial";
-  }
-  if (state.mode === "daily" && state.dailyDate) {
-    return `Daily ${state.dailyDate}`;
-  }
-  if (state.mode === "random" && state.seed > 0) {
-    return `${state.config.rows}×${state.config.cols} #${state.seed}`;
-  }
-  return `Forged ${state.config.rows}×${state.config.cols} #${savedCount + 1}`;
+  return formatMessage(suggestSaveNameMessage(state, forgeBaseName, savedCount), translate);
+}
+
+/**
+ * Display name for a saved forged board: the user-entered name when present, otherwise a
+ * localized default derived from the board's dimensions and position. Stored records keep only
+ * the raw user input so switching locales never leaves translated prose behind.
+ */
+export function savedForgedBoardDisplayName(
+  saved: SavedForgedBoard,
+  index: number,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const userGiven = saved.name.trim();
+  if (userGiven) return userGiven;
+  return translate.t("game.lavaFountain.saveName.forged", {
+    r: saved.config.rows,
+    c: saved.config.cols,
+    n: index + 1,
+  });
 }

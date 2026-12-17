@@ -1,5 +1,6 @@
 import { Button, GameActionBar } from "@/components";
 import type { ShareMode } from "@/hooks/useShare";
+import { useT } from "@/i18n/react";
 import type { GameStatus } from "../../engine";
 import { ShareMenu } from "./ShareMenu";
 
@@ -11,6 +12,7 @@ export interface ActionBarProps {
   showHint?: boolean;
   onUndo: () => void;
   onHint: () => void;
+  onRetry: () => void;
   getShareText: (mode: ShareMode) => string;
 }
 
@@ -26,8 +28,10 @@ export function ActionBar({
   showHint = true,
   onUndo,
   onHint,
+  onRetry,
   getShareText,
 }: ActionBarProps) {
+  const t = useT();
   const isReviewing = status === "playing" && cursor < totalMoves;
 
   return (
@@ -39,10 +43,14 @@ export function ActionBar({
             className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
             onClick={onUndo}
             disabled={cursor === 0}
-            title={cursor === 0 ? "Nothing to undo yet" : "Undo last wall (Shortcut: U or Z)"}
+            title={
+              cursor === 0
+                ? t("game.chatNoir.action.undoEmptyTitle")
+                : t("game.chatNoir.action.undoTitle")
+            }
             aria-keyshortcuts="U Z"
           >
-            Undo
+            {t("game.chatNoir.action.undo")}
           </Button>
           {showHint && (
             <Button
@@ -52,12 +60,22 @@ export function ActionBar({
               disabled={!canHint}
               title={
                 canHint
-                  ? "Highlight a recommended wall to block Neko (Shortcut: H)"
-                  : "Hint unavailable once the game is over"
+                  ? t("game.chatNoir.action.hintTitle")
+                  : t("game.chatNoir.action.hintDisabledTitle")
               }
               aria-keyshortcuts="H"
             >
-              Hint
+              {t("game.chatNoir.action.hint")}
+            </Button>
+          )}
+          {totalMoves > 0 && (
+            <Button
+              variant="primary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={onRetry}
+              title={t("game.chatNoir.action.retryTitle")}
+            >
+              {t("game.chatNoir.action.retry")}
             </Button>
           )}
         </>
@@ -65,7 +83,7 @@ export function ActionBar({
       center={
         isReviewing ? (
           <span className="hidden sm:inline">
-            Reviewing step {cursor}/{totalMoves} · Tap any hex to branch
+            {t("game.chatNoir.action.reviewing", { cursor, total: totalMoves })}
           </span>
         ) : null
       }

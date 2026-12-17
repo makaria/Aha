@@ -7,7 +7,6 @@ const soundStore = createLocalStore<boolean>({
   key: "app:sound-enabled",
   defaultValue: false,
   parse: (raw) => (typeof raw === "boolean" ? raw : false),
-  legacyIdbKey: "app:sound-enabled",
 });
 
 export function getSoundEnabled(): boolean {

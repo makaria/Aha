@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button, GameSettingSwitch, GameUiSettingsSection } from "@/components";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import {
   AI_STRATEGIES,
@@ -16,40 +17,52 @@ import {
 
 const GRID_PRESETS = [7, 9, 11, 13];
 
+type InspectorCopyKey =
+  | "game.chatNoir.settings.inspector.heatmap.label"
+  | "game.chatNoir.settings.inspector.heatmap.description"
+  | "game.chatNoir.settings.inspector.shortestPaths.label"
+  | "game.chatNoir.settings.inspector.shortestPaths.description"
+  | "game.chatNoir.settings.inspector.whatIf.label"
+  | "game.chatNoir.settings.inspector.whatIf.description"
+  | "game.chatNoir.settings.inspector.mind.label"
+  | "game.chatNoir.settings.inspector.mind.description"
+  | "game.chatNoir.settings.inspector.coords.label"
+  | "game.chatNoir.settings.inspector.coords.description";
+
 interface InspectorOption {
   key: "showHeatmap" | "showPaths" | "showWhatIf" | "showMindSteps" | "showCoords";
-  label: string;
-  description: string;
+  labelKey: InspectorCopyKey;
+  descriptionKey: InspectorCopyKey;
   svgOnly?: boolean;
 }
 
 const INSPECTOR_OPTIONS: InspectorOption[] = [
   {
     key: "showHeatmap",
-    label: "Escape Heatmap",
-    description: "Color tiles by steps to the nearest edge.",
+    labelKey: "game.chatNoir.settings.inspector.heatmap.label",
+    descriptionKey: "game.chatNoir.settings.inspector.heatmap.description",
   },
   {
     key: "showPaths",
-    label: "Shortest Paths",
-    description: "Highlight Neko's fastest escape routes.",
+    labelKey: "game.chatNoir.settings.inspector.shortestPaths.label",
+    descriptionKey: "game.chatNoir.settings.inspector.shortestPaths.description",
   },
   {
     key: "showWhatIf",
-    label: "What-If Preview",
-    description: "Hover (or hold on touch) a tile to preview Neko's response.",
+    labelKey: "game.chatNoir.settings.inspector.whatIf.label",
+    descriptionKey: "game.chatNoir.settings.inspector.whatIf.description",
     svgOnly: true,
   },
   {
     key: "showMindSteps",
-    label: "Cat's Mind",
-    description: "Step-by-step AI decision trace below the board.",
+    labelKey: "game.chatNoir.settings.inspector.mind.label",
+    descriptionKey: "game.chatNoir.settings.inspector.mind.description",
     svgOnly: true,
   },
   {
     key: "showCoords",
-    label: "Coordinates",
-    description: "Show (x, y) coordinates on every hex.",
+    labelKey: "game.chatNoir.settings.inspector.coords.label",
+    descriptionKey: "game.chatNoir.settings.inspector.coords.description",
     svgOnly: true,
   },
 ];
@@ -71,6 +84,7 @@ export function SettingsPanel({
   onSelectGridSize,
   onUpdateConfig,
 }: SettingsPanelProps) {
+  const t = useT();
   const dimsKey = `${state.rows}x${state.cols}`;
   const isPresetBoard = state.rows === state.cols && GRID_PRESETS.includes(state.rows);
   const [prevDimsKey, setPrevDimsKey] = useState(dimsKey);
@@ -100,9 +114,13 @@ export function SettingsPanel({
       {/* Difficulty + Algorithm Explanation */}
       <div>
         <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Difficulty &amp; AI Algorithm
+          {t("game.chatNoir.settings.difficultyHeading")}
         </h3>
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Difficulty">
+        <div
+          className="grid grid-cols-3 gap-1.5"
+          role="group"
+          aria-label={t("game.chatNoir.settings.difficultyGroupLabel")}
+        >
           {AI_STRATEGY_LIST.map((strategy) => (
             <button
               key={strategy.id}
@@ -116,35 +134,38 @@ export function SettingsPanel({
                   : "bg-subtle text-ink-secondary hover:bg-hover",
               )}
             >
-              {strategy.label}
+              {t(strategy.labelKey)}
             </button>
           ))}
         </div>
         <div className="mt-2 rounded-xl border border-line bg-subtle p-2.5 text-xs">
           <div className="flex items-center justify-between gap-2 font-semibold text-ink">
-            <span>{activeStrategy.algorithmName}</span>
+            <span>{t(activeStrategy.algorithmNameKey)}</span>
             <span
               className="shrink-0 font-mono text-[11px] font-normal text-ink-muted"
-              title={
-                mayAddWalls
-                  ? "Base wall count. On small boards, extra walls are added as decided by the canOptimalPlayerCatchCat check to keep the board winnable."
-                  : undefined
-              }
+              title={mayAddWalls ? t("game.chatNoir.settings.wallCountTitle") : undefined}
             >
-              {wallCount}
-              {mayAddWalls ? "+" : ""} walls
+              {t("game.chatNoir.settings.wallCount", {
+                count: `${wallCount}${mayAddWalls ? "+" : ""}`,
+              })}
             </span>
           </div>
-          <p className="mt-1 leading-relaxed text-ink-secondary">{activeStrategy.howItWorks}</p>
+          <p className="mt-1 leading-relaxed text-ink-secondary">
+            {t(activeStrategy.howItWorksKey)}
+          </p>
         </div>
       </div>
 
       {/* Board Size */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Board Size
+          {t("game.chatNoir.settings.boardSizeHeading")}
         </h3>
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Board size">
+        <div
+          className="grid grid-cols-3 gap-2"
+          role="group"
+          aria-label={t("game.chatNoir.settings.boardSizeGroupLabel")}
+        >
           {GRID_PRESETS.map((size) => {
             const active = !customOpen && state.rows === size && state.cols === size;
             return (
@@ -178,7 +199,7 @@ export function SettingsPanel({
                 : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
             )}
           >
-            Custom
+            {t("game.chatNoir.settings.custom")}
           </button>
         </div>
 
@@ -188,7 +209,7 @@ export function SettingsPanel({
             className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-subtle p-3"
           >
             <label className="flex flex-1 items-center justify-between gap-2 text-xs font-medium text-ink">
-              Size
+              {t("game.chatNoir.settings.sizeLabel")}
               <input
                 type="number"
                 inputMode="numeric"
@@ -200,7 +221,7 @@ export function SettingsPanel({
               />
             </label>
             <Button type="submit" variant="secondary" className="px-2.5 py-1 text-xs">
-              Apply
+              {t("game.chatNoir.settings.apply")}
             </Button>
           </form>
         )}
@@ -209,14 +230,14 @@ export function SettingsPanel({
       {/* Inspector */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
-          Inspector
+          {t("game.chatNoir.settings.inspectorHeading")}
         </h3>
         <div className="flex flex-col gap-1.5">
           {INSPECTOR_OPTIONS.filter((opt) => !opt.svgOnly || !useCanvas).map((opt) => (
             <GameSettingSwitch
               key={opt.key}
-              label={opt.label}
-              description={opt.description}
+              label={t(opt.labelKey)}
+              description={t(opt.descriptionKey)}
               checked={config[opt.key]}
               onChange={(next) => onUpdateConfig({ [opt.key]: next })}
             />
@@ -224,8 +245,7 @@ export function SettingsPanel({
         </div>
         {useCanvas && (
           <p className="mt-2 text-[11px] text-ink-muted">
-            Large boards use Canvas rendering; What-If, Cat&apos;s Mind, and Coordinates are
-            available on smaller SVG boards.
+            {t("game.chatNoir.settings.canvasNote")}
           </p>
         )}
       </div>

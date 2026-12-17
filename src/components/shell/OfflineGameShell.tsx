@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useT } from "@/i18n/react";
 import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
 import { SoundToggleButton } from "../primitives/SoundToggleButton";
 
@@ -11,10 +12,11 @@ export interface OfflineGameShellProps {
  * Minimal standalone shell for portable single-file offline HTML game builds.
  */
 export function OfflineGameShell({ title, children }: OfflineGameShellProps) {
+  const t = useT();
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main-content" className="skip-link">
-        Skip to main content
+        {t("app.skipToContent")}
       </a>
       <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:px-4">

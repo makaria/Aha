@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { usePWA } from "@/hooks/usePWA";
 import { isOfflineFileProtocol } from "@/hooks/usePWAInstall";
+import { useT } from "@/i18n/react";
 
 type AriaNotifyDocument = Document & {
   ariaNotify?: (message: string, options?: { priority?: "normal" | "high" }) => void;
@@ -13,7 +14,8 @@ type AriaNotifyDocument = Document & {
  */
 export function PWAUpdatePrompt() {
   const { updateAvailable, promptVisible, updating, applyUpdate, dismissUpdatePrompt } = usePWA();
-  const [announcement, setAnnouncement] = useState("");
+  const t = useT();
+  const [announcementVisible, setAnnouncementVisible] = useState(false);
   const toastRef = useRef<HTMLDivElement | null>(null);
   const laterBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -37,13 +39,13 @@ export function PWAUpdatePrompt() {
             document.activeElement instanceof HTMLElement ? document.activeElement : null;
           el.showPopover?.();
           wasShownRef.current = true;
-          const message = "A new version of Aha! is ready. Actions available.";
-          setAnnouncement(message);
+          const message = t("offline.update.announcement");
+          setAnnouncementVisible(true);
           (document as AriaNotifyDocument).ariaNotify?.(message, { priority: "normal" });
         }
       } else if (isOpen) {
         el.hidePopover?.();
-        setAnnouncement("");
+        setAnnouncementVisible(false);
       }
     };
 
@@ -58,7 +60,7 @@ export function PWAUpdatePrompt() {
     return () => {
       document.removeEventListener("close", onDialogClose, true);
     };
-  }, [isOfflineFile, shouldShow]);
+  }, [isOfflineFile, shouldShow, t]);
 
   if (isOfflineFile) {
     return null;
@@ -76,24 +78,24 @@ export function PWAUpdatePrompt() {
   };
 
   return (
-    <div role="region" aria-label="App updates">
-      <p className="sr-only">Update notifications</p>
+    <div role="region" aria-label={t("offline.update.promptRegionLabel")}>
+      <p className="sr-only">{t("offline.update.notificationsLabel")}</p>
       <div aria-live="polite" className="sr-only">
-        {announcement}
+        {announcementVisible ? t("offline.update.announcement") : ""}
       </div>
 
       <div
         id={toastId}
         ref={toastRef}
         popover="manual"
-        aria-label="App update available"
+        aria-label={t("offline.update.toastLabel")}
         className="aha-update-toast"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-ink">Update available</p>
+            <p className="text-xs font-semibold text-ink">{t("offline.update.title")}</p>
             <p className="mt-0.5 text-[11px] leading-snug text-ink-secondary">
-              A new version of Aha! is ready for offline play.
+              {t("offline.update.description")}
             </p>
           </div>
         </div>
@@ -106,7 +108,7 @@ export function PWAUpdatePrompt() {
             onClick={handleDismiss}
             className="min-h-8 cursor-pointer rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            Later
+            {t("offline.update.later")}
           </button>
           <button
             type="button"
@@ -114,7 +116,7 @@ export function PWAUpdatePrompt() {
             onClick={applyUpdate}
             className="min-h-8 cursor-pointer rounded-lg bg-brand px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {updating ? "Updating..." : "Update Now"}
+            {updating ? t("offline.update.updatingButton") : t("offline.update.updateNow")}
           </button>
         </div>
       </div>

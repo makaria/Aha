@@ -1,3 +1,4 @@
+import type { Message } from "@/i18n/catalog.types";
 import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 
 export type PresetId = "beginner" | "intermediate" | "expert" | "custom";
@@ -17,10 +18,20 @@ export interface MineSweeperAction {
   revealedDelta: number;
 }
 
+export type PresetLabelKey =
+  | "game.mineSweeper.preset.beginner"
+  | "game.mineSweeper.preset.intermediate"
+  | "game.mineSweeper.preset.expert";
+
+export type PresetShortLabelKey =
+  | "game.mineSweeper.preset.beginnerShort"
+  | "game.mineSweeper.preset.intermediateShort"
+  | "game.mineSweeper.preset.expertShort";
+
 export interface PresetSpec {
   id: Exclude<PresetId, "custom">;
-  label: string;
-  shortLabel: string;
+  labelKey: PresetLabelKey;
+  shortLabelKey: PresetShortLabelKey;
   rows: number;
   cols: number;
   mines: number;
@@ -30,7 +41,7 @@ export interface LossDiagnosis {
   wasLogicalMiss: boolean;
   safeCount: number;
   bestSurvivalPct: number;
-  summary: string;
+  summary: Message;
 }
 
 export interface MineSweeperState {
@@ -118,13 +129,18 @@ export interface SolverHint {
   action: "reveal" | "flag";
   probability: number;
   stage: SolverStage;
-  reason: string;
+  reason: Message;
 }
+
+export type SolverStageTitleKey =
+  | "game.mineSweeper.solver.stage1.title"
+  | "game.mineSweeper.solver.stage2.title"
+  | "game.mineSweeper.solver.stage3.title";
 
 export interface SolverStep {
   stage: SolverStage;
-  title: string;
-  detail: string;
+  titleKey: SolverStageTitleKey;
+  detail: Message;
   safeCells: number[];
   mineCells: number[];
 }

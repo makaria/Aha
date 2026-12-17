@@ -14,6 +14,8 @@ export interface RouteManifestMeta {
   appleIconPath: string;
   themeColor: string;
   shortTitle: string;
+  /** Active locale (re-runs the manifest swap when the language changes). */
+  locale?: string;
 }
 
 export type StandaloneLaunchMode = "browser" | "suite" | `game:${string}`;
@@ -120,14 +122,21 @@ function writeStoredLaunchMode(mode: StandaloneLaunchMode): void {
   }
 }
 
-function detectInstalled(): boolean {
+/** True when running inside an installed standalone PWA window (not a regular browser tab). */
+export function isStandalonePWA(): boolean {
   if (typeof window === "undefined") return false;
-  const standaloneNav = Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  const standaloneNav =
+    typeof navigator !== "undefined" &&
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   return (
     standaloneNav ||
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: window-controls-overlay)").matches
   );
+}
+
+function detectInstalled(): boolean {
+  return isStandalonePWA();
 }
 
 function syncLaunchMode(): void {
@@ -258,6 +267,7 @@ export function useRouteManifest({
   appleIconPath,
   themeColor,
   shortTitle,
+  locale,
 }: RouteManifestMeta) {
   useEffect(() => {
     if (typeof document === "undefined" || isOfflineFileProtocol()) return;
@@ -284,7 +294,7 @@ export function useRouteManifest({
       themeColor,
     );
     updateMetaContent('meta[name="apple-mobile-web-app-title"]', shortTitle);
-  }, [manifestPath, iconPath, appleIconPath, themeColor, shortTitle]);
+  }, [manifestPath, iconPath, appleIconPath, themeColor, shortTitle, locale]);
 }
 
 export function usePWAInstall() {
