@@ -11,15 +11,18 @@ import { Layout } from "@/components";
 import { validateChatNoirSearch } from "@/games/chat-noir/search";
 import { validateLavaFountainSearch } from "@/games/lava-fountain/search";
 import { validateMineSweeperSearch } from "@/games/mine-sweeper/search";
+import { useT } from "@/i18n/react";
+import { t } from "@/i18n/translate";
 import { Home } from "@/pages/Home";
 
 function PageFallback() {
+  const translate = useT();
   return (
     <div
       role="status"
       className="flex min-h-[calc(100dvh-8rem)] flex-1 items-center justify-center py-16 text-sm text-ink-muted"
     >
-      Loading game...
+      {translate("error.loadingGame")}
     </div>
   );
 }
@@ -28,7 +31,7 @@ export function formatRouteError(
   error: unknown,
   componentStack?: string,
 ): { message: string; stack: string | null } {
-  let message = "Unknown error";
+  let message = t("error.unknown");
 
   if (error instanceof Error) {
     const rawMsg = error.message.trim();
@@ -36,27 +39,27 @@ export function formatRouteError(
     if (rawMsg) {
       message = rawName && rawName !== "Error" ? `${rawName}: ${rawMsg}` : rawMsg;
     } else {
-      message = rawName || "Unknown error";
+      message = rawName || t("error.unknown");
     }
   } else if (typeof error === "string") {
-    message = error.trim() || "Unknown error";
+    message = error.trim() || t("error.unknown");
   } else if (
     error != null &&
     typeof error === "object" &&
     "message" in error &&
     typeof (error as { message?: unknown }).message === "string"
   ) {
-    message = (error as { message: string }).message.trim() || "Unknown error";
+    message = (error as { message: string }).message.trim() || t("error.unknown");
   } else if (error != null) {
     const str = String(error).trim();
     if (str === "[object Object]") {
       try {
-        message = JSON.stringify(error, null, 2) || "Unknown error";
+        message = JSON.stringify(error, null, 2) || t("error.unknown");
       } catch {
         message = str;
       }
     } else {
-      message = str || "Unknown error";
+      message = str || t("error.unknown");
     }
   }
 
@@ -75,7 +78,7 @@ export function formatRouteError(
 
   const trimmedComponentStack = componentStack?.trim();
   if (trimmedComponentStack) {
-    stackParts.push(`Component stack:\n${trimmedComponentStack}`);
+    stackParts.push(t("error.componentStack", { stack: trimmedComponentStack }));
   }
 
   return {
@@ -85,6 +88,7 @@ export function formatRouteError(
 }
 
 export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
+  const translate = useT();
   const { message, stack } = formatRouteError(error, info?.componentStack);
 
   return (
@@ -92,15 +96,13 @@ export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
       role="alert"
       className="flex min-h-[calc(100dvh-8rem)] flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center"
     >
-      <p className="text-sm font-medium text-ink">
-        Unable to load this game right now (you may be offline).
-      </p>
+      <p className="text-sm font-medium text-ink">{translate("error.unavailable")}</p>
       <button
         type="button"
         onClick={() => window.location.reload()}
         className="cursor-pointer rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
       >
-        Retry
+        {translate("error.retry")}
       </button>
       <p className="max-w-2xl wrap-break-word text-xs font-medium text-ink-secondary">{message}</p>
       {stack ? (

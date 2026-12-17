@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/react";
 import { Button } from "../primitives/Button";
 import type { DesktopSidebarTogglesProps } from "./DesktopSidebarToggles.types";
 
@@ -12,6 +13,7 @@ export function DesktopSidebarToggles({
   sidebarTab,
   onToggleSidebarTab,
 }: DesktopSidebarTogglesProps) {
+  const t = useT();
   const historyActive = sidebarOpen && sidebarTab === "history";
   const settingsActive = sidebarOpen && sidebarTab === "settings";
 
@@ -27,7 +29,9 @@ export function DesktopSidebarToggles({
           className="px-2.5 py-1.5 text-xs"
           onClick={() => onToggleSidebarTab("history")}
         >
-          History{historyCount > 0 ? ` (${historyCount})` : ""}
+          {historyCount > 0
+            ? t("app.history.tabWithCount", { count: historyCount })
+            : t("app.history.tab")}
         </Button>
       )}
       <Button
@@ -39,7 +43,7 @@ export function DesktopSidebarToggles({
         className="px-2.5 py-1.5 text-xs"
         onClick={() => onToggleSidebarTab("settings")}
       >
-        Settings
+        {t("app.settings.label")}
       </Button>
     </div>
   );

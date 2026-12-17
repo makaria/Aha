@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { announce } from "@/lib/announcer";
 import { Button } from "../primitives/Button";
@@ -16,6 +17,7 @@ export function ReplayBar({
   onSeekStep,
   className,
 }: ReplayBarProps) {
+  const t = useT();
   const [playState, setPlayState] = useState<{ key: string; playing: boolean }>({
     key: replayKey,
     playing: false,
@@ -79,7 +81,7 @@ export function ReplayBar({
             setPlaying(false);
             onSeekStep(0);
           }}
-          aria-label="First step"
+          aria-label={t("app.replay.firstStep")}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5">
             <path d="M3.5 3a.75.75 0 00-.75.75v8.5a.75.75 0 001.5 0v-8.5A.75.75 0 003.5 3zm9.22.64a.75.75 0 00-1.15-.63l-6 4.25a.75.75 0 000 1.24l6 4.25a.75.75 0 001.18-.62V3.64z" />
@@ -93,7 +95,7 @@ export function ReplayBar({
             setPlaying(false);
             onSeekStep(cursor - 1);
           }}
-          aria-label="Previous step"
+          aria-label={t("app.replay.previousStep")}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5">
             <path d="M10.72 3.64a.75.75 0 00-1.15-.63l-5.5 4.25a.75.75 0 000 1.24l5.5 4.25a.75.75 0 001.18-.62V3.64z" />
@@ -104,7 +106,7 @@ export function ReplayBar({
           className="min-h-9 min-w-9 px-2 py-1 text-xs sm:px-2 sm:py-1.5"
           disabled={!hasMoves}
           onClick={togglePlay}
-          aria-label={playing ? "Pause replay" : "Play replay"}
+          aria-label={playing ? t("app.replay.pause") : t("app.replay.play")}
         >
           {playing ? (
             <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5">
@@ -120,7 +122,7 @@ export function ReplayBar({
 
       <input
         type="range"
-        aria-label="Replay step scrubber"
+        aria-label={t("app.replay.scrubber")}
         min={0}
         max={Math.max(1, totalMoves)}
         value={cursor}
@@ -151,7 +153,7 @@ export function ReplayBar({
             setPlaying(false);
             onSeekStep(cursor + 1);
           }}
-          aria-label="Next step"
+          aria-label={t("app.replay.nextStep")}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5">
             <path d="M5.28 3.64a.75.75 0 011.15-.63l5.5 4.25a.75.75 0 010 1.24l-5.5 4.25a.75.75 0 01-1.18-.62V3.64z" />
@@ -165,7 +167,7 @@ export function ReplayBar({
             setPlaying(false);
             onSeekStep(totalMoves);
           }}
-          aria-label="Latest step"
+          aria-label={t("app.replay.latestStep")}
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="h-3.5 w-3.5">
             <path d="M12.5 3a.75.75 0 01.75.75v8.5a.75.75 0 01-1.5 0v-8.5a.75.75 0 01.75-.75zM3.28 3.64a.75.75 0 011.15-.63l6 4.25a.75.75 0 010 1.24l-6 4.25a.75.75 0 01-1.18-.62V3.64z" />

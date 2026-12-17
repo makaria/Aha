@@ -1,15 +1,17 @@
 import { useSoundPreference } from "@/hooks/useSoundPreference";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 
 export function SoundToggleButton() {
   const { soundEnabled, toggleSound } = useSoundPreference();
+  const t = useT();
   return (
     <button
       type="button"
       onClick={toggleSound}
       aria-pressed={soundEnabled}
-      aria-label="Sound effects"
-      title={soundEnabled ? "Sound: On (click to mute)" : "Sound: Off (click to enable)"}
+      aria-label={t("app.sound.label")}
+      title={soundEnabled ? t("app.sound.onTitle") : t("app.sound.offTitle")}
       className={cn(
         "inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         soundEnabled

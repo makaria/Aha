@@ -1,7 +1,10 @@
+import { useT } from "@/i18n/react";
+
 export function Footer() {
+  const t = useT();
   return (
     <footer className="border-t border-line py-5 text-center text-sm text-ink-muted">
-      <span>Source Code: </span>
+      <span>{t("app.footer.sourceCode")}</span>
       <a
         href="https://github.com/makaria/Aha"
         target="_blank"

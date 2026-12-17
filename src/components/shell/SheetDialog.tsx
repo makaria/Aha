@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { Button } from "../primitives/Button";
 
@@ -42,6 +43,7 @@ export function SheetDialog({
 }: SheetDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const t = useT();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -103,7 +105,7 @@ export function SheetDialog({
             className="min-h-9 shrink-0 px-2.5 py-1 text-xs"
             onClick={onClose}
           >
-            Close
+            {t("app.dialog.close")}
           </Button>
         </div>
         <div
