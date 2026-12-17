@@ -233,7 +233,7 @@ export const zhTW = {
   "game.chatNoir.share.meta.playingDescription":
     "{{title}}（{{difficulty}} · {{grid}} · {{outcome}} · #{{seed}}）— 在黑貓逃到邊緣前把它圍住。",
   "game.chatNoir.share.summary":
-    "{{title}}（{{difficulty}} · {{grid}} · #{{seed}}）\n{{outcome}}\n{{miniGrid}}\n{{url}}",
+    "{{title}}（{{difficulty}} · {{grid}} · #{{seed}}）\n{{outcome}}\n{{url}}",
   "game.chatNoir.share.menuLabel": "分享選項",
   "game.chatNoir.share.copyStepLink": "複製目前步驟連結",
   "game.chatNoir.share.copyResultSummary": "複製結果摘要",

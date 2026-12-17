@@ -4,7 +4,6 @@ import { buildSearchUrl } from "@/lib/searchParams";
 import { parseChatNoirSearch, type ChatNoirSearch } from "../search";
 import { AI_STRATEGIES } from "./ai/strategies";
 import { createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
-import { toIndex } from "./hex";
 import type { ChatNoirState } from "./types";
 
 export { parseChatNoirSearch, parseChatNoirSearchParams, type ChatNoirSearch } from "../search";
@@ -176,31 +175,6 @@ export function formatChatNoirShareMeta(
   };
 }
 
-function buildMiniEmojiGrid(state: ChatNoirState): string {
-  const { rows, cols, cat, blocked, status } = state;
-  const radius = 2;
-  const minY = Math.max(0, Math.min(rows - 5, cat.y - radius));
-  const minX = Math.max(0, Math.min(cols - 5, cat.x - radius));
-  const maxY = Math.min(rows - 1, minY + 4);
-  const maxX = Math.min(cols - 1, minX + 4);
-
-  const lines: string[] = [];
-  for (let y = minY; y <= maxY; y++) {
-    let rowStr = (y & 1) === 1 ? " " : "";
-    for (let x = minX; x <= maxX; x++) {
-      if (x === cat.x && y === cat.y) {
-        rowStr += status === "lose" ? "🐾" : "🐱";
-      } else if (blocked[toIndex(x, y, cols)] === 1) {
-        rowStr += "⬛";
-      } else {
-        rowStr += "🟩";
-      }
-    }
-    lines.push(rowStr);
-  }
-  return lines.join("\n");
-}
-
 const SEARCH_PARAM_KEYS = ["d", "s", "r", "c", "m", "t"] as const;
 
 export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string): string {
@@ -219,14 +193,12 @@ export function formatShareSummary(
   const title = translate.t("game.chatNoir.meta.title");
   const difficulty = translate.t(AI_STRATEGIES[state.difficulty].labelKey);
   const grid = `${state.rows}x${state.cols}`;
-  const miniGrid = buildMiniEmojiGrid(state);
   return translate.t("game.chatNoir.share.summary", {
     title,
     difficulty,
     grid,
     seed: state.seed,
     outcome: formatOutcome(state, translate),
-    miniGrid,
     url: shareUrl,
   });
 }

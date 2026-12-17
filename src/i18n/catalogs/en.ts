@@ -239,7 +239,7 @@ export const en = {
   "game.chatNoir.share.meta.playingDescription":
     "{{title}} ({{difficulty}} · {{grid}} · {{outcome}} · #{{seed}}) — Trap the black cat before it reaches the edge.",
   "game.chatNoir.share.summary":
-    "{{title}} ({{difficulty}} · {{grid}} · #{{seed}})\n{{outcome}}\n{{miniGrid}}\n{{url}}",
+    "{{title}} ({{difficulty}} · {{grid}} · #{{seed}})\n{{outcome}}\n{{url}}",
   "game.chatNoir.share.menuLabel": "Share options",
   "game.chatNoir.share.copyStepLink": "Copy Step Link",
   "game.chatNoir.share.copyResultSummary": "Copy Result Summary",
