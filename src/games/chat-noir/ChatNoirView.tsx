@@ -268,6 +268,7 @@ export function ChatNoirView({
             session.loadFromHistory(entry);
             closeSheet();
           }}
+          onDeleteHistoryEntry={(id) => void session.deleteHistoryEntry(id)}
           onClearHistory={() => void session.clearHistory()}
         />
       )}

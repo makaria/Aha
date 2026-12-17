@@ -268,6 +268,7 @@ export function MineSweeperView({
             session.loadFromHistory(entry);
             closeSheet();
           }}
+          onDeleteHistoryEntry={(id) => void session.deleteHistoryEntry(id)}
           onClearHistory={() => void session.clearHistory()}
         />
       )}

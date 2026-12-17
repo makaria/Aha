@@ -5,6 +5,7 @@ import type { LavaFountainHistoryRecord } from "../../engine";
 export interface HistoryPanelProps {
   history: LavaFountainHistoryRecord[];
   dailyStreak: number;
+  onDeleteHistoryEntry: (id: number) => void;
   onClearHistory: () => Promise<void>;
   onReplaySeed: (record: LavaFountainHistoryRecord) => void;
 }
@@ -44,6 +45,7 @@ function isReplayable(item: LavaFountainHistoryRecord): boolean {
 export function HistoryPanel({
   history,
   dailyStreak,
+  onDeleteHistoryEntry,
   onClearHistory,
   onReplaySeed,
 }: HistoryPanelProps) {
@@ -93,6 +95,7 @@ export function HistoryPanel({
         const entry = history.find((item) => item.id === id);
         if (entry && isReplayable(entry)) onReplaySeed(entry);
       }}
+      onDeleteItem={onDeleteHistoryEntry}
       onClearAll={() => void onClearHistory()}
     />
   );

@@ -107,6 +107,7 @@ export function useLavaFountainSession({
     commitState,
     updateConfig: updatePrefsBase,
     recordCompletedGame,
+    deleteHistoryEntry,
     clearHistory,
   } = base;
 
@@ -582,6 +583,7 @@ export function useLavaFountainSession({
     startMode,
     handlePlayFromForge,
     cycleOptimalHint,
+    deleteHistoryEntry,
     clearHistory,
     announcement,
     describeBoard,

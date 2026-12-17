@@ -92,6 +92,31 @@ describe("shared searchParams & gamePersistence", () => {
     expect(await persistence.loadHistory()).toEqual([]);
   });
 
+  it("deletes a single history entry by id", async () => {
+    const persistence = createInMemoryPersistence<
+      { level: number },
+      { score: number },
+      { done: boolean; score: number }
+    >({
+      gameId: "delete-single-entry-game",
+      configKey: "delete-single-entry-game:config",
+      defaultConfig: { level: 1 },
+      toHistoryPayload: (s) => (s.done ? { score: s.score } : null),
+    });
+
+    const first = await persistence.recordGame({ done: true, score: 10 });
+    const second = await persistence.recordGame({ done: true, score: 20 });
+    expect(first && second).toBeTruthy();
+
+    await persistence.deleteHistoryEntry(first!.id);
+    const remaining = await persistence.loadHistory();
+    expect(remaining.map((entry) => entry.id)).toEqual([second!.id]);
+    expect(remaining[0].score).toBe(20);
+
+    await persistence.deleteHistoryEntry(99999);
+    expect(await persistence.loadHistory()).toHaveLength(1);
+  });
+
   it("computes the best winning metric via the shared reduction", () => {
     const history = [
       { outcome: "win" as const, difficulty: "normal", movesCount: 12 },

@@ -22,6 +22,7 @@ export interface GameHistoryPanelProps {
   items: readonly HistoryListItem[];
   emptyMessage: string;
   onSelectItem: (id: number) => void;
+  onDeleteItem: (id: number) => void;
   onClearAll: () => void;
 }
 
@@ -42,6 +43,7 @@ export function GameHistoryPanel({
   items,
   emptyMessage,
   onSelectItem,
+  onDeleteItem,
   onClearAll,
 }: GameHistoryPanelProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
@@ -156,21 +158,41 @@ export function GameHistoryPanel({
               </>
             );
             return (
-              <li key={item.id} className="min-w-0">
+              <li key={item.id} className="flex min-w-0 items-stretch gap-1">
                 {item.disabled ? (
-                  <div className={cn(rowClassName, "opacity-70")}>{rowBody}</div>
+                  <div className={cn(rowClassName, "min-w-0 flex-1 opacity-70")}>{rowBody}</div>
                 ) : (
                   <button
                     type="button"
                     onClick={() => onSelectItem(item.id)}
                     className={cn(
                       rowClassName,
-                      "cursor-pointer transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                      "min-w-0 flex-1 cursor-pointer transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                     )}
                   >
                     {rowBody}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => onDeleteItem(item.id)}
+                  aria-label={`${t("app.history.deleteEntry")}: ${item.title}`}
+                  title={t("app.history.deleteEntry")}
+                  className="inline-flex w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-subtle text-ink-muted transition-colors hover:bg-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                    className="h-3.5 w-3.5"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M8.75 1A2.75 2.75 0 006 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 10.23 1.482l.149-.022.841 10.518A2.75 2.75 0 007.596 19h4.807a2.75 2.75 0 002.742-2.53l.841-10.52.149.023a.75.75 0 00.23-1.482A41.03 41.03 0 0014 4.193V3.75A2.75 2.75 0 0011.25 1h-2.5zM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4zM8.58 7.72a.75.75 0 00-1.5.06l.3 7.5a.75.75 0 101.5-.06l-.3-7.5zm4.34.06a.75.75 0 10-1.5-.06l-.3 7.5a.75.75 0 101.5.06l.3-7.5z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </button>
               </li>
             );
           })}

@@ -338,6 +338,14 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     [persistence, historyLimit],
   );
 
+  const deleteHistoryEntry = useCallback(
+    async (id: number) => {
+      setHistory((prev) => prev.filter((entry) => (entry as { id?: number }).id !== id));
+      await persistence.deleteHistoryEntry(id).catch(() => {});
+    },
+    [persistence],
+  );
+
   const clearHistory = useCallback(async () => {
     if (!storageAvailable) return;
     await persistence.clearHistory();
@@ -354,6 +362,7 @@ export function useGameSession<TState, TConfig extends object, THistory, TSearch
     commitState,
     updateConfig,
     recordCompletedGame,
+    deleteHistoryEntry,
     clearHistory,
   };
 }

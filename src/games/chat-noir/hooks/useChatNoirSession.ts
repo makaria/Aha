@@ -300,6 +300,7 @@ export function useChatNoirSession({
     seek,
     loadFromHistory,
     updateConfig,
+    deleteHistoryEntry: base.deleteHistoryEntry,
     clearHistory: base.clearHistory,
   };
 }

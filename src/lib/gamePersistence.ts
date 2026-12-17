@@ -1,6 +1,7 @@
 import {
   idbAddHistory,
   idbClearHistory,
+  idbDeleteHistoryEntry,
   idbGetConfig,
   idbListHistory,
   idbSetConfig,
@@ -18,6 +19,7 @@ export interface PersistenceAdapter<TConfig, THistory, TState> {
   saveActiveSession: (snapshot: unknown | null) => Promise<void>;
   loadHistory: (limit?: number) => Promise<THistory[]>;
   recordGame: (state: TState) => Promise<THistory | null>;
+  deleteHistoryEntry: (id: number) => Promise<void>;
   clearHistory: () => Promise<void>;
 }
 
@@ -124,6 +126,9 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
       if (id === null) return null;
       return { id, playedAt: Date.now(), ...payload };
     },
+    async deleteHistoryEntry(id: number): Promise<void> {
+      await idbDeleteHistoryEntry(id);
+    },
     async clearHistory(): Promise<void> {
       await idbClearHistory(gameId);
     },
@@ -170,6 +175,9 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
       const entry = { id: nextId++, playedAt: Date.now(), ...payload };
       history = [entry, ...history].slice(0, maxHistory);
       return entry;
+    },
+    async deleteHistoryEntry(id: number): Promise<void> {
+      history = history.filter((entry) => entry.id !== id);
     },
     async clearHistory(): Promise<void> {
       history = [];

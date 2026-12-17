@@ -444,6 +444,7 @@ export function useMineSweeperSession({
     toggleNoGuess,
     updateConfig,
     loadFromHistory,
+    deleteHistoryEntry: base.deleteHistoryEntry,
     clearHistory: base.clearHistory,
     requestHint,
     describeBoard,

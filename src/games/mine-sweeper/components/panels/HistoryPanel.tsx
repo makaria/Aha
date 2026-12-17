@@ -8,6 +8,7 @@ export interface HistoryPanelProps {
   dailyStreak: number;
   history: MineSweeperHistoryEntry[];
   onReplayHistory: (entry: MineSweeperHistoryEntry) => void;
+  onDeleteHistoryEntry: (id: number) => void;
   onClearHistory: () => void;
 }
 
@@ -17,6 +18,7 @@ export function HistoryPanel({
   dailyStreak,
   history,
   onReplayHistory,
+  onDeleteHistoryEntry,
   onClearHistory,
 }: HistoryPanelProps) {
   const t = useT();
@@ -63,6 +65,7 @@ export function HistoryPanel({
         const entry = history.find((e) => e.id === id);
         if (entry) onReplayHistory(entry);
       }}
+      onDeleteItem={onDeleteHistoryEntry}
       onClearAll={onClearHistory}
     />
   );
