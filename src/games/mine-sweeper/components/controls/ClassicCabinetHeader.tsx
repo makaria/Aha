@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useT } from "@/i18n/react";
 import { formatCounterTime, type GameStatus } from "../../engine";
 import { useCabinetPressing } from "./CabinetPressingScope";
 
@@ -93,14 +94,19 @@ function SmileyFace({ status, pressing }: { status: GameStatus; pressing: boolea
 
 function SmileyButton({ status, onReset }: { status: GameStatus; onReset: () => void }) {
   const pressing = useCabinetPressing();
+  const t = useT();
   const statusSuffix =
-    status === "win" ? " — board cleared" : status === "lose" ? " — board lost" : "";
+    status === "win"
+      ? t("game.mineSweeper.cabinet.boardClearedSuffix")
+      : status === "lose"
+        ? t("game.mineSweeper.cabinet.boardLostSuffix")
+        : "";
   return (
     <button
       type="button"
       onClick={onReset}
-      aria-label={`Start new game${statusSuffix}`}
-      title="New board (Shortcut: R)"
+      aria-label={`${t("game.mineSweeper.cabinet.startNewGame")}${statusSuffix}`}
+      title={t("game.mineSweeper.cabinet.newBoardTitle")}
       className="ms-face-btn inline-flex h-10 w-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
       <SmileyFace status={status} pressing={pressing} />
@@ -121,6 +127,7 @@ function CabinetTimer({
   timerKey: string;
   paused?: boolean;
 }) {
+  const t = useT();
   const [liveSec, setLiveSec] = useState(() => Math.floor(getCurrentElapsedMs() / 1000));
 
   useEffect(() => {
@@ -142,12 +149,12 @@ function CabinetTimer({
       <div
         aria-hidden="true"
         className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
-        title="Elapsed seconds"
+        title={t("game.mineSweeper.cabinet.elapsedTitle")}
       >
         {timeText}
       </div>
       <span role="timer" className="sr-only">
-        {Math.floor(Number(timeText))} seconds elapsed
+        {t("game.mineSweeper.cabinet.elapsedSeconds", { seconds: Math.floor(Number(timeText)) })}
       </span>
     </div>
   );
@@ -166,6 +173,7 @@ export function ClassicCabinetHeader({
   paused = false,
   onReset,
 }: ClassicCabinetHeaderProps) {
+  const t = useT();
   const minesText = formatLedNumber(minesLeft);
 
   return (
@@ -174,12 +182,12 @@ export function ClassicCabinetHeader({
         <div
           aria-hidden="true"
           className="ms-lcd min-w-[66px] px-2 py-1 text-right font-mono text-2xl font-bold leading-none tracking-wider tabular-nums"
-          title="Remaining mines"
+          title={t("game.mineSweeper.cabinet.minesRemainingTitle")}
         >
           {minesText}
         </div>
         <span role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-          {minesLeft} mines remaining
+          {t("game.mineSweeper.cabinet.minesRemainingLabel", { count: minesLeft })}
         </span>
       </div>
 

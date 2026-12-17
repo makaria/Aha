@@ -2,6 +2,10 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useGameTimer } from "@/hooks/useGameTimer";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
+import type { Message } from "@/i18n/catalog.types";
+import { msg } from "@/i18n/messages";
+import { useT } from "@/i18n/react";
+import { formatMessage } from "@/i18n/translate";
 import type { PersistenceAdapter } from "@/lib/gamePersistence";
 import {
   analyzeBoard,
@@ -59,10 +63,11 @@ export function useMineSweeperSession({
   urlAdapter = NOOP_URL_ADAPTER,
   persistence = mineSweeperPersistence,
 }: UseMineSweeperSessionOptions = {}) {
+  const t = useT();
   const [mode, setMode] = useState<InteractionMode>("reveal");
   const [activeHint, setActiveHint] = useState<SolverHint | null>(null);
   const [replayMode, setReplayMode] = useState(false);
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState<Message | string | null>(null);
   const cachedBoardRef = useRef<{ key: string; board: CachedMineBoard } | null>(null);
   const resetTimerRef = useRef<() => void>(() => {});
 
@@ -149,9 +154,11 @@ export function useMineSweeperSession({
       const rawNext = kind === "reveal" ? revealCell(cur, idx) : chordCell(cur, idx);
       if (rawNext === cur) {
         if (kind === "chord") {
-          const cellName = describeMineCellName(idx, cur.cols);
           setAnnouncement(
-            `Chord on ${cellName} did nothing: adjacent flags do not match ${cur.counts[idx]}.`,
+            t("game.mineSweeper.announce.chordNoop", {
+              cell: describeMineCellName(idx, cur.cols, t),
+              count: cur.counts[idx],
+            }),
           );
         }
         return;
@@ -169,14 +176,14 @@ export function useMineSweeperSession({
         else playChordSound();
       }
       if (next.status === "win") {
-        setAnnouncement(buildMineWinAnnouncement(next));
+        setAnnouncement(buildMineWinAnnouncement(next, t));
       } else if (next.status === "lose") {
-        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind));
+        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind, t));
       } else {
-        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind));
+        setAnnouncement(buildMineActionAnnouncement(cur, next, idx, kind, t));
       }
     },
-    [stateRef, commitState, finalizeIfEnded],
+    [t, stateRef, commitState, finalizeIfEnded],
   );
 
   const handleReveal = useCallback(
@@ -202,13 +209,13 @@ export function useMineSweeperSession({
       setReplayMode(false);
       commitState(next, wasReviewing);
       setAnnouncement(
-        buildMineActionAnnouncement(cur, next, idx, next.flagged[idx] === 1 ? "flag" : "unflag"),
+        buildMineActionAnnouncement(cur, next, idx, next.flagged[idx] === 1 ? "flag" : "unflag", t),
       );
       if (getSoundEnabled()) {
         playFlagSound(next.flagged[idx] === 1);
       }
     },
-    [stateRef, commitState, resetTimer],
+    [t, stateRef, commitState, resetTimer],
   );
 
   const startNewGame = useCallback(
@@ -246,7 +253,15 @@ export function useMineSweeperSession({
         noGuess: nextNoGuess,
       });
       commitState(next, true);
-      setAnnouncement(`Started new ${nextPreset} ${nextCols} by ${nextRows} board.`);
+      const announceKey =
+        nextPreset === "beginner"
+          ? "game.mineSweeper.announce.newGame.beginner"
+          : nextPreset === "intermediate"
+            ? "game.mineSweeper.announce.newGame.intermediate"
+            : nextPreset === "expert"
+              ? "game.mineSweeper.announce.newGame.expert"
+              : "game.mineSweeper.announce.newGame.custom";
+      setAnnouncement(msg(announceKey, { cols: nextCols, rows: nextRows }));
     },
     [stateRef, commitState, resetTimer],
   );
@@ -254,7 +269,7 @@ export function useMineSweeperSession({
   const startDaily = useCallback(() => {
     const dailySeed = getDailySeed();
     startNewGame({ seed: dailySeed });
-    setAnnouncement("Started today's Daily Mine Sweeper challenge.");
+    setAnnouncement(msg("game.mineSweeper.announce.startedDaily"));
   }, [startNewGame]);
 
   const handleRetry = useCallback(() => {
@@ -264,7 +279,7 @@ export function useMineSweeperSession({
     const next = retrySameBoard(cur);
     resetTimer(next.status === "playing");
     commitState(next, true);
-    setAnnouncement("Restarted the same Mine Sweeper board.");
+    setAnnouncement(msg("game.mineSweeper.announce.retried"));
   }, [stateRef, commitState, resetTimer]);
 
   const selectPreset = useCallback(
@@ -326,7 +341,7 @@ export function useMineSweeperSession({
           elapsedMs: entry.elapsedMs,
         });
         commitState(next, true);
-        setAnnouncement(`Loaded replay for seed #${entry.seed}.`);
+        setAnnouncement(msg("game.mineSweeper.announce.loadedReplay", { seed: entry.seed }));
         return;
       }
       setReplayMode(false);
@@ -343,7 +358,7 @@ export function useMineSweeperSession({
         resetTimer(next.status === "playing");
       }
       commitState(next, true);
-      setAnnouncement(`Loaded seed #${entry.seed} from history.`);
+      setAnnouncement(msg("game.mineSweeper.announce.loadedSeed", { seed: entry.seed }));
     },
     [commitState, resetTimer],
   );
@@ -364,10 +379,15 @@ export function useMineSweeperSession({
         action: "reveal",
         probability: 0,
         stage: 1,
-        reason: "First click is always a guaranteed safe 3×3 opening — try the center!",
+        reason: msg("game.mineSweeper.hint.firstClick"),
       };
       setActiveHint(hint);
-      setAnnouncement(`Hint at ${describeMineCellName(hint.cellIdx, cur.cols)}: ${hint.reason}`);
+      setAnnouncement(
+        t("game.mineSweeper.announce.hintAt", {
+          cell: describeMineCellName(hint.cellIdx, cur.cols, t),
+          reason: formatMessage(hint.reason, t),
+        }),
+      );
       return hint;
     }
     if (cur.status !== "playing") return null;
@@ -375,17 +395,20 @@ export function useMineSweeperSession({
     if (result.hint) {
       setActiveHint(result.hint);
       setAnnouncement(
-        `Hint at ${describeMineCellName(result.hint.cellIdx, cur.cols)}: ${result.hint.reason}`,
+        t("game.mineSweeper.announce.hintAt", {
+          cell: describeMineCellName(result.hint.cellIdx, cur.cols, t),
+          reason: formatMessage(result.hint.reason, t),
+        }),
       );
       return result.hint;
     }
-    setAnnouncement("No hint available for this board.");
+    setAnnouncement(t("game.mineSweeper.announce.noHint"));
     return null;
-  }, [stateRef, analysis]);
+  }, [t, stateRef, analysis]);
 
   const describeBoard = useCallback(() => {
-    setAnnouncement(summarizeMineBoard(stateRef.current));
-  }, [stateRef]);
+    setAnnouncement(summarizeMineBoard(stateRef.current, t));
+  }, [t, stateRef]);
 
   const isDaily = isDailyState(state.seed);
 

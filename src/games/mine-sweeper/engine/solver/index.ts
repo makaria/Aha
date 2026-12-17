@@ -1,3 +1,5 @@
+import type { Message } from "@/i18n/catalog.types";
+import { msg, plural } from "@/i18n/messages";
 import { fromIndex } from "../board";
 import type {
   LossDiagnosis,
@@ -13,6 +15,40 @@ export { generateNoGuessMines } from "./noGuess";
 function coordLabel(idx: number, cols: number): string {
   const { x, y } = fromIndex(idx, cols);
   return `(${x + 1}, ${y + 1})`;
+}
+
+const PAIR_DETAIL_KEYS = {
+  stage1: {
+    oneOne: "game.mineSweeper.solver.stage1.found.safeOneMineOne",
+    oneOther: "game.mineSweeper.solver.stage1.found.safeOneMineOther",
+    otherOne: "game.mineSweeper.solver.stage1.found.safeOtherMineOne",
+    otherOther: "game.mineSweeper.solver.stage1.found.safeOtherMineOther",
+  },
+  stage2: {
+    oneOne: "game.mineSweeper.solver.stage2.found.safeOneMineOne",
+    oneOther: "game.mineSweeper.solver.stage2.found.safeOneMineOther",
+    otherOne: "game.mineSweeper.solver.stage2.found.safeOtherMineOne",
+    otherOther: "game.mineSweeper.solver.stage2.found.safeOtherMineOther",
+  },
+  stage3: {
+    oneOne: "game.mineSweeper.solver.stage3.deduced.safeOneMineOne",
+    oneOther: "game.mineSweeper.solver.stage3.deduced.safeOneMineOther",
+    otherOne: "game.mineSweeper.solver.stage3.deduced.safeOtherMineOne",
+    otherOther: "game.mineSweeper.solver.stage3.deduced.safeOtherMineOther",
+  },
+} as const;
+
+type PairDetailBucket = (typeof PAIR_DETAIL_KEYS)[keyof typeof PAIR_DETAIL_KEYS];
+type PairDetailKey = PairDetailBucket[keyof PairDetailBucket];
+
+function pairDetailKey(
+  stage: keyof typeof PAIR_DETAIL_KEYS,
+  safe: number,
+  mine: number,
+): PairDetailKey {
+  const bucket = PAIR_DETAIL_KEYS[stage];
+  if (safe === 1) return mine === 1 ? bucket.oneOne : bucket.oneOther;
+  return mine === 1 ? bucket.otherOne : bucket.otherOther;
 }
 
 /**
@@ -48,37 +84,46 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
     interiorVars,
   } = pass;
 
-  let s3Detail = "Enumerated valid frontier assignments to compute exact mine probabilities.";
+  let s3Detail: Message = msg("game.mineSweeper.solver.stage3.enumerated");
   if (stage3Safe.length > 0 || stage3Mines.length > 0) {
-    s3Detail = `Global backtracking deduced ${stage3Safe.length} guaranteed safe tile${stage3Safe.length === 1 ? "" : "s"} and ${stage3Mines.length} mine${stage3Mines.length === 1 ? "" : "s"}.`;
+    s3Detail = msg(pairDetailKey("stage3", stage3Safe.length, stage3Mines.length), {
+      safe: stage3Safe.length,
+      mine: stage3Mines.length,
+    });
   } else if (budgetExceeded) {
-    s3Detail = "Large frontier exceeded backtracking budget; showing local probability estimates.";
+    s3Detail = msg("game.mineSweeper.solver.stage3.exceeded");
   }
 
   const steps: SolverStep[] = [
     {
       stage: 1,
-      title: "Local Rules",
+      titleKey: "game.mineSweeper.solver.stage1.title",
       detail:
         stage1Safe.size > 0 || stage1Mines.size > 0
-          ? `Found ${stage1Safe.size} safe tile${stage1Safe.size === 1 ? "" : "s"} and ${stage1Mines.size} mine${stage1Mines.size === 1 ? "" : "s"} directly from satisfied clues.`
-          : "No single-clue deductions available.",
+          ? msg(pairDetailKey("stage1", stage1Safe.size, stage1Mines.size), {
+              safe: stage1Safe.size,
+              mine: stage1Mines.size,
+            })
+          : msg("game.mineSweeper.solver.stage1.none"),
       safeCells: Array.from(stage1Safe),
       mineCells: Array.from(stage1Mines),
     },
     {
       stage: 2,
-      title: "Subset Equations",
+      titleKey: "game.mineSweeper.solver.stage2.title",
       detail:
         stage2Safe.size > 0 || stage2Mines.size > 0
-          ? `Coupled clue differences (e.g. 1-2-1) deduced ${stage2Safe.size} safe tile${stage2Safe.size === 1 ? "" : "s"} and ${stage2Mines.size} mine${stage2Mines.size === 1 ? "" : "s"}.`
-          : "No subset-difference deductions on overlapping clues.",
+          ? msg(pairDetailKey("stage2", stage2Safe.size, stage2Mines.size), {
+              safe: stage2Safe.size,
+              mine: stage2Mines.size,
+            })
+          : msg("game.mineSweeper.solver.stage2.none"),
       safeCells: Array.from(stage2Safe),
       mineCells: Array.from(stage2Mines),
     },
     {
       stage: 3,
-      title: "Tank Backtracking",
+      titleKey: "game.mineSweeper.solver.stage3.title",
       detail: s3Detail,
       safeCells: stage3Safe,
       mineCells: stage3Mines,
@@ -94,7 +139,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "reveal",
       probability: 0,
       stage: 1,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% safe by local clue count.`,
+      reason: msg("game.mineSweeper.solver.hint.safe.local", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else if (stage2Safe.size > 0) {
     const idx = stage2Safe.values().next().value!;
@@ -103,7 +150,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "reveal",
       probability: 0,
       stage: 2,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% safe by subset equation reduction.`,
+      reason: msg("game.mineSweeper.solver.hint.safe.subset", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else if (stage3Safe.length > 0) {
     const idx = stage3Safe[0];
@@ -112,7 +161,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "reveal",
       probability: 0,
       stage: 3,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% safe by global mine-count backtracking.`,
+      reason: msg("game.mineSweeper.solver.hint.safe.global", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else if (stage1Mines.size > 0) {
     const idx = stage1Mines.values().next().value!;
@@ -121,7 +172,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "flag",
       probability: 1,
       stage: 1,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% a mine by local clue count.`,
+      reason: msg("game.mineSweeper.solver.hint.mine.local", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else if (stage2Mines.size > 0) {
     const idx = stage2Mines.values().next().value!;
@@ -130,7 +183,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "flag",
       probability: 1,
       stage: 2,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% a mine by subset reduction.`,
+      reason: msg("game.mineSweeper.solver.hint.mine.subset", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else if (stage3Mines.length > 0) {
     const idx = stage3Mines[0];
@@ -139,7 +194,9 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
       action: "flag",
       probability: 1,
       stage: 3,
-      reason: `Tile ${coordLabel(idx, state.cols)} is 100% a mine by global backtracking.`,
+      reason: msg("game.mineSweeper.solver.hint.mine.global", {
+        coord: coordLabel(idx, state.cols),
+      }),
     };
   } else {
     let bestIdx: number | null = null;
@@ -163,7 +220,10 @@ export function analyzeBoard(state: MineSweeperState): SolverAnalysis {
         action: "reveal",
         probability: bestProb,
         stage: 3,
-        reason: `No guaranteed move — tile ${coordLabel(bestIdx, state.cols)} has the best survival odds (${safePct}%).`,
+        reason: msg("game.mineSweeper.solver.hint.guess", {
+          coord: coordLabel(bestIdx, state.cols),
+          safePct,
+        }),
       };
     }
   }
@@ -190,7 +250,7 @@ export function diagnoseLoss(stateBeforeClick: MineSweeperState): LossDiagnosis 
       wasLogicalMiss: true,
       safeCount: n,
       bestSurvivalPct: 100,
-      summary: `Logical miss — ${n} guaranteed safe tile${n === 1 ? "" : "s"} ${n === 1 ? "was" : "were"} available.`,
+      summary: plural("game.mineSweeper.solver.loss.logicalMiss", n),
     };
   }
 
@@ -213,6 +273,6 @@ export function diagnoseLoss(stateBeforeClick: MineSweeperState): LossDiagnosis 
     wasLogicalMiss: false,
     safeCount: 0,
     bestSurvivalPct,
-    summary: `Forced guess — best available survival odds were ${bestSurvivalPct}%.`,
+    summary: msg("game.mineSweeper.solver.loss.forcedGuess", { pct: bestSurvivalPct }),
   };
 }

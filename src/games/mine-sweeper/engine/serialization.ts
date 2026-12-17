@@ -1,3 +1,5 @@
+import type { Translate } from "@/i18n/catalog.types";
+import { getEnglishTranslator } from "@/i18n/translate";
 import type { MineSweeperSearch } from "../search";
 import { clampDim, clampMines, detectPreset, PRESETS } from "./board";
 import { createMineSweeperGame, revealCell } from "./game";
@@ -111,39 +113,82 @@ export function gameFromSearch(search: MineSweeperSearch): MineSweeperState {
   return base;
 }
 
-export function formatMineSweeperShareMeta(state: MineSweeperState): {
+export function formatMineSweeperShareMeta(
+  state: MineSweeperState,
+  translate: Translate = getEnglishTranslator(),
+): {
   title: string;
   description: string;
 } {
+  const title = translate.t("game.mineSweeper.meta.title");
   const presetLabel =
     state.preset === "custom"
       ? `${state.cols}×${state.rows}`
-      : `${state.preset[0].toUpperCase()}${state.preset.slice(1)}`;
-  const mode = state.noGuess ? "No-Guess" : "Classic";
+      : translate.t(PRESETS[state.preset].labelKey);
+  const mode = state.noGuess
+    ? translate.t("game.mineSweeper.mode.noGuess")
+    : translate.t("game.mineSweeper.mode.classic");
   const timeStr = `${(state.elapsedMs / 1000).toFixed(2)}s`;
 
   if (state.status === "win") {
     const bvps = state.elapsedMs > 0 ? (state.threeBv / (state.elapsedMs / 1000)).toFixed(2) : "—";
     return {
-      title: `Cleared in ${timeStr} · Mine Sweeper (${presetLabel})`,
-      description: `Mine Sweeper (${presetLabel} · ${mode} · #${state.seed}) — Cleared in ${timeStr} (3BV ${state.threeBv} · ${bvps}/s).`,
+      title: translate.t("game.mineSweeper.share.meta.winTitle", {
+        time: timeStr,
+        title,
+        preset: presetLabel,
+      }),
+      description: translate.t("game.mineSweeper.share.meta.winDescription", {
+        title,
+        preset: presetLabel,
+        mode,
+        seed: state.seed,
+        time: timeStr,
+        threeBv: state.threeBv,
+        bvps,
+      }),
     };
   }
   if (state.status === "lose") {
     return {
-      title: `Failed at ${timeStr} · Mine Sweeper (${presetLabel})`,
-      description: `Mine Sweeper (${presetLabel} · ${mode} · #${state.seed}) — Mine detonated at ${timeStr}.`,
+      title: translate.t("game.mineSweeper.share.meta.loseTitle", {
+        time: timeStr,
+        title,
+        preset: presetLabel,
+      }),
+      description: translate.t("game.mineSweeper.share.meta.loseDescription", {
+        title,
+        preset: presetLabel,
+        mode,
+        seed: state.seed,
+        time: timeStr,
+      }),
     };
   }
   const isReviewing = state.cursor < state.moves.length;
   const statusLabel = isReviewing
-    ? `Step ${state.cursor}/${state.moves.length}`
+    ? translate.t("game.mineSweeper.share.status.step", {
+        cursor: state.cursor,
+        total: state.moves.length,
+      })
     : state.status === "ready"
-      ? "New Game"
-      : `In progress · ${state.minesCount - state.flaggedCount} mines left`;
+      ? translate.t("game.mineSweeper.share.status.newGame")
+      : translate.t("game.mineSweeper.share.status.inProgress", {
+          minesLeft: state.minesCount - state.flaggedCount,
+        });
   return {
-    title: `Mine Sweeper (${presetLabel} · ${statusLabel})`,
-    description: `Mine Sweeper (${presetLabel} · ${mode} · ${statusLabel} · #${state.seed}) — Classic minesweeper with CSP solver.`,
+    title: translate.t("game.mineSweeper.share.meta.playingTitle", {
+      title,
+      preset: presetLabel,
+      status: statusLabel,
+    }),
+    description: translate.t("game.mineSweeper.share.meta.playingDescription", {
+      title,
+      preset: presetLabel,
+      mode,
+      status: statusLabel,
+      seed: state.seed,
+    }),
   };
 }
 
@@ -177,7 +222,10 @@ export function buildMineSweeperShareUrl(state: MineSweeperState, currentHref: s
   }
 }
 
-export function buildMineSweeperSummaryText(state: MineSweeperState): string {
-  const { description } = formatMineSweeperShareMeta(state);
+export function buildMineSweeperSummaryText(
+  state: MineSweeperState,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const { description } = formatMineSweeperShareMeta(state, translate);
   return description;
 }

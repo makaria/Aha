@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/primitives/Button";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
+import { useT } from "@/i18n/react";
 import { vibrate } from "@/lib/haptics";
 import {
   resolveFlagIntent,
@@ -69,6 +70,7 @@ export function MineBoardCanvas({
   onFlag,
   onChord,
 }: MineBoardCanvasProps) {
+  const t = useT();
   const { rows, cols, mines, counts, revealed, flagged, status, explodedIdx } = state;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -510,7 +512,7 @@ export function MineBoardCanvas({
           variant="ghost"
           className="px-2 py-0.5 text-xs"
           onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(2.2, c.zoom * 1.2) }))}
-          aria-label="Zoom in"
+          aria-label={t("game.mineSweeper.board.zoomIn")}
         >
           +
         </Button>
@@ -518,7 +520,7 @@ export function MineBoardCanvas({
           variant="ghost"
           className="px-2 py-0.5 text-xs"
           onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.3, c.zoom / 1.2) }))}
-          aria-label="Zoom out"
+          aria-label={t("game.mineSweeper.board.zoomOut")}
         >
           −
         </Button>

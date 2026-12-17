@@ -1,4 +1,5 @@
 import { GameHistoryPanel } from "@/components";
+import { useT } from "@/i18n/react";
 import { formatExactTime, type MineSweeperHistoryEntry, type MineSweeperState } from "../../engine";
 
 export interface HistoryPanelProps {
@@ -18,27 +19,46 @@ export function HistoryPanel({
   onReplayHistory,
   onClearHistory,
 }: HistoryPanelProps) {
+  const t = useT();
   const wins = history.filter((e) => e.outcome === "win").length;
 
   return (
     <GameHistoryPanel
       stats={[
-        { label: "Played", value: history.length },
-        { label: "Cleared", value: wins, tone: "brand" },
+        { label: t("game.mineSweeper.history.played"), value: history.length },
+        { label: t("game.mineSweeper.history.cleared"), value: wins, tone: "brand" },
         {
-          label: `Best (${state.cols}×${state.rows})`,
+          label: t("game.mineSweeper.history.best", { grid: `${state.cols}×${state.rows}` }),
           value: bestTimeMs !== undefined ? formatExactTime(bestTimeMs) : "—",
           tone: "warn",
         },
-        { label: "Daily streak", value: dailyStreak, tone: "warn" },
+        { label: t("game.mineSweeper.history.daily"), value: dailyStreak, tone: "warn" },
       ]}
-      items={history.map((entry) => ({
-        id: entry.id,
-        title: `${entry.outcome === "win" ? "Cleared" : "Detonated"} · ${formatExactTime(entry.elapsedMs)}${entry.threeBv > 0 ? ` · 3BV ${entry.threeBv}` : ""}`,
-        subtitle: `#${entry.seed} · ${entry.cols}×${entry.rows}${entry.noGuess ? " · No-Guess" : ""}`,
-        actionLabel: entry.moves && entry.moves.length > 0 ? "Replay" : "Retry",
-      }))}
-      emptyMessage="Finish a board to save its seed, replay, time, and 3BV here."
+      items={history.map((entry) => {
+        const time = formatExactTime(entry.elapsedMs);
+        const hasBv = entry.threeBv > 0;
+        const grid = `${entry.cols}×${entry.rows}`;
+        const title =
+          entry.outcome === "win"
+            ? hasBv
+              ? t("game.mineSweeper.history.itemWinBv", { time, threeBv: entry.threeBv })
+              : t("game.mineSweeper.history.itemWin", { time })
+            : hasBv
+              ? t("game.mineSweeper.history.itemLoseBv", { time, threeBv: entry.threeBv })
+              : t("game.mineSweeper.history.itemLose", { time });
+        return {
+          id: entry.id,
+          title,
+          subtitle: entry.noGuess
+            ? t("game.mineSweeper.history.subtitleNoGuess", { seed: entry.seed, grid })
+            : t("game.mineSweeper.history.subtitle", { seed: entry.seed, grid }),
+          actionLabel:
+            entry.moves && entry.moves.length > 0
+              ? t("game.mineSweeper.history.replay")
+              : t("game.mineSweeper.history.retry"),
+        };
+      })}
+      emptyMessage={t("game.mineSweeper.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((e) => e.id === id);
         if (entry) onReplayHistory(entry);

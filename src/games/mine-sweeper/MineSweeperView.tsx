@@ -4,6 +4,8 @@ import type { SharePayload } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
+import { useGameCopy } from "@/i18n/gameCopy";
+import { useMessage, useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import "./mine-sweeper.css";
 import {
@@ -22,10 +24,10 @@ import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import { SolverMindPanel } from "./components/panels/SolverMindPanel";
+import { gameConfig } from "./game.config";
 import {
   buildMineSweeperShareUrl,
   buildMineSweeperSummaryText,
-  buildMineWinAnnouncement,
   computeBestTimeMs,
   computeDailyStreak,
   computeEfficiencyPct,
@@ -55,6 +57,8 @@ export function MineSweeperView({
   urlAdapter = NOOP_URL_ADAPTER,
   standalone = false,
 }: MineSweeperViewProps) {
+  const t = useT();
+  const gameCopy = useGameCopy(gameConfig);
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
 
   const session = useMineSweeperSession({ urlAdapter });
@@ -91,8 +95,14 @@ export function MineSweeperView({
     { enabled: config.keyboardShortcuts !== false },
   );
 
-  const shareMeta = useMemo(() => formatMineSweeperShareMeta(state), [state]);
+  const shareMeta = useMemo(() => formatMineSweeperShareMeta(state, t), [state, t]);
   useShareMeta(shareMeta);
+  const announcementMessage =
+    typeof session.announcement === "string" ? null : session.announcement;
+  const formattedAnnouncement = useMessage(announcementMessage);
+  const liveAnnouncement =
+    typeof session.announcement === "string" ? session.announcement : formattedAnnouncement;
+  const lossSummary = useMessage(state.lossDiagnosis?.summary);
   const minesLeft = state.minesCount - state.flaggedCount;
   const isWin = state.status === "win";
   const isLose = state.status === "lose";
@@ -103,10 +113,10 @@ export function MineSweeperView({
     const url = buildMineSweeperShareUrl(state, href);
     return {
       title: shareMeta.title,
-      text: buildMineSweeperSummaryText(state),
+      text: buildMineSweeperSummaryText(state, t),
       url,
     };
-  }, [state, shareMeta.title]);
+  }, [state, shareMeta.title, t]);
 
   const placeAtTop =
     isLose &&
@@ -118,29 +128,29 @@ export function MineSweeperView({
       dataGame="mine-sweeper"
       desktopSidebar={false}
       uiPrefs={config}
-      seedLabel={`#${state.seed}${session.isDaily ? " · Daily" : ""}`}
+      seedLabel={`#${state.seed}${session.isDaily ? t("game.mineSweeper.status.dailySuffix") : ""}`}
       storageAvailable={session.storageAvailable}
       historyCount={session.history.length}
       getShareSummary={getSharePayload}
-      liveAnnouncement={session.announcement}
+      liveAnnouncement={liveAnnouncement}
       topBar={{
-        title: "Mine Sweeper",
+        title: gameCopy.title,
         standalone,
         isDaily: session.isDaily,
-        dailyTitle: "Play today's shared Daily board",
+        dailyTitle: t("game.mineSweeper.topBar.dailyTitle"),
         onStartDaily: session.startDaily,
-        newGameTitle: "Start a new random board (Shortcut: R)",
+        newGameTitle: t("game.mineSweeper.topBar.newGameTitle"),
         onNewGame: handleNewGame,
         badges: state.noGuess ? (
           <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-brand-line bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink sm:px-2.5">
-            No-Guess
+            {t("game.mineSweeper.badge.noGuess")}
           </span>
         ) : undefined,
       }}
       guide={{
-        title: "Mine Sweeper Guide & CSP Solver",
-        ariaLabel: "How to play and solver guide",
-        tooltip: "Rules, Chording & CSP Solver Guide",
+        title: t("game.mineSweeper.guide.title"),
+        ariaLabel: t("game.mineSweeper.guide.ariaLabel"),
+        tooltip: t("game.mineSweeper.guide.tooltip"),
         render: () => <GuideDialog />,
       }}
       board={
@@ -184,17 +194,31 @@ export function MineSweeperView({
         placement: placeAtTop ? "top" : "bottom",
         dismissKey: `${state.seed}:${state.rows}x${state.cols}:${state.minesCount}:${state.cursor}:${state.status}`,
         title: isWin
-          ? `Board Cleared in ${formatExactTime(state.elapsedMs)}!`
-          : "Boom! Mine detonated",
+          ? t("game.mineSweeper.banner.winTitle", {
+              time: formatExactTime(state.elapsedMs),
+            })
+          : t("game.mineSweeper.banner.loseTitle"),
         subtitle: isWin
-          ? `3BV ${state.threeBv} · ${computeThreeBvPerSec(state.threeBv, state.elapsedMs).toFixed(2)}/s · ${computeEfficiencyPct(state.threeBv, state.clicks)}% efficiency`
-          : (state.lossDiagnosis?.summary ?? "Hit a mine — retry the same board or start fresh."),
+          ? t("game.mineSweeper.banner.winSubtitle", {
+              threeBv: state.threeBv,
+              bvps: computeThreeBvPerSec(state.threeBv, state.elapsedMs).toFixed(2),
+              efficiency: computeEfficiencyPct(state.threeBv, state.clicks),
+            })
+          : state.lossDiagnosis
+            ? lossSummary
+            : t("game.mineSweeper.banner.loseSubtitle"),
         announcement: isWin
-          ? buildMineWinAnnouncement(state)
-          : `Boom! Mine detonated. ${state.lossDiagnosis?.summary ?? "Hit a mine."}`,
+          ? t("game.mineSweeper.announce.win", {
+              seconds: (state.elapsedMs / 1000).toFixed(2),
+            })
+          : `${t("game.mineSweeper.banner.loseTitle")}. ${
+              state.lossDiagnosis ? lossSummary : t("game.mineSweeper.announce.hitMine")
+            }`,
         getSharePayload,
-        secondaryAction: !isWin ? { label: "Retry", onClick: session.retry } : undefined,
-        primaryAction: { label: "New Game", onClick: handleNewGame },
+        secondaryAction: !isWin
+          ? { label: t("game.mineSweeper.action.retry"), onClick: session.retry }
+          : undefined,
+        primaryAction: { label: t("app.topBar.newGame"), onClick: handleNewGame },
       }}
       actionBar={
         <ActionBar

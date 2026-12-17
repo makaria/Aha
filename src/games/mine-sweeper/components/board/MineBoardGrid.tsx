@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
+import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import { vibrate } from "@/lib/haptics";
@@ -109,6 +110,7 @@ export function MineBoardGrid({
   onPressingChange,
   focusRequest,
 }: MineBoardGridProps) {
+  const t = useT();
   const { rows, cols, mines, counts, revealed, flagged, status, explodedIdx } = state;
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -398,11 +400,7 @@ export function MineBoardGrid({
   return (
     <>
       <p id={instructionsId} className="sr-only">
-        Mine Sweeper board, {cols} by {rows}. Row 1 is the top row, Column 1 is the leftmost column.
-        Use arrow keys to move between tiles, Home and End for the start and end of a row, and Page
-        Up or Page Down to jump five rows. Enter or Space reveals the tile, flags it in Flag mode,
-        or chords a revealed number. Press F to toggle flagging on the current tile. Press D to
-        describe the whole board and J to jump to the hint.
+        {t("game.mineSweeper.board.srInstructions", { cols, rows })}
       </p>
       <div ref={scrollContainerRef} className="ms-well w-full overflow-x-auto">
         <div
@@ -412,7 +410,11 @@ export function MineBoardGrid({
           aria-colcount={cols}
           aria-describedby={instructionsId}
           data-size={gridSizeTier}
-          aria-label={`Mine Sweeper ${cols} by ${rows} board`}
+          aria-label={t("game.mineSweeper.board.ariaLabel", {
+            title: t("game.mineSweeper.meta.title"),
+            cols,
+            rows,
+          })}
           onContextMenu={(e) => e.preventDefault()}
           className="ms-grid mx-auto flex w-fit flex-col select-none"
         >
@@ -450,27 +452,47 @@ export function MineBoardGrid({
                     ? analysis?.probabilities.get(idx)
                     : undefined;
 
-                let ariaLabel = `Row ${y + 1}, Column ${x + 1}, hidden`;
-                if (isDetonated) ariaLabel = `Row ${y + 1}, Column ${x + 1}, detonated mine`;
-                else if (isWrongFlag) ariaLabel = `Row ${y + 1}, Column ${x + 1}, wrong flag`;
-                else if (isRevealedMine) ariaLabel = `Row ${y + 1}, Column ${x + 1}, mine`;
-                else if (isFlagged) ariaLabel = `Row ${y + 1}, Column ${x + 1}, flagged`;
-                else if (isRevealed)
-                  ariaLabel = `Row ${y + 1}, Column ${x + 1}, ${count === 0 ? "empty" : `${count} adjacent mines`}`;
+                const row = y + 1;
+                const col = x + 1;
+                let ariaLabel = t("game.mineSweeper.board.cell.hidden", { row, col });
+                if (isDetonated) {
+                  ariaLabel = t("game.mineSweeper.board.cell.detonated", { row, col });
+                } else if (isWrongFlag) {
+                  ariaLabel = t("game.mineSweeper.board.cell.wrongFlag", { row, col });
+                } else if (isRevealedMine) {
+                  ariaLabel = t("game.mineSweeper.board.cell.mine", { row, col });
+                } else if (isFlagged) {
+                  ariaLabel = t("game.mineSweeper.board.cell.flagged", { row, col });
+                } else if (isRevealed) {
+                  ariaLabel =
+                    count === 0
+                      ? t("game.mineSweeper.board.cell.empty", { row, col })
+                      : t("game.mineSweeper.board.cell.adjacentMines", { row, col, count });
+                }
 
                 // Assistance overlays only appear in labels when the player enabled that overlay.
                 const overlayNotes: string[] = [];
                 if (isHint) {
                   overlayNotes.push(
-                    activeHint?.action === "flag" ? "hint: flag this mine" : "hint: safe to reveal",
+                    activeHint?.action === "flag"
+                      ? t("game.mineSweeper.board.cell.overlayHintFlag")
+                      : t("game.mineSweeper.board.cell.overlayHintSafe"),
                   );
                 }
-                if (isDeducedSafe) overlayNotes.push("deduced safe");
-                if (isDeducedMine) overlayNotes.push("deduced mine");
+                if (isDeducedSafe)
+                  overlayNotes.push(t("game.mineSweeper.board.cell.overlayDeducedSafe"));
+                if (isDeducedMine)
+                  overlayNotes.push(t("game.mineSweeper.board.cell.overlayDeducedMine"));
                 if (!isRevealed && !isFlagged && prob !== undefined) {
-                  overlayNotes.push(`${Math.round(prob * 100)} percent mine chance`);
+                  overlayNotes.push(
+                    t("game.mineSweeper.board.cell.overlayMineChance", {
+                      pct: Math.round(prob * 100),
+                    }),
+                  );
                 }
-                if (isReplayAction) overlayNotes.push("current replay action");
+                if (isReplayAction) {
+                  overlayNotes.push(t("game.mineSweeper.board.cell.overlayReplayAction"));
+                }
                 if (overlayNotes.length > 0) ariaLabel += `, ${overlayNotes.join(", ")}`;
 
                 let cellClass = "ms-cell ";
