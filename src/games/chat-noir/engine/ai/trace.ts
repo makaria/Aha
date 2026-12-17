@@ -1,3 +1,5 @@
+import type { Message } from "@/i18n/catalog.types";
+import { msg } from "@/i18n/messages";
 import { fromIndex, getNeighborIndices, toIndex } from "../hex";
 import type { Difficulty, EscapeField, HexCoord } from "../types";
 import { countOpenNeighbors, tracePrimaryEscapePath } from "./bfs";
@@ -24,7 +26,7 @@ export interface CatThoughtTrace {
   chosenMove: number | null;
   primaryPath: number[];
   /** Plain-English 3-step chain-of-thought explaining how the algorithm made its decision. */
-  thoughtSteps: string[];
+  thoughtSteps: Message[];
 }
 
 function fmtCoord(c: HexCoord): string {
@@ -41,23 +43,33 @@ function buildThoughtSteps(
   borderCount: number,
   candidates: CandidateEval[],
   chosen: CandidateEval | undefined,
-): string[] {
+): Message[] {
   if (!Number.isFinite(catDist) || !chosen) {
     return [
-      `1. Reverse BFS: Expanded from ${borderCount} open border exits — no path reaches Neko (dist = ∞).`,
-      "2. Decision: Every escape route is sealed. Neko is trapped!",
+      msg("game.chatNoir.trace.trapped.bfs", { borderCount }),
+      msg("game.chatNoir.trace.trapped.decision"),
     ];
   }
 
-  const step1 = `1. Reverse BFS: Seeded ${borderCount} border exits (d=0) and expanded ${catDist} layers inward to Neko.`;
+  const step1 = msg("game.chatNoir.trace.step1", { borderCount, catDist });
 
   if (difficulty === "easy") {
     const minDist = Math.min(...candidates.map((c) => c.dist));
-    const tied = candidates.filter((c) => c.dist === minDist).map((c) => fmtCoord(c.coord));
+    const tied = candidates
+      .filter((c) => c.dist === minDist)
+      .map((c) => fmtCoord(c.coord))
+      .join(", ");
     return [
       step1,
-      `2. Greedy BFS: Checked ${candidates.length} open neighbors; min distance is d=${minDist} at ${tied.join(", ")}.`,
-      `3. Decision: Picked ${fmtCoord(chosen.coord)} (d=${chosen.dist}) without checking route count or counter-blocks.`,
+      msg("game.chatNoir.trace.easy.step2", {
+        neighbors: candidates.length,
+        minDist,
+        tied,
+      }),
+      msg("game.chatNoir.trace.easy.step3", {
+        coord: fmtCoord(chosen.coord),
+        dist: chosen.dist,
+      }),
     ];
   }
 
@@ -68,26 +80,43 @@ function buildThoughtSteps(
       .join(" · ");
     return [
       step1,
-      `2. DAG Route Counting: Scored neighbors by (min dist, max routes): ${summary}.`,
-      `3. Decision: Picked ${fmtCoord(chosen.coord)} (d=${chosen.dist}, ${chosen.routes} shortest routes) to avoid bottlenecks.`,
+      msg("game.chatNoir.trace.normal.step2", { summary }),
+      msg("game.chatNoir.trace.normal.step3", {
+        coord: fmtCoord(chosen.coord),
+        dist: chosen.dist,
+        routes: chosen.routes,
+      }),
     ];
   }
 
   // Hard: 2-Ply Adversarial Minimax
-  const counterText = chosen.worstCounterBlockCoord
-    ? `if Neko jumps to ${fmtCoord(chosen.coord)}, your strongest block is ${fmtCoord(chosen.worstCounterBlockCoord)} (leaving d=${fmtDist(chosen.postBlockDist ?? chosen.dist)})`
-    : `Neko escapes directly at ${fmtCoord(chosen.coord)}`;
-
+  const coord = fmtCoord(chosen.coord);
   const alt = candidates.find((c) => !c.chosen && c.worstCounterBlockCoord);
-  const compareText = alt
-    ? ` Beats ${fmtCoord(alt.coord)} where blocking ${fmtCoord(alt.worstCounterBlockCoord!)} leaves d=${fmtDist(alt.postBlockDist ?? alt.dist)}.`
-    : "";
+  const altParams = alt
+    ? {
+        altCoord: fmtCoord(alt.coord),
+        altBlockCoord: fmtCoord(alt.worstCounterBlockCoord!),
+        altPostDist: fmtDist(alt.postBlockDist ?? alt.dist),
+      }
+    : null;
 
-  return [
-    step1,
-    `2. 2-Ply Minimax: Simulated your strongest counter-block against each candidate — ${counterText}.${compareText}`,
-    `3. Decision: Chose ${fmtCoord(chosen.coord)} for the highest worst-case escape resilience.`,
-  ];
+  let step2: Message;
+  if (chosen.worstCounterBlockCoord) {
+    const params = {
+      coord,
+      blockCoord: fmtCoord(chosen.worstCounterBlockCoord),
+      postDist: fmtDist(chosen.postBlockDist ?? chosen.dist),
+    };
+    step2 = altParams
+      ? msg("game.chatNoir.trace.hard.step2.withBlockBeats", { ...params, ...altParams })
+      : msg("game.chatNoir.trace.hard.step2.withBlock", params);
+  } else {
+    step2 = altParams
+      ? msg("game.chatNoir.trace.hard.step2.directBeats", { coord, ...altParams })
+      : msg("game.chatNoir.trace.hard.step2.direct", { coord });
+  }
+
+  return [step1, step2, msg("game.chatNoir.trace.hard.step3", { coord })];
 }
 
 /**

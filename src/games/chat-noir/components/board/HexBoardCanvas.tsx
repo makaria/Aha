@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/primitives/Button";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
+import { useT } from "@/i18n/react";
 import catPawUrl from "../../assets/cat-paw.svg";
 import {
   hexBoardSize,
@@ -66,6 +67,7 @@ export function HexBoardCanvas({
   showPaths,
   onCellClick,
 }: HexBoardCanvasProps) {
+  const t = useT();
   const { rows, cols, cat, blocked, status, history, cursor } = state;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -397,16 +399,14 @@ export function HexBoardCanvas({
   return (
     <div ref={containerRef} className="w-full">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-        <span>
-          Canvas ({rows}×{cols}): drag to pan, scroll/pinch to zoom, tap to block.
-        </span>
+        <span>{t("game.chatNoir.board.canvasHint", { rows, cols })}</span>
         <div className="flex items-center gap-1.5">
           <span className="font-mono text-[11px] text-ink-muted">
             {Math.round(camera.zoom * 100)}%
           </span>
           <Button
             variant="secondary"
-            aria-label="Zoom out"
+            aria-label={t("game.chatNoir.board.zoomOut")}
             className="min-h-9 min-w-9 px-2.5 py-1 text-xs sm:min-h-0 sm:min-w-0"
             onClick={() => zoomAt(0.8, viewport.width / 2, viewport.height / 2)}
           >
@@ -414,7 +414,7 @@ export function HexBoardCanvas({
           </Button>
           <Button
             variant="secondary"
-            aria-label="Zoom in"
+            aria-label={t("game.chatNoir.board.zoomIn")}
             className="min-h-9 min-w-9 px-2.5 py-1 text-xs sm:min-h-0 sm:min-w-0"
             onClick={() => zoomAt(1.25, viewport.width / 2, viewport.height / 2)}
           >
@@ -425,14 +425,14 @@ export function HexBoardCanvas({
             className="min-h-9 px-2.5 py-1 text-xs sm:min-h-0"
             onClick={fitBoard}
           >
-            Fit
+            {t("game.chatNoir.board.fit")}
           </Button>
           <Button
             variant="secondary"
             className="min-h-9 px-2.5 py-1 text-xs sm:min-h-0"
             onClick={() => centerOnCat()}
           >
-            Center Cat
+            {t("game.chatNoir.board.centerCat")}
           </Button>
         </div>
       </div>
@@ -441,7 +441,11 @@ export function HexBoardCanvas({
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`Chat Noir ${rows} by ${cols} interactive canvas board`}
+          aria-label={t("game.chatNoir.board.canvasAriaLabel", {
+            title: t("game.chatNoir.meta.title"),
+            rows,
+            cols,
+          })}
           style={{ height: viewport.height }}
           className="block w-full cursor-grab touch-none active:cursor-grabbing"
           onPointerLeave={() => setHoveredIdx(null)}

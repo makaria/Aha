@@ -1,5 +1,8 @@
+import type { Translate } from "@/i18n/catalog.types";
+import { getEnglishTranslator } from "@/i18n/translate";
 import { buildSearchUrl } from "@/lib/searchParams";
 import type { ChatNoirSearch } from "../search";
+import { AI_STRATEGIES } from "./ai/strategies";
 import { clampGridSize, createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
 import { toIndex } from "./hex";
 import type { ChatNoirState } from "./types";
@@ -119,36 +122,56 @@ export function hasSearchParams(search: ChatNoirSearch): boolean {
   );
 }
 
-function formatOutcome(state: ChatNoirState): string {
+function formatOutcome(state: ChatNoirState, translate: Translate): string {
   if (state.status === "win") {
-    return `Trapped Neko in ${state.cursor} moves`;
+    return translate.t("game.chatNoir.share.outcome.win", { moves: state.cursor });
   }
   if (state.status === "lose") {
-    return `Neko ran free in ${state.cursor} moves`;
+    return translate.t("game.chatNoir.share.outcome.lose", { moves: state.cursor });
   }
   if (state.cursor === 0) {
-    return "New Game";
+    return translate.t("game.chatNoir.share.outcome.newGame");
   }
-  return `In progress · Move ${state.cursor}`;
+  return translate.t("game.chatNoir.share.outcome.inProgress", { move: state.cursor });
 }
 
-export function formatChatNoirShareMeta(state: ChatNoirState): {
+export function formatChatNoirShareMeta(
+  state: ChatNoirState,
+  translate: Translate = getEnglishTranslator(),
+): {
   title: string;
   description: string;
 } {
-  const diffLabel = state.difficulty[0].toUpperCase() + state.difficulty.slice(1);
-  const gridLabel = `${state.rows}×${state.cols}`;
-  const outcome = formatOutcome(state);
+  const title = translate.t("game.chatNoir.meta.title");
+  const difficulty = translate.t(AI_STRATEGIES[state.difficulty].labelKey);
+  const grid = `${state.rows}×${state.cols}`;
+  const outcome = formatOutcome(state, translate);
 
   if (state.status === "win" || state.status === "lose") {
     return {
-      title: `${outcome} · Chat Noir (${diffLabel})`,
-      description: `Chat Noir (${diffLabel} · ${gridLabel} · #${state.seed}) — ${outcome}.`,
+      title: translate.t("game.chatNoir.share.meta.finishedTitle", {
+        outcome,
+        title,
+        difficulty,
+      }),
+      description: translate.t("game.chatNoir.share.meta.finishedDescription", {
+        title,
+        difficulty,
+        grid,
+        seed: state.seed,
+        outcome,
+      }),
     };
   }
   return {
-    title: `Chat Noir (${diffLabel} · ${outcome})`,
-    description: `Chat Noir (${diffLabel} · ${gridLabel} · ${outcome} · #${state.seed}) — Trap the black cat before it reaches the edge.`,
+    title: translate.t("game.chatNoir.share.meta.playingTitle", { title, difficulty, outcome }),
+    description: translate.t("game.chatNoir.share.meta.playingDescription", {
+      title,
+      difficulty,
+      grid,
+      outcome,
+      seed: state.seed,
+    }),
   };
 }
 
@@ -187,9 +210,22 @@ export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string)
   );
 }
 
-export function formatShareSummary(state: ChatNoirState, shareUrl: string): string {
-  const diffLabel = state.difficulty[0].toUpperCase() + state.difficulty.slice(1);
-  const gridLabel = `${state.rows}x${state.cols}`;
+export function formatShareSummary(
+  state: ChatNoirState,
+  shareUrl: string,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const title = translate.t("game.chatNoir.meta.title");
+  const difficulty = translate.t(AI_STRATEGIES[state.difficulty].labelKey);
+  const grid = `${state.rows}x${state.cols}`;
   const miniGrid = buildMiniEmojiGrid(state);
-  return `Chat Noir (${diffLabel} · ${gridLabel} · #${state.seed})\n${formatOutcome(state)}\n${miniGrid}\n${shareUrl}`;
+  return translate.t("game.chatNoir.share.summary", {
+    title,
+    difficulty,
+    grid,
+    seed: state.seed,
+    outcome: formatOutcome(state, translate),
+    miniGrid,
+    url: shareUrl,
+  });
 }

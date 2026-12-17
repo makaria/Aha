@@ -4,6 +4,8 @@ import type { ShareMode } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
+import { useGameCopy } from "@/i18n/gameCopy";
+import { useMessage, useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import "./chat-noir.css";
 import { shouldUseCanvas } from "./components/board/boardModel";
@@ -14,6 +16,7 @@ import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { CatMindPanel, type MindPhase } from "./components/panels/CatMindPanel";
 import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
+import { gameConfig } from "./game.config";
 import {
   AI_STRATEGIES,
   buildChatNoirShareUrl,
@@ -45,6 +48,8 @@ export function ChatNoirView({
   urlAdapter = NOOP_URL_ADAPTER,
   standalone = false,
 }: ChatNoirViewProps) {
+  const t = useT();
+  const gameCopy = useGameCopy(gameConfig);
   const isMobile = useMediaQuery("(max-width: 640px)");
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [mindPhase, setMindPhase] = useState<MindPhase>(1);
@@ -78,7 +83,7 @@ export function ChatNoirView({
     },
     { enabled: config.keyboardShortcuts !== false },
   );
-  const shareMeta = useMemo(() => formatChatNoirShareMeta(state), [state]);
+  const shareMeta = useMemo(() => formatChatNoirShareMeta(state, t), [state, t]);
   useShareMeta(shareMeta);
   const useCanvas = shouldUseCanvas(state.rows, state.cols, isMobile);
 
@@ -86,53 +91,63 @@ export function ChatNoirView({
     (mode: ShareMode) => {
       const href = typeof window !== "undefined" ? window.location.href : "";
       const url = buildChatNoirShareUrl(state, href);
-      return mode === "link" ? url : formatShareSummary(state, url);
+      return mode === "link" ? url : formatShareSummary(state, url, t);
     },
-    [state],
+    [state, t],
   );
   const getShareSummary = useCallback(() => getShareText("summary"), [getShareText]);
 
-  const difficultyLabel = AI_STRATEGIES[state.difficulty].label;
+  const strategy = AI_STRATEGIES[state.difficulty];
+  const difficultyLabel = t(strategy.labelKey);
+  const algorithmName = t(strategy.algorithmNameKey);
   const distText = Number.isFinite(catDist) ? String(catDist) : "∞";
   const statusBadge =
     state.status === "win"
       ? {
-          text: `Trapped in ${state.cursor}m`,
-          shortText: `Win · ${state.cursor}m`,
+          text: t("game.chatNoir.status.win", { moves: state.cursor }),
+          shortText: t("game.chatNoir.status.winShort", { moves: state.cursor }),
           tone: "bg-brand-soft text-brand-ink border-brand-line",
         }
       : state.status === "lose"
         ? {
-            text: "Neko escaped!",
-            shortText: "Escaped",
+            text: t("game.chatNoir.status.lose"),
+            shortText: t("game.chatNoir.status.loseShort"),
             tone: "bg-warn-soft text-warn-ink border-warn-line",
           }
         : {
-            text: `Moves: ${state.cursor} · Dist: ${distText}`,
-            shortText: `${state.cursor}m · d=${distText}`,
+            text: t("game.chatNoir.status.playing", { moves: state.cursor, dist: distText }),
+            shortText: t("game.chatNoir.status.playingShort", {
+              moves: state.cursor,
+              dist: distText,
+            }),
             tone: "bg-subtle text-ink-secondary border-line",
           };
 
   const isWin = state.status === "win";
+  const announcementMessage =
+    typeof session.announcement === "string" ? null : session.announcement;
+  const formattedAnnouncement = useMessage(announcementMessage);
+  const liveAnnouncement =
+    typeof session.announcement === "string" ? session.announcement : formattedAnnouncement;
 
   return (
     <GamePageFrame
       dataGame="chat-noir"
       uiPrefs={config}
-      seedLabel={`#${state.seed}${session.isDaily ? " · Daily" : ""}`}
+      seedLabel={`#${state.seed}${session.isDaily ? t("game.chatNoir.status.dailySuffix") : ""}`}
       storageAvailable={session.storageAvailable}
       historyCount={session.history.length}
       getShareSummary={getShareSummary}
-      liveAnnouncement={session.announcement}
+      liveAnnouncement={liveAnnouncement}
       topBar={{
-        title: "Chat Noir",
+        title: gameCopy.title,
         standalone,
         isDaily: session.isDaily,
         dailyTitle: session.isDaily
-          ? "Playing today's Daily Challenge (click to restart)"
-          : "Play today's shared Daily Challenge",
+          ? t("game.chatNoir.topBar.dailyActive")
+          : t("game.chatNoir.topBar.dailyIdle"),
         onStartDaily: session.startDaily,
-        newGameTitle: "Start a new random board (Shortcut: R)",
+        newGameTitle: t("game.chatNoir.topBar.newGameTitle"),
         onNewGame: handleNewGame,
         badges: (
           <>
@@ -141,7 +156,10 @@ export function ChatNoirView({
                 "inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold",
                 DIFFICULTY_BADGE_TONE[state.difficulty],
               )}
-              title={`Difficulty: ${difficultyLabel} (${AI_STRATEGIES[state.difficulty].algorithmName})`}
+              title={t("game.chatNoir.topBar.difficultyTitle", {
+                difficulty: difficultyLabel,
+                algorithm: algorithmName,
+              })}
             >
               {difficultyLabel}
             </span>
@@ -158,9 +176,9 @@ export function ChatNoirView({
         ),
       }}
       guide={{
-        title: "How to Play & Algorithms",
-        ariaLabel: "How to play and algorithm guide",
-        tooltip: "Strategy & Algorithm Guide",
+        title: t("game.chatNoir.guide.title"),
+        ariaLabel: t("game.chatNoir.guide.ariaLabel"),
+        tooltip: t("game.chatNoir.guide.tooltip"),
         render: () => <GuideDialog />,
       }}
       board={
@@ -184,19 +202,22 @@ export function ChatNoirView({
         placement: state.cat.y > state.rows / 2 ? "top" : "bottom",
         dismissKey: `${state.seed}:${state.cursor}:${state.status}`,
         title: isWin
-          ? `Poor Neko! Trapped in ${state.cursor} moves`
-          : "Neko escaped! Free at last!",
+          ? t("game.chatNoir.banner.winTitle", { moves: state.cursor })
+          : t("game.chatNoir.banner.loseTitle"),
         subtitle: isWin
-          ? "Every escape route on the board is sealed."
-          : `Neko bounded off the edge after ${state.cursor} moves.`,
+          ? t("game.chatNoir.banner.winSubtitle")
+          : t("game.chatNoir.banner.loseSubtitle", { moves: state.cursor }),
         announcement: isWin
-          ? `Poor Neko! Trapped in ${state.cursor} moves.`
-          : `Neko escaped after ${state.cursor} moves.`,
+          ? t("game.chatNoir.announce.bannerWin", { moves: state.cursor })
+          : t("game.chatNoir.announce.bannerLose", { moves: state.cursor }),
         getSharePayload: getShareSummary,
         secondaryAction: !isWin
-          ? { label: "Retry", onClick: () => session.startNewGame({ seed: state.seed }) }
+          ? {
+              label: t("game.chatNoir.banner.retry"),
+              onClick: () => session.startNewGame({ seed: state.seed }),
+            }
           : undefined,
-        primaryAction: { label: "New Game", onClick: handleNewGame },
+        primaryAction: { label: t("app.topBar.newGame"), onClick: handleNewGame },
       }}
       actionBar={
         <ActionBar

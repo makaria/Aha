@@ -31,12 +31,26 @@ export interface StrategyContext {
   prevCatIdx?: number;
 }
 
+type AiStrategyCopyKey =
+  | "game.chatNoir.ai.easy.label"
+  | "game.chatNoir.ai.easy.algorithmName"
+  | "game.chatNoir.ai.easy.summary"
+  | "game.chatNoir.ai.easy.howItWorks"
+  | "game.chatNoir.ai.normal.label"
+  | "game.chatNoir.ai.normal.algorithmName"
+  | "game.chatNoir.ai.normal.summary"
+  | "game.chatNoir.ai.normal.howItWorks"
+  | "game.chatNoir.ai.hard.label"
+  | "game.chatNoir.ai.hard.algorithmName"
+  | "game.chatNoir.ai.hard.summary"
+  | "game.chatNoir.ai.hard.howItWorks";
+
 export interface CatStrategy {
   id: Difficulty;
-  label: string;
-  algorithmName: string;
-  summary: string;
-  howItWorks: string;
+  labelKey: AiStrategyCopyKey;
+  algorithmNameKey: AiStrategyCopyKey;
+  summaryKey: AiStrategyCopyKey;
+  howItWorksKey: AiStrategyCopyKey;
   chooseMove: (ctx: StrategyContext) => number;
 }
 
@@ -292,29 +306,26 @@ export function evaluateCatMove(
 export const AI_STRATEGIES: Record<Difficulty, CatStrategy> = {
   easy: {
     id: "easy",
-    label: "Easy",
-    algorithmName: "Greedy Shortest-Path BFS",
-    summary: "More starting walls · Blind shortest-path step",
-    howItWorks:
-      "Runs BFS from the border and picks any neighbor with the shortest distance, ignoring bottlenecks or your next block.",
+    labelKey: "game.chatNoir.ai.easy.label",
+    algorithmNameKey: "game.chatNoir.ai.easy.algorithmName",
+    summaryKey: "game.chatNoir.ai.easy.summary",
+    howItWorksKey: "game.chatNoir.ai.easy.howItWorks",
     chooseMove: chooseGreedyBfsMove,
   },
   normal: {
     id: "normal",
-    label: "Normal",
-    algorithmName: "Multi-Source BFS + Route Counting",
-    summary: "Balanced walls · Prefers open multi-exit directions",
-    howItWorks:
-      "Counts distinct shortest escape routes on the BFS DAG and steers toward open areas with the most exits instead of narrow corridors.",
+    labelKey: "game.chatNoir.ai.normal.label",
+    algorithmNameKey: "game.chatNoir.ai.normal.algorithmName",
+    summaryKey: "game.chatNoir.ai.normal.summary",
+    howItWorksKey: "game.chatNoir.ai.normal.howItWorks",
     chooseMove: chooseRouteCountMove,
   },
   hard: {
     id: "hard",
-    label: "Hard",
-    algorithmName: "2-Ply Minimax + Alpha-Beta Pruning",
-    summary: "Fewer starting walls · Anticipates your best block",
-    howItWorks:
-      "Simulates your strongest counter-block on each candidate step and picks the move that maximizes escape resilience against optimal defense.",
+    labelKey: "game.chatNoir.ai.hard.label",
+    algorithmNameKey: "game.chatNoir.ai.hard.algorithmName",
+    summaryKey: "game.chatNoir.ai.hard.summary",
+    howItWorksKey: "game.chatNoir.ai.hard.howItWorks",
     chooseMove: chooseMinimaxMove,
   },
 };
