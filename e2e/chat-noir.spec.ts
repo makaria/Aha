@@ -99,21 +99,21 @@ test.describe("Chat Noir E2E smoke", () => {
       .getByRole("group", { name: "Difficulty" })
       .getByRole("button", { name: "Hard" })
       .click();
-    await expect(page).toHaveURL(/[?&]d=hard/);
-    await expect(page.getByText("Two-Step Lookahead")).toBeVisible();
+    await expect(page).toHaveURL(/[?&]d=h/);
+    await expect(page.getByText("Apex Cat")).toBeVisible();
     await page.getByRole("button", { name: "9×9" }).click();
-    await expect(page.getByText("5 walls")).toBeVisible();
+    await expect(page.getByText("8+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "11×11" }).click();
-    await expect(page.getByText("8 walls")).toBeVisible();
+    await expect(page.getByText("9+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "13×13" }).click();
-    await expect(page.getByText("11 walls")).toBeVisible();
+    await expect(page.getByText("10+ walls")).toBeVisible({ timeout: 15000 });
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(169);
 
     // Switch to 25x25 via Custom board size -> Canvas renderer
     await page.getByRole("button", { name: "Custom", exact: true }).click();
     await page.getByLabel("Size", { exact: true }).fill("25");
     await page.getByRole("button", { name: "Apply" }).click();
-    const canvas = page.locator("canvas");
+    const canvas = page.locator('canvas[aria-label*="interactive canvas board"]');
     await expect(canvas).toBeVisible();
     const box = await canvas.boundingBox();
     expect(box && box.width > 200 && box.height > 200).toBe(true);
@@ -122,6 +122,10 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: "11×11" }).click();
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
     await expect(page.getByLabel("Size", { exact: true })).toHaveCount(0);
+    // Hard generation runs in a worker; wait for the generated walls to commit before hinting.
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label*="blocked wall"]').first(),
+    ).toBeVisible({ timeout: 15000 });
 
     // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();
@@ -241,7 +245,7 @@ test.describe("Chat Noir E2E smoke", () => {
       { width: 768, height: 1024, seed: 12346 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto(`Chat-Noir?s=${vp.seed}&d=normal&r=11&c=11`);
+      await page.goto(`Chat-Noir?r=11&d=n&s=${vp.seed}`);
       await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
 
       // ReplayBar is hidden by default; enable it on first viewport to test zero-jump 0/0 -> 2/2 scrubbing
@@ -303,7 +307,7 @@ test.describe("Chat Noir E2E smoke", () => {
   test("shows touch placement tip only on long press, not on quick tap", async ({ page }) => {
     const errors = trackRuntimeErrors(page);
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
+    await page.goto("Chat-Noir?r=11&d=n&s=12345");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
 
     const openCells = page.locator('svg [role="gridcell"][aria-label*=", open,"]');
@@ -385,9 +389,9 @@ test.describe("Chat Noir E2E smoke", () => {
     });
     const page = await context.newPage();
     const errors = trackRuntimeErrors(page);
-    await page.goto("Chat-Noir?s=12345&d=normal&r=25&c=25");
+    await page.goto("Chat-Noir?r=25&d=n&s=12345");
 
-    const canvas = page.locator("canvas");
+    const canvas = page.locator('canvas[aria-label*="interactive canvas board"]');
     await expect(canvas).toBeVisible();
     // Wait for initial camera framing to settle before snapshotting the zoom label.
     await page.waitForTimeout(250);
@@ -407,7 +411,7 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect
       .poll(async () =>
         page.evaluate(() => {
-          const c = document.querySelector("canvas");
+          const c = document.querySelector('canvas[aria-label*="interactive canvas board"]');
           if (!c) return -1;
           const r = c.getBoundingClientRect();
           return Math.abs(c.width - Math.round(r.width * window.devicePixelRatio));
@@ -457,7 +461,7 @@ test.describe("Chat Noir E2E smoke", () => {
       });
     });
 
-    await page.goto("Chat-Noir?r=7&c=7&s=1");
+    await page.goto("Chat-Noir?r=7&s=1");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
 
     // ActionBar Share uses navigator.share directly (not the copy popover menu) and keeps label

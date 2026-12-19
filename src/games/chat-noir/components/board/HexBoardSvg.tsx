@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from "
 import type { Translate } from "@/i18n/catalog.types";
 import { useT } from "@/i18n/react";
 import {
-  SQRT3,
   hexBoardSize,
   hexPolygonPoints,
   hexToPixel,
@@ -18,17 +17,12 @@ import {
 } from "../../engine";
 import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import { getHeatmapMaxDist, resolveCellStyle } from "./boardModel";
+import { createSvgCellCenterResolver, useBoardGeometry } from "./boardGeometry";
 import type { ChatNoirFocusRequest } from "./HexBoard";
-import {
-  escapeDirFor,
-  hopDirFromDelta,
-  isLeftward,
-  type GridPitch,
-  type HopDir,
-} from "./catAnimation";
-import { CatMindOverlay } from "./CatMindOverlay";
 import type { MindPhase } from "../panels/CatMindPanel";
-import { CatSprite, type CatHop } from "./CatSprite";
+import { CatMindOverlay } from "../cat/CatMindOverlay";
+import { CatSprite } from "../cat/CatSprite";
+import { useCatMotion } from "../cat/useCatMotion";
 
 export interface HexBoardSvgProps {
   state: ChatNoirState;
@@ -46,6 +40,9 @@ export interface HexBoardSvgProps {
   onCellHover?: (x: number, y: number) => void;
   onCellLeave?: () => void;
   focusRequest?: ChatNoirFocusRequest | null;
+  catRevealKey?: number;
+  hideCat?: boolean;
+  wallsSnapKey?: number;
 }
 
 type AlgoTagKey =
@@ -128,7 +125,11 @@ export function HexBoardSvg({
   onCellHover,
   onCellLeave,
   focusRequest,
+  catRevealKey = 0,
+  hideCat = false,
+  wallsSnapKey = 1,
 }: HexBoardSvgProps) {
+  const boardGeometry = useBoardGeometry();
   const t = useT();
   const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
   const radius = getHexRadius(cols);
@@ -174,62 +175,20 @@ export function HexBoardSvg({
     };
   }, []);
 
+  useEffect(() => {
+    if (!boardGeometry) return;
+    return boardGeometry.setCellCenterResolver(
+      createSvgCellCenterResolver({ getSvg: () => svgRef.current, radius, gap }),
+    );
+  }, [boardGeometry, radius, gap]);
+
   const catIdx = toIndex(cat.x, cat.y, cols);
   const catPx = useMemo(() => hexToPixel(cat.x, cat.y, radius, gap), [cat.x, cat.y, radius]);
   const lastEntry = cursor > 0 ? history[cursor - 1] : undefined;
   const lastBlockedIdx = lastEntry ? lastEntry.blockedCell : -1;
   const maxDist = getHeatmapMaxDist(rows, cols);
 
-  const pitch: GridPitch = useMemo(
-    () => ({ col: SQRT3 * radius + gap, row: 1.5 * radius + gap * (SQRT3 / 2) }),
-    [radius],
-  );
-
-  const { lastHopDir, facingLeft } = useMemo(() => {
-    let dir: HopDir | null = null;
-    for (let i = Math.min(cursor, history.length) - 1; i >= 0; i--) {
-      const entry = history[i];
-      if (entry?.catAfter) {
-        const prevPx = hexToPixel(entry.catBefore.x, entry.catBefore.y, radius, gap);
-        const nextPx = hexToPixel(entry.catAfter.x, entry.catAfter.y, radius, gap);
-        dir = hopDirFromDelta(nextPx.cx - prevPx.cx, nextPx.cy - prevPx.cy);
-        break;
-      }
-    }
-    return {
-      lastHopDir: dir,
-      facingLeft: dir ? isLeftward(dir) : true,
-    };
-  }, [cursor, history, radius]);
-
-  const escapeDir = useMemo(
-    () => escapeDirFor(cat, rows, cols, lastHopDir, facingLeft),
-    [cat, rows, cols, lastHopDir, facingLeft],
-  );
-
-  const boardKey = `${state.seed}:${difficulty}:${rows}x${cols}`;
-  const [moveTrack, setMoveTrack] = useState<{
-    boardKey: string;
-    cursor: number;
-    hop: CatHop | null;
-  }>(() => ({ boardKey, cursor, hop: null }));
-
-  let activeHop = moveTrack.boardKey === boardKey ? moveTrack.hop : null;
-  if (moveTrack.boardKey !== boardKey || moveTrack.cursor !== cursor) {
-    let nextHop: CatHop | null = null;
-    if (moveTrack.boardKey === boardKey && cursor === moveTrack.cursor + 1 && lastEntry?.catAfter) {
-      const fromPx = hexToPixel(lastEntry.catBefore.x, lastEntry.catBefore.y, radius, gap);
-      const toPx = hexToPixel(lastEntry.catAfter.x, lastEntry.catAfter.y, radius, gap);
-      nextHop = {
-        key: `${boardKey}-${cursor}-${lastEntry.blockedCell}`,
-        dir: hopDirFromDelta(toPx.cx - fromPx.cx, toPx.cy - fromPx.cy),
-        fromCx: fromPx.cx,
-        fromCy: fromPx.cy,
-      };
-    }
-    activeHop = nextHop;
-    setMoveTrack({ boardKey, cursor, hop: nextHop });
-  }
+  const { pitch, facingLeft, escapeDir, activeHop } = useCatMotion(state, radius, gap);
 
   const resolveTouchHex = (e: PointerEvent<SVGSVGElement>): HexCoord | null => {
     const svg = svgRef.current;
@@ -502,7 +461,7 @@ export function HexBoardSvg({
 
               return (
                 <g
-                  key={idx}
+                  key={`${idx}-${wallsSnapKey}`}
                   data-cell-idx={idx}
                   role="gridcell"
                   aria-colindex={x + 1}
@@ -636,16 +595,20 @@ export function HexBoardSvg({
           </g>
         )}
 
-        <CatSprite
-          cx={catPx.cx}
-          cy={catPx.cy}
-          pitch={pitch}
-          uiScale={radius / 22}
-          status={status}
-          facingLeft={facingLeft}
-          hop={activeHop}
-          escapeDir={escapeDir}
-        />
+        {!hideCat && (
+          <g key={catRevealKey} className={catRevealKey > 0 ? "animate-cat-reveal" : undefined}>
+            <CatSprite
+              cx={catPx.cx}
+              cy={catPx.cy}
+              pitch={pitch}
+              uiScale={radius / 22}
+              status={status}
+              facingLeft={facingLeft}
+              hop={activeHop}
+              escapeDir={escapeDir}
+            />
+          </g>
+        )}
       </svg>
     </div>
   );

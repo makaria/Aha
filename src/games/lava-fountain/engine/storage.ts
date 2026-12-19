@@ -16,7 +16,7 @@ import {
   parseWithDefault,
 } from "@/lib/parse";
 import { reportRestoreIssue } from "@/lib/restoreNotice";
-import { encodeBoardHex } from "./serialization";
+import { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
 import type {
   GameMode,
   GridPreset,
@@ -49,8 +49,10 @@ export interface LavaFountainHistoryPayload {
   dailyDate: string | null;
   campaignId: string | null;
   moves: number;
-  moveIndices?: number[];
-  boardHex?: string;
+  /** Bit-packed Base64url initial board snapshot (1 bit/cell). */
+  board: string;
+  /** Bit-packed Base64url ordered move cell indices. */
+  mv: string;
   parMoves: number | null;
   elapsedMs: number;
   won: boolean;
@@ -133,24 +135,28 @@ export function parseLavaFountainHistoryPayload(raw: unknown): LavaFountainHisto
   const rows = parseIntegerInRange(source.rows, 2, 16, "history.rows");
   const cols = parseIntegerInRange(source.cols, 2, 16, "history.cols");
   const cells = rows * cols;
-  const moveIndices = parseOptional(
-    source.moveIndices,
-    (v, p) => {
-      const list = parseArray(v, (item, ip) => parseIntegerInRange(item, 0, cells - 1, ip), p);
-      if (list.length > cells * 2) throw new Error("too many move indices");
-      return list;
-    },
-    "history.moveIndices",
-  );
-  const boardHex = parseOptional(
-    source.boardHex,
-    (v, p) => {
-      const hex = parseString(v, p);
-      if (!/^[0-9a-fA-F]+$/.test(hex)) throw new Error("expected hex string");
-      return hex;
-    },
-    "history.boardHex",
-  );
+  const board = parseNonEmptyString(source.board, "history.board");
+  if (!decodeBoardBits(board, cells)) {
+    throw new Error("invalid board snapshot");
+  }
+  const mv =
+    parseOptional(
+      source.mv,
+      (v, p) => {
+        const encoded = parseString(v, p);
+        if (encoded.length > 0 && !decodeMoveIndices(encoded, cells)) {
+          throw new Error("invalid move encoding");
+        }
+        return encoded;
+      },
+      "history.mv",
+    ) ?? "";
+  const decodedMoves = mv ? decodeMoveIndices(mv, cells) : [];
+  if (!decodedMoves) throw new Error("invalid move encoding");
+  const moveCount = parseNonNegInt(source.moves, "history.moves");
+  if (moveCount !== decodedMoves.length) {
+    throw new Error("history.moves does not match move encoding");
+  }
   const parMoves =
     source.parMoves === null ? null : parseNonNegInt(source.parMoves, "history.parMoves");
   return {
@@ -163,9 +169,9 @@ export function parseLavaFountainHistoryPayload(raw: unknown): LavaFountainHisto
     seed: parseNonNegInt(source.seed, "history.seed"),
     dailyDate: parseNullableString(source.dailyDate, "history.dailyDate"),
     campaignId: parseNullableString(source.campaignId, "history.campaignId"),
-    moves: parseNonNegInt(source.moves, "history.moves"),
-    ...(moveIndices !== undefined ? { moveIndices } : {}),
-    ...(boardHex !== undefined ? { boardHex } : {}),
+    moves: moveCount,
+    board,
+    mv,
     parMoves,
     elapsedMs: parseFiniteNumber(source.elapsedMs, "history.elapsedMs"),
     won: parseBoolean(source.won, "history.won"),
@@ -196,11 +202,11 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
       dailyDate: state.dailyDate,
       campaignId: state.campaignId,
       moves: state.cursor,
-      moveIndices: state.moves.slice(0, state.cursor).map((m) => m.index),
-      boardHex:
-        state.mode === "random" && state.seed === 0
-          ? encodeBoardHex(state.initialBoard)
-          : undefined,
+      board: encodeBoardBits(state.initialBoard),
+      mv: encodeMoveIndices(
+        state.moves.slice(0, state.cursor).map((m) => m.index),
+        state.config.rows * state.config.cols,
+      ),
       parMoves: state.parMoves,
       elapsedMs: state.elapsedMs,
       won: true,

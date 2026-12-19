@@ -42,7 +42,7 @@ export function parseLavaFountainSearchParams(
   if (typeof search.lvl === "string" && search.lvl.length > 0) {
     result.lvl = search.lvl;
   }
-  if (typeof search.b === "string" && /^[0-9a-fA-F]+$/.test(search.b)) {
+  if (typeof search.b === "string" && /^[A-Za-z0-9_-]+$/.test(search.b)) {
     result.b = search.b;
   }
   if (typeof search.mv === "string" && /^[A-Za-z0-9_-]+$/.test(search.mv)) {
@@ -100,7 +100,7 @@ export function parseLavaFountainSearch(raw: unknown): LavaFountainSearchParams 
     source.b,
     (v, path) => {
       const value = parseString(v, path);
-      if (!/^[0-9a-fA-F]+$/.test(value)) throw new Error("expected hex string");
+      if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("expected base64url bitboard");
       return value;
     },
     "search.b",

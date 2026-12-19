@@ -3,15 +3,14 @@ import { msg } from "@/i18n/messages";
 import { formatMessage, getEnglishTranslator } from "@/i18n/translate";
 import { findCampaignLevel } from "./campaign";
 import {
-  applyMoveIndices,
-  configFromPreset,
   createCampaignGame,
   createDailyGame,
   createForgeGame,
+  createGameFromBoardSnapshot,
   createRandomGame,
-  playFromForge,
-} from "./game";
-import { decodeBoardHex } from "./serialization";
+} from "./board";
+import { applyMoveIndices } from "./game";
+import { decodeBoardBits, decodeMoveIndices } from "./state";
 import type { LavaFountainHistoryRecord } from "./storage";
 import type { LavaFountainState, SavedForgedBoard } from "./types";
 
@@ -20,26 +19,32 @@ import type { LavaFountainState, SavedForgedBoard } from "./types";
  * rules live here so they can be tested without React.
  */
 
-/** Recreates the board a history record refers to, preserving seed/mode identity and move timeline. */
+/** Recreates the board a history record refers to from its stored board snapshot + timeline. */
 export function replayFromHistory(rec: LavaFountainHistoryRecord): LavaFountainState {
+  const config = {
+    rows: rec.rows,
+    cols: rec.cols,
+    topology: rec.topology,
+    wrap: rec.wrap,
+  };
+  const totalCells = rec.rows * rec.cols;
+  const board = rec.board ? decodeBoardBits(rec.board, totalCells) : null;
   let base: LavaFountainState;
-  if (rec.mode === "daily") {
+
+  if (rec.mode === "forge") {
+    base = createForgeGame(config, board ?? undefined);
+  } else if (board && board.some((cell) => cell === 1)) {
+    base = createGameFromBoardSnapshot(config, board, {
+      mode: rec.mode,
+      preset: rec.preset,
+      seed: rec.seed,
+      dailyDate: rec.dailyDate,
+      campaignId: rec.campaignId,
+    });
+  } else if (rec.mode === "daily") {
     base = createDailyGame(rec.dailyDate ?? undefined);
   } else if (rec.mode === "campaign" && rec.campaignId) {
     base = createCampaignGame(rec.campaignId);
-  } else if (rec.mode === "random" && rec.seed === 0 && rec.boardHex) {
-    const config = configFromPreset(rec.preset, rec.rows, rec.cols, rec.topology, rec.wrap);
-    const decoded = decodeBoardHex(rec.boardHex, config.rows * config.cols);
-    base =
-      decoded && decoded.some((cell) => cell === 1)
-        ? playFromForge(createForgeGame(config, decoded))
-        : createRandomGame({
-            preset: rec.preset,
-            customRows: rec.rows,
-            customCols: rec.cols,
-            topology: rec.topology,
-            wrap: rec.wrap,
-          });
   } else {
     base = createRandomGame({
       preset: rec.preset,
@@ -51,8 +56,10 @@ export function replayFromHistory(rec: LavaFountainHistoryRecord): LavaFountainS
     });
   }
 
-  if (rec.moveIndices && rec.moveIndices.length > 0) {
-    return applyMoveIndices(base, rec.moveIndices, { cursor: 0, elapsedMs: rec.elapsedMs });
+  const moveIndices = rec.mv ? decodeMoveIndices(rec.mv, totalCells) : [];
+  if (moveIndices === null) throw new Error("Invalid lava history move encoding");
+  if (moveIndices.length > 0) {
+    return applyMoveIndices(base, moveIndices, { cursor: 0, elapsedMs: rec.elapsedMs });
   }
   return base;
 }

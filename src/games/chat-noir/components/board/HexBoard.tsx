@@ -29,6 +29,10 @@ export interface HexBoardProps {
   onCellHover?: (x: number, y: number) => void;
   onCellLeave?: () => void;
   focusRequest?: ChatNoirFocusRequest | null;
+  catRevealKey?: number;
+  hideCat?: boolean;
+  /** Changes force-remount SVG cells so color changes skip the CSS fill transition. */
+  wallsSnapKey?: number;
 }
 
 /**
@@ -50,6 +54,9 @@ export function HexBoard({
   onCellHover,
   onCellLeave,
   focusRequest,
+  catRevealKey = 0,
+  hideCat = false,
+  wallsSnapKey = 1,
 }: HexBoardProps) {
   if (useCanvas) {
     return (
@@ -62,6 +69,8 @@ export function HexBoard({
         showHeatmap={config.showHeatmap}
         showPaths={config.showPaths}
         onCellClick={onCellClick}
+        catRevealKey={catRevealKey}
+        hideCat={hideCat}
       />
     );
   }
@@ -83,6 +92,9 @@ export function HexBoard({
       onCellHover={onCellHover}
       onCellLeave={onCellLeave}
       focusRequest={focusRequest}
+      catRevealKey={catRevealKey}
+      hideCat={hideCat}
+      wallsSnapKey={wallsSnapKey}
     />
   );
 }

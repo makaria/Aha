@@ -1,6 +1,8 @@
 import {
   clampDim,
   clampMines,
+  compute3BV,
+  computeCounts,
   detectPreset,
   forEachNeighbor,
   MAX_DIM,
@@ -199,6 +201,15 @@ function decodePresetCode(code: number): PresetId {
   }
 }
 
+function hashMines(mines: Uint8Array): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < mines.length; i++) {
+    h ^= mines[i];
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
 const encodeCache = new WeakMap<readonly number[], { key: string; code: string }>();
 
 /**
@@ -207,7 +218,7 @@ const encodeCache = new WeakMap<readonly number[], { key: string; code: string }
 export function encodeMineSweeperReplay(state: MineSweeperState): string {
   if (state.moves.length === 0 || state.moves.length > 16_383) return "";
 
-  const cacheKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}`;
+  const cacheKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}:${state.generated ? hashMines(state.mines) : -1}`;
   const cached = encodeCache.get(state.moves);
   if (cached && cached.key === cacheKey) {
     return cached.code;
@@ -234,6 +245,16 @@ export function encodeMineSweeperReplay(state: MineSweeperState): string {
     writer.write(0, 1);
     writer.write((seed >>> 16) & 0xffff, 16);
     writer.write(seed & 0xffff, 16);
+  }
+
+  // Embed the generated minefield so replay never depends on future generators.
+  if (state.generated) {
+    writer.write(1, 1);
+    for (let i = 0; i < state.mines.length; i++) {
+      writer.write(state.mines[i] === 1 ? 1 : 0, 1);
+    }
+  } else {
+    writer.write(0, 1);
   }
 
   const moveCount = state.moves.length;
@@ -369,6 +390,19 @@ export function decodeMineSweeperReplay(code: string, cursor?: number): MineSwee
     seed = ((hi << 16) | lo) >>> 0;
   }
 
+  const totalCells = rows * cols;
+  let minesSnapshot: Uint8Array | null = null;
+  const hasSnapshot = reader.read(1);
+  if (hasSnapshot === null) return null;
+  if (hasSnapshot === 1) {
+    minesSnapshot = new Uint8Array(totalCells);
+    for (let i = 0; i < totalCells; i++) {
+      const bit = reader.read(1);
+      if (bit === null) return null;
+      minesSnapshot[i] = bit;
+    }
+  }
+
   const longCountFlag = reader.read(1);
   if (longCountFlag === null) return null;
   const moveCount = reader.read(longCountFlag === 0 ? 7 : 14);
@@ -442,6 +476,17 @@ export function decodeMineSweeperReplay(code: string, cursor?: number): MineSwee
       }
     }
 
+    if (!sim.generated && move >= 0 && minesSnapshot) {
+      const counts = computeCounts(minesSnapshot, rows, cols);
+      sim = {
+        ...sim,
+        generated: true,
+        firstClickIdx: move,
+        mines: minesSnapshot,
+        counts,
+        threeBv: compute3BV(minesSnapshot, counts, rows, cols),
+      };
+    }
     moves.push(move);
     sim = applyMove(sim, move);
     lastIdx = move < 0 ? -(move + 1) : move;

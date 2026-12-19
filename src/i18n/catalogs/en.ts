@@ -168,15 +168,15 @@ export const en = {
   "game.chatNoir.ai.easy.howItWorks":
     "Measures each open hex's distance to the nearest edge and simply steps to the closest neighbor — no detours, no lookahead.",
   "game.chatNoir.ai.normal.label": "Normal",
-  "game.chatNoir.ai.normal.algorithmName": "Route Counting",
-  "game.chatNoir.ai.normal.summary": "Balanced walls · Heads for open areas with more exits",
+  "game.chatNoir.ai.normal.algorithmName": "2-Cut Positional",
+  "game.chatNoir.ai.normal.summary": "Balanced walls · Dodges bottlenecks and aims for open wedges",
   "game.chatNoir.ai.normal.howItWorks":
-    "Counts how many shortest escape routes each neighbor still has and leans toward roomy, multi-exit spaces instead of narrow corridors.",
+    "Scores every neighbor with the 2-Cut anti-block escape field, route counts, and open-wedge reachability — positional play without multi-turn search.",
   "game.chatNoir.ai.hard.label": "Hard",
-  "game.chatNoir.ai.hard.algorithmName": "Two-Step Lookahead",
-  "game.chatNoir.ai.hard.summary": "Fewer starting walls · Anticipates your best block",
+  "game.chatNoir.ai.hard.algorithmName": "Apex Cat",
+  "game.chatNoir.ai.hard.summary": "Dispersed outer walls · Witness proofs + harmonic lookahead",
   "game.chatNoir.ai.hard.howItWorks":
-    "Simulates your strongest reply before each hop and picks the move that stays hardest to trap, even against perfect defense.",
+    "Computes disjoint escape witnesses and must-play proofs, then runs harmonic-potential PVS with a Zobrist table and swindle fallback.",
 
   "game.chatNoir.announce.placedTrapped":
     "Placed wall at row {{row}} column {{col}}. Neko is trapped! You won in {{moves}} moves.",
@@ -206,6 +206,9 @@ export const en = {
   "game.chatNoir.announce.newGame.easy": "Started new easy {{rows}} by {{cols}} game.",
   "game.chatNoir.announce.newGame.normal": "Started new normal {{rows}} by {{cols}} game.",
   "game.chatNoir.announce.newGame.hard": "Started new hard {{rows}} by {{cols}} game.",
+  "game.chatNoir.generating.label": "Generating board…",
+  "game.chatNoir.generating.progress": "Generating board… {{percent}}%",
+  "game.chatNoir.generating.announce": "Generating new board.",
   "game.chatNoir.announce.startedDaily": "Started today's Daily Challenge.",
   "game.chatNoir.announce.undid": "Undid last move.",
   "game.chatNoir.announce.loadedReplay": "Loaded replay for seed #{{seed}}.",
@@ -221,19 +224,13 @@ export const en = {
   "game.chatNoir.trace.easy.step3":
     "3. Decision: Picked {{coord}} ({{dist}} steps from the edge) — ignoring route count and your next block.",
   "game.chatNoir.trace.normal.step2":
-    "2. Route counting: Scored neighbors by (shortest distance, most routes): {{summary}}.",
+    "2. 2-Cut scoring: Compared escape resistance, forks, and open wedges for neighbors: {{summary}}.",
   "game.chatNoir.trace.normal.step3":
-    "3. Decision: Picked {{coord}} ({{dist}} steps from the edge, {{routes}} shortest routes) to avoid dead ends.",
-  "game.chatNoir.trace.hard.step2.withBlock":
-    "2. Two-step lookahead: Simulated your strongest counter-block against each candidate — if Neko jumps to {{coord}}, your best block is {{blockCoord}} (leaving {{postDist}} steps).",
-  "game.chatNoir.trace.hard.step2.withBlockBeats":
-    "2. Two-step lookahead: Simulated your strongest counter-block against each candidate — if Neko jumps to {{coord}}, your best block is {{blockCoord}} (leaving {{postDist}} steps). Beats {{altCoord}}, where blocking {{altBlockCoord}} leaves {{altPostDist}} steps.",
-  "game.chatNoir.trace.hard.step2.direct":
-    "2. Two-step lookahead: Simulated your strongest counter-block against each candidate — Neko escapes directly at {{coord}}.",
-  "game.chatNoir.trace.hard.step2.directBeats":
-    "2. Two-step lookahead: Simulated your strongest counter-block against each candidate — Neko escapes directly at {{coord}}. Beats {{altCoord}}, where blocking {{altBlockCoord}} leaves {{altPostDist}} steps.",
-  "game.chatNoir.trace.hard.step3":
-    "3. Decision: Chose {{coord}} for the best worst-case escape odds.",
+    "3. Decision: Picked {{coord}} ({{dist}} steps from the edge, {{routes}} shortest routes) for the strongest 2-Cut position.",
+  "game.chatNoir.trace.hard.deep.step2":
+    "2. Apex proof: Evaluated candidates with disjoint escape witnesses, must-play proofs, and harmonic potential: {{summary}}.",
+  "game.chatNoir.trace.hard.deep.step3":
+    "3. Decision: Chose {{coord}} to maximize escape odds over the deepest forced sequence.",
 
   "game.chatNoir.share.outcome.win": "Trapped Neko in {{moves}} moves",
   "game.chatNoir.share.outcome.lose": "Neko ran free in {{moves}} moves",
@@ -371,10 +368,14 @@ export const en = {
   "game.chatNoir.settings.inspector.coords.description": "Show (x, y) coordinates on every hex.",
   "game.chatNoir.settings.canvasNote":
     "Large boards use Canvas rendering; Next-Move Preview, Cat's Mind, and Coordinates are available on smaller SVG boards.",
+  "game.chatNoir.settings.animationHeading": "Animation",
+  "game.chatNoir.settings.generationAnimation.label": "Raining Walls Animation",
+  "game.chatNoir.settings.generationAnimation.description":
+    "Animate walls raining onto the board when a new board takes a while to generate. Short generations skip the animation; when off, the board stays locked with a progress indicator.",
 
   "game.chatNoir.board.algoTag.easy": "Greedy",
-  "game.chatNoir.board.algoTag.normal": "Routes",
-  "game.chatNoir.board.algoTag.hard": "Lookahead",
+  "game.chatNoir.board.algoTag.normal": "2-Cut",
+  "game.chatNoir.board.algoTag.hard": "Deep Search",
   "game.chatNoir.board.cell.position": "Row {{row}}, Column {{col}}",
   "game.chatNoir.board.cell.distSteps": "{{dist}} steps from edge",
   "game.chatNoir.board.cell.enclosed": "enclosed",

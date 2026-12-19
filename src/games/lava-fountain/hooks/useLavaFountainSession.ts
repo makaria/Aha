@@ -326,7 +326,7 @@ export function useLavaFountainSession({
       setHintMode("off");
       setHintSolutionIndex(0);
       setForgeBaseName(null);
-      setReplayMode(Boolean(rec.moveIndices?.length));
+      setReplayMode(Boolean(rec.mv));
       commitState(replayFromHistory(rec));
     },
     [commitState],

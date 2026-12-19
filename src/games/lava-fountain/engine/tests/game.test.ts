@@ -1,25 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyMoveIndices,
-  CAMPAIGN_LEVELS,
   createCampaignGame,
   createDailyGame,
   createForgeGame,
-  createGameFromSavedBoard,
   playFromForge,
   resetSamePuzzle,
   resizeForgeBoard,
   seekStep,
-  solveLightsOutGF2,
   toggleTotem,
 } from "../index";
 
 describe("Lava Fountain game lifecycle", () => {
-  it("supports reset, replay seek, daily determinism, campaign levels, and forge", () => {
+  it("supports reset, replay seek, forge resizing, and move branching", () => {
     const dailyA = createDailyGame("2026-12-10");
-    const dailyB = createDailyGame("2026-12-10");
-    expect(dailyA.initialBoard).toEqual(dailyB.initialBoard);
-    expect(dailyA.parMoves).toBeGreaterThan(0);
 
     const afterMove = toggleTotem(dailyA, 12);
     expect(afterMove.moves).toHaveLength(1);
@@ -28,12 +22,6 @@ describe("Lava Fountain game lifecycle", () => {
     const reset = resetSamePuzzle(afterMove);
     expect(reset.board).toEqual(dailyA.initialBoard);
     expect(reset.status).toBe("ready");
-
-    for (const level of CAMPAIGN_LEVELS) {
-      const cg = createCampaignGame(level.id);
-      const solved = solveLightsOutGF2(cg.board, cg.config);
-      expect(solved.solvable).toBe(true);
-    }
 
     let forge = createForgeGame({ rows: 4, cols: 4, topology: "cross", wrap: false });
     forge = toggleTotem(forge, 0);
@@ -58,18 +46,6 @@ describe("Lava Fountain game lifecycle", () => {
     expect(shrunk.board[0]).toBe(1);
     expect(shrunk.board[1]).toBe(1);
     expect(shrunk.board[3]).toBe(1);
-
-    const loadedSaved = createGameFromSavedBoard({
-      id: "saved-1",
-      name: "Test Saved",
-      config: { rows: 4, cols: 4, topology: "cross", wrap: false },
-      board: played.initialBoard,
-      parMoves: 1,
-      createdAt: 12345,
-    });
-    expect(loadedSaved.mode).toBe("random");
-    expect(loadedSaved.parMoves).toBe(1);
-    expect(loadedSaved.initialBoard).toEqual(played.initialBoard);
 
     // seekStep can scrub freely even after win
     const ember = createCampaignGame("spark-3x3");

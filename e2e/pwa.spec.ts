@@ -66,7 +66,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Aha!" })).toBeVisible();
 
     // Chat Noir (never visited online in this context) loads & plays offline with query params
-    await page.goto("Chat-Noir?s=12345&d=normal&r=11&c=11");
+    await page.goto("Chat-Noir?r=11&d=n&s=12345");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
     const firstOpen = page.locator('svg [role="gridcell"][aria-label*=", open,"]').first();
     const coordPrefix = (await firstOpen.getAttribute("aria-label"))!.split(", open,")[0];
@@ -108,7 +108,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     await waitForServiceWorkerReady(page);
     await context.setOffline(true);
 
-    for (const target of ["Chat-Noir", "Chat-Noir/", "Chat-Noir?s=999&d=normal&r=11&c=11"]) {
+    for (const target of ["Chat-Noir", "Chat-Noir/", "Chat-Noir?r=11&d=n&s=999"]) {
       await page.goto(target);
       await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
     }

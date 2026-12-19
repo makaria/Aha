@@ -21,12 +21,8 @@ export interface CatMindOverlayProps {
 }
 
 function formatCandidateBadge(cand: CandidateEval, difficulty: Difficulty): string {
-  if (difficulty === "normal") {
+  if (difficulty !== "easy") {
     return `d${cand.dist}·${cand.routes}r`;
-  }
-  if (difficulty === "hard" && cand.postBlockDist !== undefined) {
-    const post = Number.isFinite(cand.postBlockDist) ? String(cand.postBlockDist) : "∞";
-    return `d${cand.dist}→${post}`;
   }
   return `d${cand.dist}`;
 }

@@ -165,15 +165,15 @@ export const zhCN = {
   "game.chatNoir.ai.easy.howItWorks":
     "从棋盘边缘向内计算距离，每次随便挑一个离边缘最近的方向走；既不会避开死路，也不会预判你的下一堵墙。",
   "game.chatNoir.ai.normal.label": "普通",
-  "game.chatNoir.ai.normal.algorithmName": "多路径计数",
-  "game.chatNoir.ai.normal.summary": "初始墙适中 · 偏爱出口多的开阔方向",
+  "game.chatNoir.ai.normal.algorithmName": "2-Cut 位置判断",
+  "game.chatNoir.ai.normal.summary": "初始墙适中 · 避开瓶颈并抢占开阔扇区",
   "game.chatNoir.ai.normal.howItWorks":
-    "会数一数每个方向还剩几条最短逃跑路线，更喜欢往出口多、空间大的地方走，而不是钻进狭窄死路。",
+    "用 2-Cut 抗封堵逃生势场、路径数量和开阔扇区可达性给每个相邻格打分 —— 不做多步推演的位置型走法。",
   "game.chatNoir.ai.hard.label": "困难",
-  "game.chatNoir.ai.hard.algorithmName": "两步预判",
-  "game.chatNoir.ai.hard.summary": "初始墙更少 · 会预判你的最佳堵截",
+  "game.chatNoir.ai.hard.algorithmName": "Apex Cat",
+  "game.chatNoir.ai.hard.summary": "外圈分散墙 · 见证证明与调和势场前瞻",
   "game.chatNoir.ai.hard.howItWorks":
-    "每走一步前，都会先模拟你最可能怎么堵它，再挑一条即使被你最优应对、也最难被困住的路线。",
+    "先计算互不相交的逃生见证并做必挡证明搜索，再用调和势场驱动 PVS 推演，绝境时切换缠斗模式。",
 
   "game.chatNoir.announce.placedTrapped":
     "已在第 {{row}} 行第 {{col}} 列放置墙。黑猫被困住了！你用了 {{moves}} 步获胜。",
@@ -203,6 +203,9 @@ export const zhCN = {
   "game.chatNoir.announce.newGame.easy": "已开始新的简单模式（{{rows}}×{{cols}}）。",
   "game.chatNoir.announce.newGame.normal": "已开始新的普通模式（{{rows}}×{{cols}}）。",
   "game.chatNoir.announce.newGame.hard": "已开始新的困难模式（{{rows}}×{{cols}}）。",
+  "game.chatNoir.generating.label": "正在生成棋盘…",
+  "game.chatNoir.generating.progress": "正在生成棋盘… {{percent}}%",
+  "game.chatNoir.generating.announce": "正在生成新棋盘。",
   "game.chatNoir.announce.startedDaily": "已开始今天的每日挑战。",
   "game.chatNoir.announce.undid": "已撤销上一步。",
   "game.chatNoir.announce.loadedReplay": "已载入种子 #{{seed}} 的回放。",
@@ -217,18 +220,13 @@ export const zhCN = {
   "game.chatNoir.trace.easy.step3":
     "3. 决定：选择 {{coord}}（距出口 {{dist}} 步）— 没考虑还剩几条路，也没防你的下一堵墙。",
   "game.chatNoir.trace.normal.step2":
-    "2. 路径计数：按（最短距离，最多路线）给相邻格打分：{{summary}}。",
+    "2. 2-Cut 评分：比较各相邻格的抗封堵能力、双叉与开阔扇区：{{summary}}。",
   "game.chatNoir.trace.normal.step3":
-    "3. 决定：选择 {{coord}}（距出口 {{dist}} 步，有 {{routes}} 条最短路线），尽量避开死胡同。",
-  "game.chatNoir.trace.hard.step2.withBlock":
-    "2. 两步预判：对每个候选位置，都模拟了你的最佳堵截 — 如果黑猫跳到 {{coord}}，你最有效的堵截是 {{blockCoord}}（堵完还剩 {{postDist}} 步）。",
-  "game.chatNoir.trace.hard.step2.withBlockBeats":
-    "2. 两步预判：对每个候选位置，都模拟了你的最佳堵截 — 如果黑猫跳到 {{coord}}，你最有效的堵截是 {{blockCoord}}（堵完还剩 {{postDist}} 步）。这比 {{altCoord}} 更好：堵住 {{altBlockCoord}} 后还剩 {{altPostDist}} 步。",
-  "game.chatNoir.trace.hard.step2.direct":
-    "2. 两步预判：对每个候选位置，都模拟了你的最佳堵截 — 如果黑猫跳到 {{coord}}，它可以直接逃脱。",
-  "game.chatNoir.trace.hard.step2.directBeats":
-    "2. 两步预判：对每个候选位置，都模拟了你的最佳堵截 — 如果黑猫跳到 {{coord}}，它可以直接逃脱。这比 {{altCoord}} 更好：堵住 {{altBlockCoord}} 后还剩 {{altPostDist}} 步。",
-  "game.chatNoir.trace.hard.step3": "3. 决定：选择 {{coord}}，即使被你最优应对，逃跑机会也最大。",
+    "3. 决定：选择 {{coord}}（距出口 {{dist}} 步，有 {{routes}} 条最短路线），取得更强的 2-Cut 位置。",
+  "game.chatNoir.trace.hard.deep.step2":
+    "2. Apex 推理：用互不相交逃生见证、必挡证明与调和势场评估候选位置：{{summary}}。",
+  "game.chatNoir.trace.hard.deep.step3":
+    "3. 决定：选择 {{coord}}，在更深的攻防序列中最大化逃跑机会。",
 
   "game.chatNoir.share.outcome.win": "{{moves}} 步围住了黑猫",
   "game.chatNoir.share.outcome.lose": "黑猫在 {{moves}} 步时逃走了",
@@ -363,10 +361,14 @@ export const zhCN = {
   "game.chatNoir.settings.inspector.coords.description": "在每个六边形上显示 (x, y) 坐标。",
   "game.chatNoir.settings.canvasNote":
     "大棋盘会用 Canvas 渲染；下一步预演、黑猫思路和坐标只在较小的棋盘上可用。",
+  "game.chatNoir.settings.animationHeading": "动画",
+  "game.chatNoir.settings.generationAnimation.label": "落墙动画",
+  "game.chatNoir.settings.generationAnimation.description":
+    "新棋盘生成耗时较长时播放落墙动画；生成很快时跳过动画。关闭后，生成期间棋盘保持锁定并显示进度提示。",
 
   "game.chatNoir.board.algoTag.easy": "贪心最短路",
-  "game.chatNoir.board.algoTag.normal": "路径计数",
-  "game.chatNoir.board.algoTag.hard": "两步预判",
+  "game.chatNoir.board.algoTag.normal": "2-Cut 位置",
+  "game.chatNoir.board.algoTag.hard": "深度搜索",
   "game.chatNoir.board.cell.position": "第 {{row}} 行，第 {{col}} 列",
   "game.chatNoir.board.cell.distSteps": "距边缘 {{dist}} 步",
   "game.chatNoir.board.cell.enclosed": "已无出路",

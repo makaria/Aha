@@ -46,7 +46,10 @@ describe("chat-noir analysis", () => {
     const state = { ...base, cat, initialBlocked: blocked.slice(), blocked: blocked.slice() };
     const field = computeEscapeField(rows, cols, state.blocked);
 
-    expect(computeBoardHint(state, field)).toBe(gapIdx);
+    const hint = computeBoardHint(state, field);
+    expect(hint).not.toBeNull();
+    const coord = fromIndex(hint!, cols);
+    expect(playTurn(state, coord.x, coord.y).status).toBe("win");
   });
 
   it("blocks an immediate single-exit border escape", () => {

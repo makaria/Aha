@@ -15,19 +15,14 @@ import {
   phaseAt,
   spriteScale,
   totalFrames,
+  type CatHop,
   type GridPitch,
   type HopDir,
 } from "./catAnimation";
 import { EYE_RX, EYE_RY, HALO_WIDTH, PUPIL_RX, PUPIL_RY, eyePositions } from "./catDraw";
 import { CAT_REST, CAT_TRAPPED, type CatFrame } from "./catFrames";
 
-export interface CatHop {
-  /** Changes on every fresh forward move so the hop replays. */
-  key: string;
-  dir: HopDir;
-  fromCx: number;
-  fromCy: number;
-}
+export type { CatHop } from "./catAnimation";
 
 export interface CatSpriteProps {
   /** Center of the cell the cat currently occupies. */

@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import { computeEscapeField } from "./ai";
+import { computeEscapeField } from "./cat";
 import { toIndex } from "./hex";
 import type { ChatNoirState } from "./types";
 

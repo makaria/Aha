@@ -67,7 +67,7 @@ export function ChatNoirView({
     session.startNewGame();
   }, [session.startNewGame]);
 
-  const { state, config, catDist } = session;
+  const { state, boardState, config, catDist } = session;
 
   useGameShortcuts(
     {
@@ -85,7 +85,7 @@ export function ChatNoirView({
   );
   const shareMeta = useMemo(() => formatChatNoirShareMeta(state, t), [state, t]);
   useShareMeta(shareMeta);
-  const useCanvas = shouldUseCanvas(state.rows, state.cols, isMobile);
+  const useCanvas = shouldUseCanvas(boardState.rows, boardState.cols, isMobile);
 
   const getShareText = useCallback(
     (mode: ShareMode) => {
@@ -183,7 +183,7 @@ export function ChatNoirView({
       }}
       board={
         <ChatNoirBoardStage
-          state={state}
+          state={boardState}
           config={config}
           useCanvas={useCanvas}
           isDark={isDark}
@@ -194,6 +194,11 @@ export function ChatNoirView({
           hintCellIdx={config.showHintButton ? session.hintCellIdx : null}
           onCellClick={session.playCell}
           focusRequest={focusRequest}
+          isGenerating={session.isGenerating}
+          generationProgress={session.generationProgress}
+          generationKey={session.generationKey}
+          catRevealKey={session.generationRevealKey}
+          hideCat={session.isGenerating && config.showGenerationAnimation}
         />
       }
       gameOverBanner={{

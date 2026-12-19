@@ -1,10 +1,14 @@
 import {
+  buildBoardTopology,
   chooseCatMove,
+  chooseStrongBlockerMove,
   computeBestHintCell,
   computeEscapeField,
+  computeMinVertexCut,
+  createFieldWorkspace,
   getShortestPathDagCells,
   tracePrimaryEscapePath,
-} from "./ai";
+} from "./cat";
 import { fromIndex, isBorder, toIndex } from "./hex";
 import type { ChatNoirState, EscapeField, HexCoord } from "./types";
 
@@ -108,6 +112,18 @@ export function computeWhatIfPreview(
  */
 export function computeBoardHint(state: ChatNoirState, field: EscapeField): number | null {
   if (state.status !== "playing") return null;
+  if (state.rows * state.cols <= 225) {
+    const topo = buildBoardTopology(state.rows, state.cols);
+    const ws = createFieldWorkspace(topo.size);
+    const evalWs = createFieldWorkspace(topo.size);
+    const catIdx = toIndex(state.cat.x, state.cat.y, state.cols);
+    const move = chooseStrongBlockerMove(topo, state.blocked, catIdx, ws, evalWs, {
+      getMinCutCells: (cIdx, blk) =>
+        computeMinVertexCut(fromIndex(cIdx, state.cols), state.rows, state.cols, blk).cutCells,
+    });
+    if (move >= 0) return move;
+  }
+
   const prevCatIdx =
     state.cursor > 0 && state.history[state.cursor - 1]
       ? toIndex(
