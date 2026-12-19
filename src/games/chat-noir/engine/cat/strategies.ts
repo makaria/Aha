@@ -1,7 +1,8 @@
 import { fromIndex, getNeighborIndices, toIndex } from "../hex";
 import type { Difficulty, EscapeField, HexCoord } from "../types";
+import { chooseApexCatMove } from "./apex/index";
 import { computeEscapeField } from "./bfs";
-import { type DeepSearchTrace, chooseDeepSearchMove } from "./deepSearch";
+import type { DeepSearchTrace } from "./deepSearch";
 import {
   type BoardTopology,
   type EscapeField1Cut,
@@ -401,6 +402,13 @@ export function chooseMinimaxMove(
   return runHardMoveSearch(topo, blocked, cat, ws, getMinCutCells, false, prevCat).result;
 }
 
+/** Node budgets for the synchronous in-game Apex Cat (Hard tier). */
+export const HARD_APEX_OPTIONS = {
+  proofNodeBudget: 1_000,
+  pvsNodeBudget: 2_000,
+  maxDepth: 5,
+} as const;
+
 /** Unified Cat AI entry point operating on flat `BoardTopology` and cell index. */
 export function chooseCatMoveOnTopology(
   topo: BoardTopology,
@@ -416,8 +424,10 @@ export function chooseCatMoveOnTopology(
     case "normal":
       return chooseNormalMove(topo, blocked, cat, ws, options.prevCat);
     case "hard":
-      return chooseDeepSearchMove(topo, blocked, cat, {
-        nodeBudget: options.nodeBudget,
+      return chooseApexCatMove(topo, blocked, cat, {
+        proofNodeBudget: HARD_APEX_OPTIONS.proofNodeBudget,
+        pvsNodeBudget: options.nodeBudget ?? HARD_APEX_OPTIONS.pvsNodeBudget,
+        maxDepth: HARD_APEX_OPTIONS.maxDepth,
         getMinCutCells: options.getMinCutCells,
         prevCat: options.prevCat,
       });

@@ -89,7 +89,7 @@ function buildThoughtSteps(
     ];
   }
 
-  // Hard: iterative-deepening Alpha-Beta over 2-cut fields
+  // Hard: Apex Cat (disjoint witnesses + must-play proofs + harmonic PVS)
   const summary = candidates
     .slice(0, 4)
     .map((c) => `${fmtCoord(c.coord)} d=${fmtDist(c.dist)}, ${c.routes}r${c.chosen ? " ★" : ""}`)

@@ -170,10 +170,10 @@ export const zhTW = {
   "game.chatNoir.ai.normal.howItWorks":
     "用 2-Cut 抗封堵逃生勢場、路徑數量與開闊扇區可達性給每個相鄰格打分 —— 不做多步推演的位置型走法。",
   "game.chatNoir.ai.hard.label": "困難",
-  "game.chatNoir.ai.hard.algorithmName": "深度 Alpha-Beta 搜尋",
-  "game.chatNoir.ai.hard.summary": "初始牆最少 · 最多向後推演 7 層",
+  "game.chatNoir.ai.hard.algorithmName": "Apex Cat",
+  "game.chatNoir.ai.hard.summary": "外圈分散牆 · 見證證明與調和勢場前瞻",
   "game.chatNoir.ai.hard.howItWorks":
-    "結合 2-Cut 抗封堵勢場、Zobrist 置換表與迭代加深 Alpha-Beta 搜尋，主動尋找雙叉逃生與絕境纏鬥。",
+    "先計算互不相交的逃生見證並做必擋證明搜尋，再用調和勢場驅動 PVS 推演，絕境時切換纏鬥模式。",
 
   "game.chatNoir.announce.placedTrapped":
     "已在第 {{row}} 行第 {{col}} 列放置牆。黑貓被困住了！你用了 {{moves}} 步獲勝。",
@@ -224,7 +224,7 @@ export const zhTW = {
   "game.chatNoir.trace.normal.step3":
     "3. 決定：選擇 {{coord}}（距出口 {{dist}} 步，有 {{routes}} 條最短路線），取得更強的 2-Cut 位置。",
   "game.chatNoir.trace.hard.deep.step2":
-    "2. 深度搜尋：透過迭代加深 Alpha-Beta 與 2-Cut 抗封堵勢場評估候選位置：{{summary}}。",
+    "2. Apex 推理：用互不相交逃生見證、必擋證明與調和勢場評估候選位置：{{summary}}。",
   "game.chatNoir.trace.hard.deep.step3":
     "3. 決定：選擇 {{coord}}，在更深的攻防序列中最大化逃跑機會。",
 

@@ -6,6 +6,7 @@ import {
   compute2CutField,
   createFieldWorkspace,
 } from "../cat/field2cut";
+import { maskToCells, proveForcedEscape } from "../cat/apex/index";
 import type { Difficulty } from "../cat/strategies";
 import {
   hexDistance,
@@ -121,46 +122,21 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
   const minDim = Math.min(rows, cols);
 
   if (difficulty === "hard") {
-    if (minDim >= 19) {
-      return {
-        ...base,
-        maxLocalBall: 3,
-        maxNearCat: 1,
-        minSectors: 0,
-        maxConsecutiveEmptySectors: 2,
-        midRatio: 0.45,
-        maxExtraWalls: 0,
-      };
-    }
-    if (minDim >= 15) {
-      return {
-        ...base,
-        maxLocalBall: 3,
-        maxNearCat: 1,
-        minSectors: 3,
-        maxConsecutiveEmptySectors: 2,
-        midRatio: 0.45,
-        maxExtraWalls: 0,
-      };
-    }
-    if (minDim >= 13) {
-      return {
-        ...base,
-        maxLocalBall: 3,
-        maxNearCat: 1,
-        minSectors: 3,
-        maxConsecutiveEmptySectors: 2,
-        midRatio: 0.45,
-        maxExtraWalls: 1,
-      };
-    }
     if (minDim >= 11) {
       return {
         ...base,
-        minSectors: 4,
+        // Relax 3 -> 4 so 9-12+ walls fit cleanly without stalling placement.
+        maxLocalBall: 4,
+        // Keep center open so extra walls never form a tight local cage.
+        maxNearCat: 2,
+        // Prevent large empty hemispheres (e.g. seed 583235).
+        minSectors: 5,
         maxConsecutiveEmptySectors: 2,
-        midRatio: 0.55,
-        maxExtraWalls: 1,
+        minWinTurns: minDim >= 13 ? 10 : 8,
+        // Allow up to +3 outer elastic anchor walls if needed to beat Apex Cat.
+        maxExtraWalls: 3,
+        // Push half the walls outward so the player still has to weave a wide net.
+        midRatio: minDim >= 13 ? 0.5 : 0.58,
       };
     }
     if (minDim >= 9) {
@@ -168,8 +144,8 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
         ...base,
         minSectors: 5,
         maxConsecutiveEmptySectors: 2,
-        midRatio: 0.68,
-        maxExtraWalls: 1,
+        midRatio: 0.65,
+        maxExtraWalls: 2,
       };
     }
     // 7x7-8x8: fast 3-5 turn tactical puzzle.
@@ -179,12 +155,15 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
       maxNearCat: 4,
       minSectors: 3,
       maxConsecutiveEmptySectors: 2,
-      midRatio: 0.68,
-      maxExtraWalls: 1,
+      midRatio: 0.65,
+      maxExtraWalls: 2,
     };
   }
 
-  return base;
+  return {
+    ...base,
+    midRatio: 0.65,
+  };
 }
 
 function mulberry32(seed: number): () => number {
@@ -216,25 +195,29 @@ function shuffleInPlace(arr: number[], rng: () => number): void {
 export function getTargetWallCount(rows: number, cols: number, difficulty: Difficulty): number {
   const minDim = Math.min(rows, cols);
 
-  if (difficulty === "normal") {
-    if (minDim <= 7) return 6;
-    if (minDim <= 9) return 9;
-    return 10;
-  }
-
   if (difficulty === "hard") {
-    // Minimal, elastic cap: larger boards already favor the blocker.
-    if (minDim <= 7) return 5;
-    if (minDim <= 9) return 7;
-    if (minDim <= 11) return 6;
-    if (minDim <= 17) return 5;
-    return 4;
+    // Top tier (merged Hard + Expert): tuned against Apex Cat.
+    if (minDim <= 7) return 6;
+    if (minDim <= 9) return 8;
+    if (minDim <= 11) return 9;
+    if (minDim <= 13) return 10;
+    return Math.max(10, Math.round(minDim * 0.78));
   }
 
-  // Easy: linear early curve, then capped for larger boards.
-  if (minDim <= 13) return minDim + Math.round((minDim - 5) / 2);
-  if (minDim <= 17) return Math.min(22, Math.round(minDim * 1.4));
-  return Math.min(28, Math.round(minDim * 1.4));
+  if (difficulty === "normal") {
+    if (minDim <= 7) return 7;
+    if (minDim <= 9) return 10;
+    if (minDim <= 11) return 12;
+    if (minDim <= 13) return 14;
+    return Math.max(14, Math.round(minDim * 1.05));
+  }
+
+  // Easy: scales gently with side length so large boards do not starve or flood.
+  if (minDim <= 7) return 9;
+  if (minDim <= 9) return 12;
+  if (minDim <= 11) return 15;
+  if (minDim <= 13) return 19;
+  return Math.max(19, Math.round(minDim * 1.45));
 }
 
 function getSectorIndex(cols: number, cat: number, cell: number): number {
@@ -250,7 +233,7 @@ function getSectorIndex(cols: number, cat: number, cell: number): number {
   return Math.min(5, Math.floor(norm * 6));
 }
 
-function buildRadius2Balls(topo: BoardTopology): Int32Array[] {
+export function buildRadius2Balls(topo: BoardTopology): Int32Array[] {
   const { size, neighbors, neighborCount } = topo;
   const balls: Int32Array[] = Array.from({ length: size }, () => new Int32Array(0));
   const seen = new Int32Array(size).fill(-1);
@@ -341,6 +324,8 @@ function placeAnchoredWalls(
   spec: TierSpec,
   balls: Int32Array[],
   rng: () => number,
+  preferSynergy = false,
+  minWallSpacing = 1,
 ): Uint8Array {
   const { rows, cols, size } = topo;
   const minDim = Math.min(rows, cols);
@@ -391,10 +376,20 @@ function placeAnchoredWalls(
   let placed = 0;
   let nearCatCount = 0;
 
+  const hasAdjacentWall = (cell: number): boolean => {
+    const base = cell * 6;
+    const cnt = topo.neighborCount[cell];
+    for (let k = 0; k < cnt; k++) {
+      if (blocked[topo.neighbors[base + k]] !== 0) return true;
+    }
+    return false;
+  };
+
   const tryPlace = (cell: number): boolean => {
     if (blocked[cell] !== 0 || protectedCell[cell] !== 0) return false;
     const hd = hexDistance(cols, cat, cell);
     if (hd <= 2 && nearCatCount >= maxNearCat) return false;
+    if (minWallSpacing >= 2 && hasAdjacentWall(cell)) return false;
 
     const ball = balls[cell];
     for (let k = 0; k < ball.length; k++) {
@@ -413,6 +408,54 @@ function placeAnchoredWalls(
   const sectorOrder = [0, 1, 2, 3, 4, 5];
   shuffleInPlace(sectorOrder, rng);
 
+  const pickCandidate = (bucket: number[]): number | undefined => {
+    if (!preferSynergy || bucket.length === 0) return bucket.pop();
+    let bestIdx = -1;
+    let bestScore = -1;
+    for (let i = bucket.length - 1; i >= 0; i--) {
+      const cell = bucket[i];
+      if (blocked[cell] !== 0 || protectedCell[cell] !== 0) continue;
+      const hd = hexDistance(cols, cat, cell);
+      if (hd <= 2 && nearCatCount >= maxNearCat) continue;
+      if (minWallSpacing >= 2 && hasAdjacentWall(cell)) continue;
+      const ball = balls[cell];
+      let crowded = false;
+      for (let k = 0; k < ball.length; k++) {
+        if (ballCount[ball[k]] >= maxLocalBall) {
+          crowded = true;
+          break;
+        }
+      }
+      if (crowded) continue;
+
+      let ring2Walls = 0;
+      const base = cell * 6;
+      const cnt = topo.neighborCount[cell];
+      for (let k = 0; k < cnt; k++) {
+        const nb = topo.neighbors[base + k];
+        const nbBase = nb * 6;
+        const nbCnt = topo.neighborCount[nb];
+        for (let j = 0; j < nbCnt; j++) {
+          const nb2 = topo.neighbors[nbBase + j];
+          if (nb2 !== cell && blocked[nb2] !== 0) {
+            ring2Walls++;
+            break;
+          }
+        }
+      }
+      const score = Math.min(ring2Walls, 2) * 3;
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx === -1) return bucket.pop();
+    const cell = bucket[bestIdx];
+    bucket[bestIdx] = bucket[bucket.length - 1];
+    bucket.pop();
+    return cell;
+  };
+
   const midTarget = Math.round(targetWalls * spec.midRatio);
 
   let progressMade = true;
@@ -421,7 +464,7 @@ function placeAnchoredWalls(
     for (let i = 0; i < 6 && placed < midTarget; i++) {
       const bucket = midBuckets[sectorOrder[i]];
       while (bucket.length > 0) {
-        const cand = bucket.pop()!;
+        const cand = pickCandidate(bucket)!;
         if (tryPlace(cand)) {
           progressMade = true;
           break;
@@ -436,7 +479,7 @@ function placeAnchoredWalls(
     for (let i = 0; i < 6 && placed < targetWalls; i++) {
       const bucket = outerBuckets[sectorOrder[i]];
       while (bucket.length > 0) {
-        const cand = bucket.pop()!;
+        const cand = pickCandidate(bucket)!;
         if (tryPlace(cand)) {
           progressMade = true;
           break;
@@ -447,7 +490,7 @@ function placeAnchoredWalls(
       for (let i = 0; i < 6 && placed < targetWalls; i++) {
         const bucket = midBuckets[sectorOrder[i]];
         while (bucket.length > 0) {
-          const cand = bucket.pop()!;
+          const cand = pickCandidate(bucket)!;
           if (tryPlace(cand)) {
             progressMade = true;
             break;
@@ -458,6 +501,78 @@ function placeAnchoredWalls(
   }
 
   return blocked;
+}
+
+export function injectOuterWitnessWall(
+  topo: BoardTopology,
+  blocked: Uint8Array,
+  cat: number,
+  witnessCells: readonly number[],
+  balls: Int32Array[],
+  maxLocalBall = 4,
+  minWallSpacing = 2,
+): number {
+  const { cols, size, isBorder } = topo;
+
+  // Compute current radius-2 local ball counts
+  const ballCount = new Uint8Array(size);
+  for (let i = 0; i < size; i++) {
+    if (blocked[i] === 0) continue;
+    const ball = balls[i];
+    for (let k = 0; k < ball.length; k++) ballCount[ball[k]]++;
+  }
+
+  let bestCell = -1;
+  let bestScore = -Infinity;
+
+  for (let i = 0; i < witnessCells.length; i++) {
+    const cell = witnessCells[i];
+    if (cell === cat || blocked[cell] !== 0) continue;
+
+    const hd = hexDistance(cols, cat, cell);
+    // Never drop walls within 2 hexes of the cat (prevents cages)
+    if (hd < 3) continue;
+
+    // Keep starting walls spaced out: skip any cell touching an existing wall.
+    if (minWallSpacing >= 2) {
+      const base = cell * 6;
+      const cnt = topo.neighborCount[cell];
+      let adjacent = false;
+      for (let k = 0; k < cnt; k++) {
+        if (blocked[topo.neighbors[base + k]] !== 0) {
+          adjacent = true;
+          break;
+        }
+      }
+      if (adjacent) continue;
+    }
+
+    // Enforce dispersion cap strictly
+    const ball = balls[cell];
+    let crowded = false;
+    for (let k = 0; k < ball.length; k++) {
+      if (ballCount[ball[k]] >= maxLocalBall) {
+        crowded = true;
+        break;
+      }
+    }
+    if (crowded) continue;
+
+    // Prefer interior mid/outer anchors (distance 3..5) over border cells
+    const interiorBonus = isBorder[cell] === 0 ? 50 : 0;
+    const ringBonus = hd >= 3 && hd <= 5 ? 30 : 10;
+    const score = interiorBonus + ringBonus - ballCount[cell] * 12;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestCell = cell;
+    }
+  }
+
+  if (bestCell !== -1) {
+    blocked[bestCell] = 1;
+  }
+  return bestCell;
 }
 
 function passesGeometryGate(
@@ -508,7 +623,16 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
   if (topo.size > 225) {
     const balls = buildRadius2Balls(topo);
     const rng = mulberry32(hashAttemptSeed(seed, 0, 0));
-    const blocked = placeAnchoredWalls(topo, cat, baseWalls, spec, balls, rng);
+    const blocked = placeAnchoredWalls(
+      topo,
+      cat,
+      baseWalls,
+      spec,
+      balls,
+      rng,
+      difficulty === "hard",
+      difficulty === "hard" ? 2 : 1,
+    );
     const metrics = evaluateBoardMetrics(topo, blocked, cat, balls);
     onProgress?.({
       phase: "done",
@@ -540,10 +664,17 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
   let bestVerifiedFallback: GeneratedBoardResult | null = null;
   let lastGeoCandidate: { blocked: Uint8Array; metrics: BoardMetrics; extra: number } | null = null;
 
-  for (let extraWall = 0; extraWall <= spec.maxExtraWalls; extraWall++) {
-    const targetWalls = baseWalls + extraWall;
-
-    for (let attempt = 0; attempt < spec.attemptsPerTier; attempt++) {
+  // Interleave extra-wall tiers so a stubborn seed escalates (+1/+2 anchor walls) quickly
+  // instead of burning the whole attempt budget at the base wall count first.
+  for (let attempt = 0; attempt < spec.attemptsPerTier; attempt++) {
+    const tierCap =
+      attempt === 0
+        ? 0
+        : attempt === 1
+          ? Math.min(spec.maxExtraWalls, 1)
+          : Math.min(spec.maxExtraWalls, 1 + Math.floor((attempt - 1) / 2));
+    for (let extraWall = 0; extraWall <= tierCap; extraWall++) {
+      const targetWalls = baseWalls + extraWall;
       if (shouldAbort?.()) {
         throw new Error("BOARD_GENERATION_ABORTED");
       }
@@ -559,14 +690,56 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
 
       const attemptSeed = hashAttemptSeed(seed, extraWall, attempt);
       const rng = mulberry32(attemptSeed);
-      const blocked = placeAnchoredWalls(topo, cat, targetWalls, spec, balls, rng);
-      const metrics = evaluateBoardMetrics(topo, blocked, cat, balls);
+      const blocked = placeAnchoredWalls(
+        topo,
+        cat,
+        targetWalls,
+        spec,
+        balls,
+        rng,
+        difficulty === "hard",
+        difficulty === "hard" ? 2 : 1,
+      );
+      let metrics = evaluateBoardMetrics(topo, blocked, cat, balls);
 
       if (!passesGeometryGate(topo, blocked, cat, difficulty, spec, metrics, ws, getMinCutCells)) {
         continue;
       }
 
-      lastGeoCandidate = { blocked, metrics, extra: extraWall };
+      // Witness-Guided Anchor Injection: plug the exact outer cell of the Apex Cat's
+      // Must-Play witness so a proven 1st-turn escape never survives into the board.
+      let injectedWalls = 0;
+      if (difficulty === "hard") {
+        const injectCap = Math.max(0, spec.maxExtraWalls - extraWall);
+        let proof = proveForcedEscape(topo, blocked, cat, 3000, 5);
+        while (proof.proven && injectedWalls < injectCap) {
+          const witnessCells = maskToCells(proof.witnessMask, topo.size, cat);
+          const placed = injectOuterWitnessWall(
+            topo,
+            blocked,
+            cat,
+            witnessCells,
+            balls,
+            spec.maxLocalBall,
+            2,
+          );
+          if (placed < 0) break;
+          injectedWalls++;
+          proof = proveForcedEscape(topo, blocked, cat, 3000, 5);
+        }
+        if (proof.proven) continue;
+        if (injectedWalls > 0) {
+          metrics = evaluateBoardMetrics(topo, blocked, cat, balls);
+          if (
+            !passesGeometryGate(topo, blocked, cat, difficulty, spec, metrics, ws, getMinCutCells)
+          ) {
+            continue;
+          }
+        }
+      }
+      const extraUsed = extraWall + injectedWalls;
+
+      lastGeoCandidate = { blocked, metrics, extra: extraUsed };
 
       if (difficulty === "easy") {
         const casualRes = simulateTrapGame(topo, blocked, cat, "casual", "easy", {
@@ -576,7 +749,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
         if (casualRes.blockerWon && casualRes.turns >= (minDim <= 7 ? 3 : spec.minWinTurns)) {
           onProgress?.({
             phase: "done",
-            extraWall,
+            extraWall: extraUsed,
             attempt: totalAttempts,
             totalBudgetAttempts,
             percent: 100,
@@ -589,7 +762,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
             difficulty,
             seed,
             verified: true,
-            usedExtraWalls: extraWall,
+            usedExtraWalls: extraUsed,
             attempts: totalAttempts,
             strongBlockerTurns: casualRes.turns,
             referenceSolution: casualRes.blockerMoves,
@@ -605,7 +778,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
             difficulty,
             seed,
             verified: true,
-            usedExtraWalls: extraWall,
+            usedExtraWalls: extraUsed,
             attempts: totalAttempts,
             strongBlockerTurns: casualRes.turns,
             referenceSolution: casualRes.blockerMoves,
@@ -615,20 +788,14 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
         continue;
       }
 
-      const simulationCat: SimulationCatPolicy = difficulty === "hard" ? "minimax" : difficulty;
-
-      if (difficulty === "hard") {
-        const preScreen = verifyStrongBlockerWin(topo, blocked, cat, simulationCat, {
-          seed,
-          topKOpening: 2,
-          getMinCutCells,
-        });
-        if (!preScreen.blockerWon) continue;
-      }
+      // Hard verifies against the real Hard cat (Apex Cat), not the fast minimax screen,
+      // so a board cannot be marked solvable while the smartest cat escapes it.
+      const simulationCat: SimulationCatPolicy = difficulty;
+      const strongTopK = difficulty === "hard" ? 1 : spec.strongOpeningBranches;
 
       const strongRes = verifyStrongBlockerWin(topo, blocked, cat, simulationCat, {
         seed,
-        topKOpening: spec.strongOpeningBranches,
+        topKOpening: strongTopK,
         getMinCutCells,
       });
 
@@ -654,7 +821,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
         difficulty,
         seed,
         verified: true,
-        usedExtraWalls: extraWall,
+        usedExtraWalls: extraUsed,
         attempts: totalAttempts,
         strongBlockerTurns: strongRes.turns,
         referenceSolution: strongRes.blockerMoves,
@@ -664,7 +831,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
       if (meetsLength && casualLost) {
         onProgress?.({
           phase: "done",
-          extraWall,
+          extraWall: extraUsed,
           attempt: totalAttempts,
           totalBudgetAttempts,
           percent: 100,
@@ -695,7 +862,16 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
 
   const fallbackBlocked =
     lastGeoCandidate?.blocked ??
-    placeAnchoredWalls(topo, cat, baseWalls + spec.maxExtraWalls, spec, balls, mulberry32(seed));
+    placeAnchoredWalls(
+      topo,
+      cat,
+      baseWalls + spec.maxExtraWalls,
+      spec,
+      balls,
+      mulberry32(seed),
+      difficulty === "hard",
+      difficulty === "hard" ? 2 : 1,
+    );
   const fallbackMetrics =
     lastGeoCandidate?.metrics ?? evaluateBoardMetrics(topo, fallbackBlocked, cat, balls);
 

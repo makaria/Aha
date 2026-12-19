@@ -7,7 +7,7 @@ import {
   createFieldWorkspace,
 } from "../../src/games/chat-noir/engine/cat/field2cut.ts";
 import {
-  chooseCatMoveV2,
+  chooseCatMoveOnTopology,
   type Difficulty,
 } from "../../src/games/chat-noir/engine/cat/strategies.ts";
 import {
@@ -115,7 +115,7 @@ function runTimedMatch(
     }
 
     const t0 = performance.now();
-    const catRes = chooseCatMoveV2(topo, blocked, cat, {
+    const catRes = chooseCatMoveOnTopology(topo, blocked, cat, {
       difficulty: catDifficulty,
       seed,
       turn,
@@ -252,7 +252,7 @@ function runDeterminismTask(
 
   const topo = buildBoardTopology(size, size);
   const tMove0 = performance.now();
-  const moveRes1 = chooseCatMoveV2(topo, g1.blocked, g1.cat, {
+  const moveRes1 = chooseCatMoveOnTopology(topo, g1.blocked, g1.cat, {
     difficulty,
     seed,
     turn: 0,
@@ -269,7 +269,7 @@ function runDeterminismTask(
       sim1.blockerMoves.length === sim2.blockerMoves.length &&
       sim1.blockerMoves.every((m, idx) => m === sim2.blockerMoves[idx]);
   } else {
-    const moveRes2 = chooseCatMoveV2(topo, g2.blocked, g2.cat, {
+    const moveRes2 = chooseCatMoveOnTopology(topo, g2.blocked, g2.cat, {
       difficulty,
       seed,
       turn: 0,

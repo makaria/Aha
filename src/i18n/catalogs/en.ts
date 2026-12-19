@@ -173,10 +173,10 @@ export const en = {
   "game.chatNoir.ai.normal.howItWorks":
     "Scores every neighbor with the 2-Cut anti-block escape field, route counts, and open-wedge reachability — positional play without multi-turn search.",
   "game.chatNoir.ai.hard.label": "Hard",
-  "game.chatNoir.ai.hard.algorithmName": "Deep Alpha-Beta",
-  "game.chatNoir.ai.hard.summary": "Fewest starting walls · Searches up to 7 plies ahead",
+  "game.chatNoir.ai.hard.algorithmName": "Apex Cat",
+  "game.chatNoir.ai.hard.summary": "Dispersed outer walls · Witness proofs + harmonic lookahead",
   "game.chatNoir.ai.hard.howItWorks":
-    "Runs iterative-deepening Alpha-Beta search with a 2-cut anti-block field and Zobrist transposition table to find forks and swindles.",
+    "Computes disjoint escape witnesses and must-play proofs, then runs harmonic-potential PVS with a Zobrist table and swindle fallback.",
 
   "game.chatNoir.announce.placedTrapped":
     "Placed wall at row {{row}} column {{col}}. Neko is trapped! You won in {{moves}} moves.",
@@ -228,7 +228,7 @@ export const en = {
   "game.chatNoir.trace.normal.step3":
     "3. Decision: Picked {{coord}} ({{dist}} steps from the edge, {{routes}} shortest routes) for the strongest 2-Cut position.",
   "game.chatNoir.trace.hard.deep.step2":
-    "2. Deep search: Evaluated candidates using iterative-deepening Alpha-Beta and 2-cut anti-block resistance: {{summary}}.",
+    "2. Apex proof: Evaluated candidates with disjoint escape witnesses, must-play proofs, and harmonic potential: {{summary}}.",
   "game.chatNoir.trace.hard.deep.step3":
     "3. Decision: Chose {{coord}} to maximize escape odds over the deepest forced sequence.",
 

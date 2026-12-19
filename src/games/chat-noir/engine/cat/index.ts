@@ -44,6 +44,20 @@ export {
   type SimulationResult,
 } from "./blockers";
 export {
+  APEX_FULL_MAX_CELLS,
+  APEX_ROI_RADIUS,
+  chooseApexCatMove,
+  computeDisjointWitnesses,
+  computeHarmonicPotential,
+  maskToCells,
+  proveForcedEscape,
+  type ApexMoveResult,
+  type ApexOptions,
+  type ApexTrace,
+  type ProofResult,
+  type WitnessTable,
+} from "./apex";
+export {
   DEFAULT_DEEP_SEARCH_NODE_BUDGET,
   DEEP_SEARCH_FULL_MAX_CELLS,
   DEEP_SEARCH_MAX_CELLS,

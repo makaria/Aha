@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   buildBoardTopology,
+  buildRadius2Balls,
   computeEscapeField,
   computeMinVertexCut,
   createChatNoirGame,
@@ -9,6 +10,8 @@ import {
   getDailySeed,
   getNeighborIndices,
   getTargetWallCount,
+  hexDistance,
+  injectOuterWitnessWall,
   simulateTrapGame,
   toIndex,
   verifyStrongBlockerWin,
@@ -64,10 +67,9 @@ describe("chat-noir board generator & layout", () => {
         // Cat has a valid escape route (not already trapped)
         expect(Number.isFinite(field.dist[catIdx])).toBe(true);
         expect(minCut.size).toBeGreaterThanOrEqual(1);
-        // Any board marked verified is constructively winnable by StrongBlocker
+        // Any board marked verified is constructively winnable by StrongBlocker vs the tier's cat
         if (difficulty !== "easy" && gen.verified) {
-          const verificationCat = difficulty === "hard" ? "minimax" : difficulty;
-          const res = verifyStrongBlockerWin(topo, state.blocked, catIdx, verificationCat, {
+          const res = verifyStrongBlockerWin(topo, state.blocked, catIdx, difficulty, {
             seed,
             topKOpening: 3,
             getMinCutCells: (cIdx, blk) =>
@@ -81,31 +83,31 @@ describe("chat-noir board generator & layout", () => {
   });
 
   it("scales target wall counts cleanly across the 3-tier ladder", () => {
-    // Easy: 8, 11, 14, 17 on the classic sizes, then capped for larger boards.
-    expect(getTargetWallCount(7, 7, "easy")).toBe(8);
-    expect(getTargetWallCount(9, 9, "easy")).toBe(11);
-    expect(getTargetWallCount(11, 11, "easy")).toBe(14);
-    expect(getTargetWallCount(13, 13, "easy")).toBe(17);
-    expect(getTargetWallCount(15, 15, "easy")).toBe(21);
-    expect(getTargetWallCount(17, 17, "easy")).toBe(22);
-    expect(getTargetWallCount(18, 18, "easy")).toBe(25);
-    expect(getTargetWallCount(100, 100, "easy")).toBe(28);
+    // Easy: 9, 12, 15, 19 on the classic sizes, scaling gently with side length.
+    expect(getTargetWallCount(7, 7, "easy")).toBe(9);
+    expect(getTargetWallCount(9, 9, "easy")).toBe(12);
+    expect(getTargetWallCount(11, 11, "easy")).toBe(15);
+    expect(getTargetWallCount(13, 13, "easy")).toBe(19);
+    expect(getTargetWallCount(15, 15, "easy")).toBe(22);
+    expect(getTargetWallCount(17, 17, "easy")).toBe(25);
+    expect(getTargetWallCount(18, 18, "easy")).toBe(26);
+    expect(getTargetWallCount(100, 100, "easy")).toBe(145);
 
-    // Normal: 6, 9, then capped at 10.
-    expect(getTargetWallCount(7, 7, "normal")).toBe(6);
-    expect(getTargetWallCount(9, 9, "normal")).toBe(9);
-    expect(getTargetWallCount(11, 11, "normal")).toBe(10);
-    expect(getTargetWallCount(13, 13, "normal")).toBe(10);
-    expect(getTargetWallCount(100, 100, "normal")).toBe(10);
+    // Normal: 7, 10, 12, 14 on the classic sizes, then ~1.05n.
+    expect(getTargetWallCount(7, 7, "normal")).toBe(7);
+    expect(getTargetWallCount(9, 9, "normal")).toBe(10);
+    expect(getTargetWallCount(11, 11, "normal")).toBe(12);
+    expect(getTargetWallCount(13, 13, "normal")).toBe(14);
+    expect(getTargetWallCount(100, 100, "normal")).toBe(105);
 
-    // Hard (merged Hard + Expert): minimal, elastic cap on larger boards.
-    expect(getTargetWallCount(7, 7, "hard")).toBe(5);
-    expect(getTargetWallCount(9, 9, "hard")).toBe(7);
-    expect(getTargetWallCount(11, 11, "hard")).toBe(6);
-    expect(getTargetWallCount(13, 13, "hard")).toBe(5);
-    expect(getTargetWallCount(16, 16, "hard")).toBe(5);
-    expect(getTargetWallCount(18, 18, "hard")).toBe(4);
-    expect(getTargetWallCount(100, 100, "hard")).toBe(4);
+    // Hard (merged Hard + Expert, tuned against Apex Cat): Expert curve.
+    expect(getTargetWallCount(7, 7, "hard")).toBe(6);
+    expect(getTargetWallCount(9, 9, "hard")).toBe(8);
+    expect(getTargetWallCount(11, 11, "hard")).toBe(9);
+    expect(getTargetWallCount(13, 13, "hard")).toBe(10);
+    expect(getTargetWallCount(16, 16, "hard")).toBe(12);
+    expect(getTargetWallCount(18, 18, "hard")).toBe(14);
+    expect(getTargetWallCount(100, 100, "hard")).toBe(78);
 
     for (const size of [7, 9, 11, 13, 15]) {
       const easy = getTargetWallCount(size, size, "easy");
@@ -115,7 +117,8 @@ describe("chat-noir board generator & layout", () => {
       expect(normal).toBeGreaterThan(hard);
     }
 
-    // 9x9 boards stay within [target, target + 2] (constructive solvability budget).
+    // 9x9 boards stay within [target, target + 2] (constructive solvability budget,
+    // including witness-guided anchor injection).
     for (const diff of ["easy", "normal", "hard"] as const) {
       const state = createChatNoirGame({ rows: 9, cols: 9, difficulty: diff, seed: 12345 });
       const actualWalls = state.initialBlocked.reduce((acc, v) => acc + v, 0);
@@ -141,6 +144,77 @@ describe("chat-noir board generator & layout", () => {
   it("produces identical daily seeds for the same date", () => {
     expect(getDailySeed("2026-12-07")).toBe(getDailySeed("2026-12-07"));
     expect(getDailySeed("2026-12-07")).not.toBe(getDailySeed("2026-12-08"));
+  });
+
+  it("injects a wall only into the outer portion of a witness (never near the cat)", () => {
+    const topo = buildBoardTopology(13, 13);
+    const cat = toIndex(6, 6, 13);
+    const blocked = new Uint8Array(13 * 13);
+    const balls = buildRadius2Balls(topo);
+    const near = toIndex(6, 5, 13);
+    const outer = toIndex(9, 6, 13);
+
+    const placed = injectOuterWitnessWall(topo, blocked, cat, [near, outer], balls, 4);
+    expect(placed).toBe(outer);
+    expect(blocked[outer]).toBe(1);
+    expect(blocked[near]).toBe(0);
+    const hd = hexDistance(fromIndex(cat, 13), fromIndex(outer, 13));
+    expect(hd).toBeGreaterThanOrEqual(3);
+
+    // Injected walls also respect min wall spacing (skip cells adjacent to a wall).
+    const blocked2 = new Uint8Array(13 * 13);
+    blocked2[toIndex(8, 6, 13)] = 1;
+    expect(injectOuterWitnessWall(topo, blocked2, cat, [outer], balls, 4)).toBe(-1);
+  });
+
+  it("enforces minWallSpacing >= 2 (no adjacent starting walls) on Hard boards", () => {
+    for (const [size, seed] of [
+      [7, 100_007],
+      [9, 200_013],
+      [11, 207_932],
+      [11, 933_589],
+      [13, 215_851],
+    ] as const) {
+      const res = generateVerifiedBoard({ rows: size, cols: size, difficulty: "hard", seed });
+      const walls: number[] = [];
+      for (let i = 0; i < res.blocked.length; i++) {
+        if (res.blocked[i] !== 0) walls.push(i);
+      }
+      for (let a = 0; a < walls.length; a++) {
+        for (let b = a + 1; b < walls.length; b++) {
+          expect(
+            hexDistance(fromIndex(walls[a], size), fromIndex(walls[b], size)),
+          ).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
+  });
+
+  it("solves the 5-wall 13x13 Apex escape problem with a dispersed 10+ wall net", () => {
+    const topo = buildBoardTopology(13, 13);
+    for (const seed of [200_013, 207_932]) {
+      const res = generateVerifiedBoard({ rows: 13, cols: 13, difficulty: "hard", seed });
+      expect(res.verified).toBe(true);
+      expect(res.metrics.wallCount).toBeGreaterThanOrEqual(10);
+      expect(res.metrics.maxLocalBall).toBeLessThanOrEqual(4);
+      expect(res.metrics.nearCatWalls).toBeLessThanOrEqual(2);
+
+      const strong = simulateTrapGame(topo, res.blocked, res.cat, "strong", "hard", { seed });
+      expect(strong.blockerWon).toBe(true);
+      const casual = simulateTrapGame(topo, res.blocked, res.cat, "casual", "hard", { seed });
+      expect(casual.blockerWon).toBe(false);
+    }
+  });
+
+  it("rejects Apex-stubborn clumped layouts for seed 933589 (11x11 Hard)", () => {
+    const topo = buildBoardTopology(11, 11);
+    const res = generateVerifiedBoard({ rows: 11, cols: 11, difficulty: "hard", seed: 933_589 });
+    expect(res.verified).toBe(true);
+    expect(res.metrics.wallCount).toBeGreaterThanOrEqual(9);
+    const strong = simulateTrapGame(topo, res.blocked, res.cat, "strong", "hard", {
+      seed: 933_589,
+    });
+    expect(strong.blockerWon).toBe(true);
   });
 });
 

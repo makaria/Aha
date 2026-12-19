@@ -100,13 +100,13 @@ test.describe("Chat Noir E2E smoke", () => {
       .getByRole("button", { name: "Hard" })
       .click();
     await expect(page).toHaveURL(/[?&]d=h/);
-    await expect(page.getByText("Deep Alpha-Beta")).toBeVisible();
+    await expect(page.getByText("Apex Cat")).toBeVisible();
     await page.getByRole("button", { name: "9×9" }).click();
-    await expect(page.getByText("7+ walls")).toBeVisible();
+    await expect(page.getByText("8+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "11×11" }).click();
-    await expect(page.getByText("6+ walls")).toBeVisible();
+    await expect(page.getByText("9+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "13×13" }).click();
-    await expect(page.getByText("5+ walls")).toBeVisible();
+    await expect(page.getByText("10+ walls")).toBeVisible({ timeout: 15000 });
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(169);
 
     // Switch to 25x25 via Custom board size -> Canvas renderer
@@ -122,6 +122,10 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: "11×11" }).click();
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
     await expect(page.getByLabel("Size", { exact: true })).toHaveCount(0);
+    // Hard generation runs in a worker; wait for the generated walls to commit before hinting.
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label*="blocked wall"]').first(),
+    ).toBeVisible({ timeout: 15000 });
 
     // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();

@@ -2,12 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   INF,
   buildBoardTopology,
+  chooseApexCatMove,
   chooseCatMove,
   chooseCatMoveOnTopology,
   chooseDeepSearchMove,
   compute1CutField,
   compute2CutField,
+  computeDisjointWitnesses,
   computeEscapeField,
+  computeHarmonicPotential,
   computeMinVertexCut,
   computeRoi1CutField,
   computeRoi2CutField,
@@ -22,6 +25,7 @@ import {
   getNeighborIndices,
   hexDistance,
   playTurn,
+  proveForcedEscape,
   seekStep,
   toIndex,
   traceCatThought,
@@ -374,5 +378,56 @@ describe("chat-noir cat solver: 2-cut fields and deep search", () => {
       expect(res.trace?.usedRoiWindow).toBe(true);
       expect(ms).toBeLessThan(150);
     }
+  });
+});
+
+describe("chat-noir Apex Cat (Hard tier)", () => {
+  it("finds disjoint escape witnesses and proves forced escape on an open 7x7 board", () => {
+    const topo = buildBoardTopology(7, 7);
+    const blocked = new Uint8Array(topo.size);
+    const cat = toIndex(3, 3, 7);
+
+    const witnesses = computeDisjointWitnesses(topo, blocked);
+    let neighborHasWitness = false;
+    for (let k = 0; k < topo.neighborCount[cat]; k++) {
+      const nb = topo.neighbors[cat * 6 + k];
+      if (witnesses.tier[nb] < 99) neighborHasWitness = true;
+    }
+    expect(neighborHasWitness).toBe(true);
+
+    const proof = proveForcedEscape(topo, blocked, cat, 2500, 5);
+    expect(proof.proven).toBe(true);
+    expect(proof.winningMove).toBeGreaterThanOrEqual(0);
+
+    const res = chooseApexCatMove(topo, blocked, cat, {
+      proofNodeBudget: 2000,
+      pvsNodeBudget: 4000,
+      maxDepth: 5,
+    });
+    expect(res.move).toBe(proof.winningMove);
+    expect(["witness", "proof"]).toContain(res.apexTrace.stage);
+  });
+
+  it("computes harmonic potential with open border at 1 and walls at 0", () => {
+    const topo = buildBoardTopology(9, 9);
+    const blocked = new Uint8Array(topo.size);
+    const wall = toIndex(4, 4, 9);
+    blocked[wall] = 1;
+    const ws = createFieldWorkspace(topo.size);
+    const f1 = compute1CutField(topo, blocked, ws);
+    const phi = computeHarmonicPotential(topo, blocked, f1, new Float32Array(topo.size), 16);
+
+    expect(phi[toIndex(0, 0, 9)]).toBeCloseTo(1, 5);
+    expect(phi[wall]).toBe(0);
+    expect(phi[toIndex(4, 3, 9)]).toBeGreaterThan(0);
+  });
+
+  it("routes Hard moves through Apex Cat with a trace", () => {
+    const topo = buildBoardTopology(7, 7);
+    const blocked = new Uint8Array(topo.size);
+    const cat = toIndex(3, 3, 7);
+    const res = chooseCatMoveOnTopology(topo, blocked, cat, { difficulty: "hard" });
+    expect(res.move).toBeGreaterThanOrEqual(0);
+    expect(res.trace).toBeDefined();
   });
 });

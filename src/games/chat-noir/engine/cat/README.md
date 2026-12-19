@@ -4,13 +4,15 @@ Deterministic Black Cat opponent, hint generator, and board-analysis helpers for
 
 ## Difficulty Tiers (3-Tier Ladder)
 
-| Tier     | Strategy                       | Algorithm highlights                                                                                                                                 |
-| -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `easy`   | Greedy 1-Cut shortest path     | Multi-source reverse BFS distance with deterministic hash tie-breaking.                                                                              |
-| `normal` | 0-ply 2-Cut positional play    | Scores every neighbour with `evaluateCatState`: 2-Cut `v2`/`firstMin`/`support`, open-wedge reachability, routes, and conditional `prevCat` penalty. |
-| `hard`   | Iterative-deepening Alpha-Beta | 3 → 5 → 7 ply search, dual-`Uint32` Zobrist transposition table, `findShortestPathChokes`, `wedgeScore`, `R=8` ROI windowing, swindle fallback.      |
+| Tier     | Strategy                    | Algorithm highlights                                                                                                                                                        |
+| -------- | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `easy`   | Greedy 1-Cut shortest path  | Multi-source reverse BFS distance with deterministic hash tie-breaking.                                                                                                     |
+| `normal` | 0-ply 2-Cut positional play | Scores every neighbour with `evaluateCatState`: 2-Cut `v2`/`firstMin`/`support`, open-wedge reachability, routes, and conditional `prevCat` penalty.                        |
+| `hard`   | Apex Cat                    | Tier-1/2/3 disjoint escape witnesses, sound Must-Play proof search, harmonic-potential PVS with Zobrist TT + killers + far-field Hex-bridge interceptors, swindle fallback. |
 
-When the cat is provably trapped, `chooseSwindleMove` maximizes delay and human error probability instead of returning an arbitrary move. The old 2-ply minimax searcher is kept as `chooseMinimaxMove` and reused by the Hard board generator as a fast verification pre-screen (`catDifficulty: "minimax"` in `simulateTrapGame` / `verifyStrongBlockerWin`).
+When the cat is provably trapped, `chooseSwindleMove` maximizes delay and human error probability instead of returning an arbitrary move. The old 2-ply minimax searcher is kept as `chooseMinimaxMove`; the 3 → 5 → 7 Alpha-Beta kernel (`deepSearch.ts`) remains exported as `chooseDeepSearchMove` for tooling/tests, while in-game Hard moves run through `chooseApexCatMove` with deterministic node budgets (`HARD_APEX_OPTIONS`).
+
+**Optimality note:** `proveForcedEscape` (Must-Play proof search) is **sound but incomplete** — `proven: true` guarantees escape, while `proven: false` only means no proof was found within the node/depth budget. In-game Hard uses tuned budgets (1k proof / 2k PVS / depth 5) to keep moves under ~30–50 ms; the full Apex defaults (40k / 150k / depth 11) take ~2.4–3.9 s per move and would need a cat Web Worker plus thinking animation. Board `verified` status is therefore constructive solvability against the shipped Hard policy, not a proof against a game-theoretically perfect cat — see `../board/README.md` ("Solvability Guarantee & Limitations").
 
 ## Escape Fields & Topology (`field2cut.ts`, `bfs.ts`)
 
@@ -34,8 +36,9 @@ When the cat is provably trapped, `chooseSwindleMove` maximizes delay and human 
 - `index.ts` — public barrel and `chooseCatMove` compatibility entry point.
 - `bfs.ts` — escape distance/routes, shortest-path DAG, primary escape path tracing.
 - `field2cut.ts` — flat topology, 1-Cut/2-Cut fields, ROI window extraction and local fields.
-- `strategies.ts` — tier strategy table, Normal 2-Cut positional search, `chooseMinimaxMove` pre-screen, state evaluation, swindle mode, unified move evaluator.
-- `deepSearch.ts` — iterative-deepening Alpha-Beta kernel, Zobrist transposition table, ROI-node budget dispatch for Hard.
+- `strategies.ts` — tier strategy table, Normal 2-Cut positional search, `chooseMinimaxMove`, `HARD_APEX_OPTIONS`, state evaluation, swindle mode, unified move evaluator.
+- `apex/` — Apex Cat (Hard tier): `apexWitness.ts` (Tier-0..3 disjoint escape witnesses), `apexPns.ts` (`proveForcedEscape` Must-Play proof search), `apexPvs.ts` (`chooseApexCatMove`, harmonic potential, PVS, ROI windowing), `index.ts` barrel.
+- `deepSearch.ts` — iterative-deepening Alpha-Beta kernel, Zobrist transposition table, ROI-node budget dispatch (kept for tests/tooling).
 - `blockers.ts` — blocker policies, Trap-game simulation, constructive solvability verification.
 - `mincut.ts` — vertex-split max-flow min-cut, Maker-Breaker verifier, min-cut hint selector.
 - `hint.ts` — forward escape potential and adversarial hint move selection.
@@ -43,8 +46,8 @@ When the cat is provably trapped, `chooseSwindleMove` maximizes delay and human 
 
 ## Verification
 
-- `../tests/cat.test.ts` — difficulty strategies, Hard 3→5→7 Alpha-Beta, 2-Cut fields, choke/wedge/ROI checks, anti-ping-pong regressions.
-- `../tests/board.test.ts` — board determinism, dispersion invariants, layout guarantees, wall-count curves, and generator solvability checks.
+- `../tests/cat.test.ts` — difficulty strategies, Apex witnesses/proof/harmonic potential, Hard 3→5→7 Alpha-Beta kernel, 2-Cut fields, choke/wedge/ROI checks, anti-ping-pong regressions.
+- `../tests/board.test.ts` — board determinism, dispersion invariants, layout guarantees, wall-count curves, witness-guided injection, and generator solvability checks.
 - `../tests/analysis.test.ts` — What-If previews, hints, and Cat's Mind traces.
 
 Run with `pnpm test`.
