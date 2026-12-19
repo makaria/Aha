@@ -3,7 +3,7 @@ import {
   INF,
   buildBoardTopology,
   chooseCatMove,
-  chooseCatMoveV2,
+  chooseCatMoveOnTopology,
   chooseDeepSearchMove,
   compute1CutField,
   compute2CutField,
@@ -252,7 +252,7 @@ describe("chat-noir cat solver: 2-cut fields and deep search", () => {
     expect(thought.chosenMove).not.toBeNull();
     expect(thought.thoughtSteps).toHaveLength(3);
 
-    const unified = chooseCatMoveV2(topo, state.blocked, catIdx, {
+    const unified = chooseCatMoveOnTopology(topo, state.blocked, catIdx, {
       difficulty: "hard",
       seed: 319_944,
       turn: 0,

@@ -45,7 +45,7 @@ export interface MatrixSeedRecord {
   readonly maxLocalBall: number;
   readonly nearCatWalls: number;
   readonly coveredSectors: number;
-  readonly hasAdjacentEmptySectors: boolean;
+  readonly maxConsecutiveEmptySectors: number;
   readonly strongWon: boolean;
   readonly strongTurns: number;
   readonly casualWon: boolean;

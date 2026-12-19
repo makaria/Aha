@@ -66,10 +66,7 @@ export function HistoryPanel({
             subtitle: entry.noGuess
               ? t("game.mineSweeper.history.subtitleNoGuess", { seed: entry.seed, grid })
               : t("game.mineSweeper.history.subtitle", { seed: entry.seed, grid }),
-            actionLabel:
-              entry.moves && entry.moves.length > 0
-                ? t("game.mineSweeper.history.replay")
-                : t("game.mineSweeper.history.retry"),
+            actionLabel: t("game.mineSweeper.history.replay"),
           };
         }),
         ...corruptedItems,

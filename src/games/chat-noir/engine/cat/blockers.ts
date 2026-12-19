@@ -10,7 +10,7 @@ import {
 import {
   type CatMoveOptions,
   type Difficulty,
-  chooseCatMoveV2,
+  chooseCatMoveOnTopology,
   chooseMinimaxMove,
   evaluateCatState,
 } from "./strategies";
@@ -298,7 +298,7 @@ export function simulateTrapGame(
     const catRes =
       catDifficulty === "minimax"
         ? chooseMinimaxMove(topo, blocked, cat, ws, options.getMinCutCells)
-        : chooseCatMoveV2(topo, blocked, cat, {
+        : chooseCatMoveOnTopology(topo, blocked, cat, {
             difficulty: catDifficulty,
             seed: options.seed ?? 0,
             turn,

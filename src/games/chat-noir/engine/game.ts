@@ -1,5 +1,5 @@
 import { chooseCatMove, computeEscapeField, computeMinVertexCut } from "./cat";
-import { generateVerifiedBoard, getTargetWallCount as getTargetWallCountV2 } from "./board";
+import { generateVerifiedBoard, getTargetWallCount as getGeneratorTargetWallCount } from "./board";
 import { fromIndex, isBorder, isInBounds, toIndex } from "./hex";
 import { randomSeed } from "@/lib/prng";
 import type { ChatNoirState, Difficulty, HexCoord, HistoryEntry } from "./types";
@@ -22,7 +22,7 @@ export function clampGridSize(n: number): number {
 }
 
 export function getTargetWallCount(rows: number, cols: number, difficulty: Difficulty): number {
-  return getTargetWallCountV2(rows, cols, difficulty);
+  return getGeneratorTargetWallCount(rows, cols, difficulty);
 }
 
 /**
@@ -34,8 +34,8 @@ export function mayAddExtraWalls(rows: number, cols: number): boolean {
 }
 
 /**
- * Generates a verified, sparse, sector-balanced starting wall layout using the V2
- * realtime deterministic generator.
+ * Generates a verified, sparse, sector-balanced starting wall layout using the realtime
+ * deterministic generator.
  */
 export function generateStartBlocked(
   rows: number,

@@ -3,11 +3,11 @@ import {
   createCampaignGame,
   createDailyGame,
   createForgeGame,
-  decodeBoardHex,
-  decodeMoves,
+  decodeBoardBits,
+  decodeMoveIndices,
   DEFAULT_LAVA_FOUNTAIN_PREFS,
-  encodeBoardHex,
-  encodeMoves,
+  encodeBoardBits,
+  encodeMoveIndices,
   gameFromConfig,
   gameFromSearch,
   loadSavedForgedBoards,
@@ -22,11 +22,12 @@ import {
 } from "../index";
 
 describe("Lava Fountain serialization & URL codec", () => {
-  it("round-trips board hex serialization", () => {
+  it("round-trips bit-packed board serialization strictly", () => {
     const board = [1, 0, 1, 1, 0, 0, 1, 0, 1];
-    const hex = encodeBoardHex(board);
-    expect(decodeBoardHex(hex, board.length)).toEqual(board);
-    expect(decodeBoardHex("zzz", board.length)).toBeNull();
+    const encoded = encodeBoardBits(board);
+    expect(decodeBoardBits(encoded, board.length)).toEqual(board);
+    expect(decodeBoardBits("zzz", board.length)).toBeNull();
+    expect(decodeBoardBits("bad!", board.length)).toBeNull();
   });
 
   it("round-trips every mode through stateToSearch → gameFromSearch", () => {
@@ -100,8 +101,11 @@ describe("Lava Fountain serialization & URL codec", () => {
     const afterTwo = toggleTotem(toggleTotem(baseRandom, 0), 12);
     const scrubbedRandom = seekStep(afterTwo, 1);
 
-    const encoded = encodeMoves(scrubbedRandom.moves);
-    expect(decodeMoves(encoded, 25)).toEqual([0, 12]);
+    const encoded = encodeMoveIndices(
+      scrubbedRandom.moves.map((m) => m.index),
+      25,
+    );
+    expect(decodeMoveIndices(encoded, 25)).toEqual([0, 12]);
 
     const randomSearch = stateToSearch(scrubbedRandom);
     expect(randomSearch.mv).toBe(encoded);
@@ -164,6 +168,8 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(() => parseLavaFountainPreferences({ wrap: "yes" })).toThrow();
     expect(() => gameFromConfig({ preset: "bogus" } as never)).toThrow();
 
+    const historyBoard = Array.from<number>({ length: 25 }).fill(0);
+    historyBoard[0] = 1;
     const validHistory = {
       mode: "random" as const,
       preset: "5x5" as const,
@@ -175,16 +181,17 @@ describe("Lava Fountain serialization & URL codec", () => {
       dailyDate: null,
       campaignId: null,
       moves: 3,
-      moveIndices: [1, 2, 3],
+      board: encodeBoardBits(historyBoard),
+      mv: encodeMoveIndices([1, 2, 3], 25),
       parMoves: 2,
       elapsedMs: 1000,
       won: true,
     };
     expect(parseLavaFountainHistoryPayload(validHistory)).toEqual(validHistory);
     expect(() => parseLavaFountainHistoryPayload({ ...validHistory, mode: "bogus" })).toThrow();
-    expect(() =>
-      parseLavaFountainHistoryPayload({ ...validHistory, moveIndices: [999] }),
-    ).toThrow();
+    expect(() => parseLavaFountainHistoryPayload({ ...validHistory, mv: "bad!" })).toThrow();
+    expect(() => parseLavaFountainHistoryPayload({ ...validHistory, board: "bad!" })).toThrow();
+    expect(() => parseLavaFountainHistoryPayload({ ...validHistory, moves: 2 })).toThrow();
     expect(() => parseLavaFountainHistoryPayload({ ...validHistory, won: "yes" })).toThrow();
 
     const rawStore = new Map<string, unknown>([

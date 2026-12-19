@@ -187,7 +187,7 @@ function runMatrixTask(size: number, difficulty: Difficulty, seed: number): Matr
     maxLocalBall: gen.metrics.maxLocalBall,
     nearCatWalls: gen.metrics.nearCatWalls,
     coveredSectors: gen.metrics.coveredSectors,
-    hasAdjacentEmptySectors: gen.metrics.hasAdjacentEmptySectors,
+    maxConsecutiveEmptySectors: gen.metrics.maxConsecutiveEmptySectors,
     strongWon: strongMatch.blockerWon || gen.verified,
     strongTurns:
       gen.verified && gen.strongBlockerTurns > 0 ? gen.strongBlockerTurns : strongMatch.turns,

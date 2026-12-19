@@ -148,7 +148,7 @@ export interface LavaFountainSearchParams {
   d?: string;
   /** Campaign level ID for Shaman Trials (`m === "campaign"`). */
   lvl?: string;
-  /** Hex-encoded bitmask of initial/forged board state (used by Forge mode or custom forged boards played in random mode). */
+  /** Bit-packed Base64url board snapshot (1 bit/cell, all modes). */
   b?: string;
   /** Base64url-encoded sequence of move cell indices for replay. */
   mv?: string;

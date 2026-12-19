@@ -17,6 +17,7 @@ import {
   clampDim,
   clampMines,
   createMineSweeperGame,
+  decodeMineSweeperReplay,
   DEFAULT_MINE_SWEEPER_CONFIG,
   detectPreset,
   gameFromSearch,
@@ -332,20 +333,10 @@ export function useMineSweeperSession({
     (entry: MineSweeperHistoryEntry) => {
       setActiveHint(null);
       resetTimer();
-      if (entry.moves && entry.moves.length > 0) {
+      const decoded = decodeMineSweeperReplay(entry.g, 0);
+      if (decoded) {
         setReplayMode(true);
-        const next = createMineSweeperGame({
-          preset: entry.preset,
-          rows: entry.rows,
-          cols: entry.cols,
-          mines: entry.mines,
-          seed: entry.seed,
-          noGuess: entry.noGuess,
-          moves: entry.moves,
-          cursor: 0,
-          elapsedMs: entry.elapsedMs,
-        });
-        commitState(next, true);
+        commitState({ ...decoded, elapsedMs: entry.elapsedMs }, true);
         setAnnouncement(msg("game.mineSweeper.announce.loadedReplay", { seed: entry.seed }));
         return;
       }

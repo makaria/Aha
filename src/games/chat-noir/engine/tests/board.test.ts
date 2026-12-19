@@ -125,6 +125,19 @@ describe("chat-noir board generator & layout", () => {
     }
   });
 
+  it("prevents a blank half-board (maxConsecutiveEmptySectors <= 2) on Hard >= 9x9", () => {
+    for (const [size, seed] of [
+      [9, 200013],
+      [11, 207932],
+      [13, 583235],
+      [15, 215851],
+    ] as const) {
+      const res = generateVerifiedBoard({ rows: size, cols: size, difficulty: "hard", seed });
+      expect(res.metrics.maxConsecutiveEmptySectors).toBeLessThanOrEqual(2);
+      expect(res.metrics.coveredSectors).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("produces identical daily seeds for the same date", () => {
     expect(getDailySeed("2026-12-07")).toBe(getDailySeed("2026-12-07"));
     expect(getDailySeed("2026-12-07")).not.toBe(getDailySeed("2026-12-08"));

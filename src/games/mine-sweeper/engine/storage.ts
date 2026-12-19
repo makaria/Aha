@@ -2,17 +2,18 @@ import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
 import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
 import {
   ParseError,
-  parseArray,
   parseBoolean,
   parseEnum,
   parseFiniteNumber,
   parseIntegerInRange,
   parseNonNegInt,
+  parseNonEmptyString,
   parseRecord,
   parseUiPrefs,
   parseWithDefault,
 } from "@/lib/parse";
 import { maxMinesForBoard, MAX_DIM, MIN_DIM, PRESETS } from "./board";
+import { encodeMineSweeperReplay } from "./replayCodec";
 import type {
   MineSweeperConfig,
   MineSweeperHistoryEntry,
@@ -125,16 +126,9 @@ export function parseMineSweeperHistoryPayload(raw: unknown): MineSweeperHistory
   const rows = parseIntegerInRange(source.rows, MIN_DIM, MAX_DIM, "history.rows");
   const cols = parseIntegerInRange(source.cols, MIN_DIM, MAX_DIM, "history.cols");
   const cells = rows * cols;
-  const moves =
-    source.moves === undefined
-      ? undefined
-      : parseArray(
-          source.moves,
-          (v, p) => parseIntegerInRange(v, -cells, cells - 1, p),
-          "history.moves",
-        );
-  if (moves !== undefined && moves.length > cells * 2) {
-    throw new ParseError("history.moves", "too many moves");
+  const g = parseNonEmptyString(source.g, "history.g");
+  if (!/^[A-Za-z0-9_-]+$/.test(g)) {
+    throw new ParseError("history.g", "expected base64url replay code");
   }
   return {
     seed: parseNonNegInt(source.seed, "history.seed"),
@@ -153,7 +147,7 @@ export function parseMineSweeperHistoryPayload(raw: unknown): MineSweeperHistory
       cells - 1,
       "history.firstClickIdx",
     ),
-    ...(moves !== undefined ? { moves } : {}),
+    g,
   };
 }
 
@@ -182,7 +176,7 @@ export const mineSweeperPersistence = createGamePersistence<
       threeBv: state.threeBv,
       clicks: state.clicks,
       firstClickIdx: state.firstClickIdx,
-      moves: state.moves.slice(0, state.cursor),
+      g: encodeMineSweeperReplay(state),
     };
   },
 });

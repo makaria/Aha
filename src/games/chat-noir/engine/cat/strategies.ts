@@ -401,8 +401,8 @@ export function chooseMinimaxMove(
   return runHardMoveSearch(topo, blocked, cat, ws, getMinCutCells, false, prevCat).result;
 }
 
-/** Unified V2 Cat AI entry point operating on flat `BoardTopology` and cell index. */
-export function chooseCatMoveV2(
+/** Unified Cat AI entry point operating on flat `BoardTopology` and cell index. */
+export function chooseCatMoveOnTopology(
   topo: BoardTopology,
   blocked: Uint8Array,
   cat: number,
@@ -453,7 +453,7 @@ export function evaluateCatMove(
 
   const topo = buildBoardTopology(rows, cols);
 
-  const res = chooseCatMoveV2(topo, blocked, catIndex, {
+  const res = chooseCatMoveOnTopology(topo, blocked, catIndex, {
     difficulty,
     seed,
     turn: step,
@@ -486,7 +486,7 @@ function makeStrategyChoose(difficulty: Difficulty): (ctx: StrategyContext) => n
       }
     }
     const coord = fromIndex(bestCat, ctx.cols);
-    const res = chooseCatMoveV2(topo, ctx.blocked, toIndex(coord.x, coord.y, ctx.cols), {
+    const res = chooseCatMoveOnTopology(topo, ctx.blocked, toIndex(coord.x, coord.y, ctx.cols), {
       difficulty,
       seed: ctx.seed,
       turn: ctx.step,

@@ -19,7 +19,7 @@ export {
 export {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,
-  chooseCatMoveV2,
+  chooseCatMoveOnTopology,
   chooseEasyMove,
   chooseMinimaxMove,
   chooseNormalMove,

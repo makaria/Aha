@@ -4,6 +4,7 @@ import { getDailySeed } from "./daily";
 import { solveLightsOutGF2 } from "./solver";
 import { forEachAffectedIndex } from "./topology";
 import type {
+  GameMode,
   GridPreset,
   LavaFountainState,
   SavedForgedBoard,
@@ -217,6 +218,41 @@ export function createForgeGame(config: TotemBoardConfig, seedBoard?: number[]):
     cursor: 0,
     status: "ready",
     parMoves: null,
+    startedAt: null,
+    finishedAt: null,
+    elapsedMs: 0,
+  };
+}
+
+/** Rebuilds a playable state exactly from a stored initial board snapshot + mode metadata. */
+export function createGameFromBoardSnapshot(
+  config: TotemBoardConfig,
+  board: readonly number[],
+  meta: {
+    mode: Exclude<GameMode, "forge">;
+    preset: GridPreset;
+    seed: number;
+    dailyDate: string | null;
+    campaignId: string | null;
+  },
+): LavaFountainState {
+  const total = config.rows * config.cols;
+  const initialBoard =
+    board.length === total ? board.slice() : Array.from<number>({ length: total }).fill(0);
+  return {
+    mode: meta.mode,
+    preset: meta.preset,
+    config: { ...config },
+    seed: meta.seed,
+    dailyDate: meta.dailyDate,
+    campaignId: meta.campaignId,
+    initialBoard,
+    board: initialBoard.slice(),
+    clickedParity: Array.from<number>({ length: total }).fill(0),
+    moves: [],
+    cursor: 0,
+    status: isBoardSolved(initialBoard) ? "won" : "ready",
+    parMoves: computeParIfFast(initialBoard, config),
     startedAt: null,
     finishedAt: null,
     elapsedMs: 0,

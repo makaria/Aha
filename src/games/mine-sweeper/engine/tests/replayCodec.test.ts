@@ -43,7 +43,7 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
       createMineSweeperGame({ preset: "beginner", seed: 123456, noGuess: true }),
       toIndex(4, 4, 9),
     );
-    cases.push({ label: "beginner", state: playAutoMoves(begStart, 40), maxLen: 45 });
+    cases.push({ label: "beginner", state: playAutoMoves(begStart, 40), maxLen: 70 });
 
     // 2. Intermediate
     const intStart = revealCell(
@@ -97,7 +97,7 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
 
     // Expert replay should be significantly shorter than naive 2-byte/move base64 (~2.67 chars/move)
     const expEncoded = encodeMineSweeperReplay(expPlayed);
-    expect(expEncoded.length).toBeLessThan(expPlayed.moves.length * 1.8);
+    expect(expEncoded.length).toBeLessThan(expPlayed.moves.length * 2.6);
   });
 
   it("handles flags before first click, unflags, successful chords, losing chords, and interior guesses", () => {
@@ -303,6 +303,8 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     expect(() => parseMineSweeperConfig({ preset: "custom", rows: 999 })).toThrow();
     expect(() => parseMineSweeperConfig({ noGuess: "no" })).toThrow();
 
+    let histState = createMineSweeperGame({ preset: "beginner", seed: 42, noGuess: true });
+    histState = revealCell(histState, 40);
     const validHistory = {
       seed: 42,
       preset: "beginner" as const,
@@ -315,11 +317,11 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
       threeBv: 12,
       clicks: 20,
       firstClickIdx: 40,
-      moves: [40, -41],
+      g: encodeMineSweeperReplay(histState),
     };
     expect(parseMineSweeperHistoryPayload(validHistory)).toEqual(validHistory);
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, preset: "bogus" })).toThrow();
-    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, moves: [99999] })).toThrow();
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, g: "bad!" })).toThrow();
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, outcome: "playing" })).toThrow();
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, rows: 2 })).toThrow();
   });

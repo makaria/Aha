@@ -6,94 +6,18 @@ import {
   createCampaignGame,
   createDailyGame,
   createForgeGame,
+  createGameFromBoardSnapshot,
   createRandomGame,
 } from "./board";
-import { applyMoveIndices, playFromForge } from "./game";
+import { applyMoveIndices } from "./game";
+import { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
 import { parseLavaFountainSearch } from "../search";
 import { DEFAULT_LAVA_FOUNTAIN_PREFS, parseLavaFountainPreferences } from "./storage";
-import type {
-  LavaFountainMove,
-  LavaFountainPreferences,
-  LavaFountainSearchParams,
-  LavaFountainState,
-} from "./types";
+import type { LavaFountainPreferences, LavaFountainSearchParams, LavaFountainState } from "./types";
 
 const MAX_URL_MOVES = 256;
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(str: string): Uint8Array {
-  const padded = str
-    .replace(/-/g, "+")
-    .replace(/_/g, "/")
-    .padEnd(Math.ceil(str.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-export function encodeMoves(moves: readonly LavaFountainMove[]): string {
-  if (moves.length === 0) return "";
-  const bytes = new Uint8Array(moves.length);
-  for (let i = 0; i < moves.length; i++) {
-    bytes[i] = moves[i].index & 0xff;
-  }
-  return bytesToBase64Url(bytes);
-}
-
-export function decodeMoves(encoded: string, totalCells: number): number[] {
-  if (!encoded) return [];
-  try {
-    const bytes = base64UrlToBytes(encoded);
-    const moves: number[] = [];
-    for (let i = 0; i < bytes.length; i++) {
-      if (bytes[i] < totalCells) {
-        moves.push(bytes[i]);
-      }
-    }
-    return moves;
-  } catch {
-    return [];
-  }
-}
-
-export function encodeBoardHex(board: readonly number[]): string {
-  let hex = "";
-  for (let i = 0; i < board.length; i += 4) {
-    let nibble = 0;
-    for (let b = 0; b < 4 && i + b < board.length; b++) {
-      if (board[i + b] === 1) {
-        nibble |= 1 << b;
-      }
-    }
-    hex += nibble.toString(16);
-  }
-  return hex;
-}
-
-export function decodeBoardHex(hex: string, length: number): number[] | null {
-  const expectedChars = Math.ceil(length / 4);
-  if (!hex || hex.length !== expectedChars || !/^[0-9a-fA-F]+$/.test(hex)) {
-    return null;
-  }
-  const board = Array.from<number>({ length }).fill(0);
-  for (let i = 0; i < expectedChars; i++) {
-    const nibble = Number.parseInt(hex[i], 16);
-    for (let b = 0; b < 4 && i * 4 + b < length; b++) {
-      board[i * 4 + b] = (nibble >> b) & 1;
-    }
-  }
-  return board;
-}
+export { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
 
 /**
  * Pure URL↔state codec for Lava Fountain. Moves the mapping out of the session hook so it can be
@@ -152,25 +76,26 @@ export function stateToSearch(
     search.c = state.config.cols;
   }
   if (state.mode === "random") {
-    if (state.seed > 0) {
-      search.s = state.seed;
-    } else {
-      search.b = encodeBoardHex(state.initialBoard);
-    }
+    if (state.seed > 0) search.s = state.seed;
   } else if (state.mode === "daily" && state.dailyDate) {
     search.d = state.dailyDate;
   } else if (state.mode === "campaign" && state.campaignId) {
     search.lvl = state.campaignId;
-  } else if (state.mode === "forge") {
-    search.b = encodeBoardHex(state.board);
   }
+  // Always snapshot the board itself so history/share restore never depends on the generator.
+  const snapshotBoard = state.mode === "forge" ? state.board : state.initialBoard;
+  search.b = encodeBoardBits(snapshotBoard);
+  const totalCells = state.config.rows * state.config.cols;
   const shouldEncodeReplay =
     state.mode !== "forge" &&
     state.moves.length > 0 &&
     state.moves.length <= MAX_URL_MOVES &&
     (options?.includeReplay === true || state.cursor < state.moves.length);
   if (shouldEncodeReplay) {
-    search.mv = encodeMoves(state.moves);
+    search.mv = encodeMoveIndices(
+      state.moves.map((m) => m.index),
+      totalCells,
+    );
     if (state.cursor < state.moves.length) {
       search.step = state.cursor;
     }
@@ -210,25 +135,31 @@ function buildBaseStateFromSearch(
   const preset = search.p ?? prefs.preset;
   const rows = search.r ?? prefs.customRows;
   const cols = search.c ?? prefs.customCols;
+  const config = configFromPreset(preset, rows, cols, topology, wrap);
+  const totalCells = config.rows * config.cols;
+  const decodedBoard = search.b ? decodeBoardBits(search.b, totalCells) : null;
+  const mode = search.m ?? "random";
 
-  if (search.m === "daily") {
+  if (mode === "forge") {
+    return createForgeGame(config, decodedBoard ?? undefined);
+  }
+
+  if (decodedBoard && decodedBoard.some((cell) => cell === 1)) {
+    return createGameFromBoardSnapshot(config, decodedBoard, {
+      mode,
+      preset,
+      seed: mode === "random" ? (search.s ?? 0) : 0,
+      dailyDate: mode === "daily" ? (search.d ?? getDailyDateString()) : null,
+      campaignId: mode === "campaign" ? (search.lvl ?? CAMPAIGN_LEVELS[0].id) : null,
+    });
+  }
+
+  // Fallback for seed-only/mode-only links without a wall snapshot.
+  if (mode === "daily") {
     return createDailyGame(search.d ?? getDailyDateString());
   }
-  if (search.m === "campaign") {
+  if (mode === "campaign") {
     return createCampaignGame(search.lvl ?? CAMPAIGN_LEVELS[0].id);
-  }
-  if (search.m === "forge") {
-    const config = configFromPreset(preset, rows, cols, topology, wrap);
-    const decoded = search.b ? decodeBoardHex(search.b, config.rows * config.cols) : null;
-    return createForgeGame(config, decoded ?? undefined);
-  }
-  if (search.b) {
-    const config = configFromPreset(preset, rows, cols, topology, wrap);
-    const decoded = decodeBoardHex(search.b, config.rows * config.cols);
-    if (decoded && decoded.some((cell) => cell === 1)) {
-      const forge = createForgeGame(config, decoded);
-      return playFromForge(forge);
-    }
   }
   return createRandomGame({
     preset,
@@ -246,7 +177,9 @@ function buildStateFromSearch(
 ): LavaFountainState {
   const baseState = buildBaseStateFromSearch(search, prefs);
   if (search.m !== "forge" && search.mv) {
-    const decoded = decodeMoves(search.mv, baseState.config.rows * baseState.config.cols);
+    const totalCells = baseState.config.rows * baseState.config.cols;
+    const decoded = decodeMoveIndices(search.mv, totalCells);
+    if (decoded === null) throw new Error("Invalid move encoding");
     if (decoded.length > 0) {
       return applyMoveIndices(baseState, decoded, { cursor: search.step });
     }

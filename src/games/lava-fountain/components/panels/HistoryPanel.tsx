@@ -40,7 +40,7 @@ function isReplayable(item: LavaFountainHistoryRecord): boolean {
   return (
     item.mode === "daily" ||
     (item.mode === "campaign" && Boolean(item.campaignId)) ||
-    (item.mode === "random" && (item.seed > 0 || Boolean(item.boardHex)))
+    (item.mode === "random" && (item.seed > 0 || Boolean(item.board)))
   );
 }
 

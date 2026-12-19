@@ -14,8 +14,8 @@ Deterministic starting-wall generator for Chat Noir hex boards (`7×7`–`100×1
 
 ## Generation Pipeline
 
-1. **Anchored sparse placement** (`placeAnchoredWalls`): walls are sampled from tier density/offset targets with radius-2 dispersion caps (`maxLocalBall`, `nearCatWalls`), sector coverage requirements (`minSectors`, no adjacent empty sectors where required), and a protected buffer around the cat. Determinism comes from per-attempt seed hashing + `mulberry32`.
-2. **Effective Hard specs by size** (`getEffectiveTierSpec`): 9×9 `local<=4 / nearCat<=2 / minSectors=5 / no adjacent empty`; 11×11 `minSectors=4 / 55% mid`; 13×13 `local<=3 / nearCat<=1 / minSectors=3 / 45% mid`; 15–17×17 same dispersion with `+0` extra walls; 18×18+ fast geometry channel (`+0` extra, `minSectors=0`).
+1. **Anchored sparse placement** (`placeAnchoredWalls`): walls are sampled from tier density/offset targets with radius-2 dispersion caps (`maxLocalBall`, `nearCatWalls`), sector coverage requirements (`minSectors`, `maxConsecutiveEmptySectors <= 2` so walls wrap around the cat), and a protected buffer around the cat. Determinism comes from per-attempt seed hashing + `mulberry32`.
+2. **Effective Hard specs by size** (`getEffectiveTierSpec`): 9×9 `local<=4 / nearCat<=2 / minSectors=5`; 11×11 `minSectors=4 / 55% mid`; 13×13 `local<=3 / nearCat<=1 / minSectors=3 / maxConsecutiveEmptySectors=2 / 45% mid`; 15–17×17 same dispersion with `+0` extra walls; 18×18+ fast geometry channel (`+0` extra, `minSectors=0`).
 3. **Geometry gates** (`passesGeometryGate`): rejects layouts where the cat has no valid escape field, is immediately adjacent to the border path, violates dispersion/coverage caps, or (for non-small boards) has a min vertex cut smaller than the tier minimum.
 4. **Solvability verification**:
    - `easy` — simulate a casual blocker game (`simulateTrapGame`) and require a win of at least 4 turns.

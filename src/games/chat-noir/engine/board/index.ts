@@ -37,7 +37,8 @@ export interface BoardMetrics {
   readonly maxLocalBall: number;
   readonly nearCatWalls: number;
   readonly coveredSectors: number;
-  readonly hasAdjacentEmptySectors: boolean;
+  /** Longest circular run of consecutive empty 60° sectors (0..6). */
+  readonly maxConsecutiveEmptySectors: number;
 }
 
 export interface GeneratedBoardResult {
@@ -61,7 +62,7 @@ interface TierSpec {
   readonly maxLocalBall: number;
   readonly maxNearCat: number;
   readonly minSectors: number;
-  readonly forbidAdjacentEmptySectors: boolean;
+  readonly maxConsecutiveEmptySectors: number;
   readonly midRatio: number;
   readonly minWinTurns: number;
   readonly requireCasualLoss: boolean;
@@ -77,7 +78,7 @@ const TIER_SPECS: Record<Difficulty, TierSpec> = {
     maxLocalBall: 5,
     maxNearCat: 4,
     minSectors: 3,
-    forbidAdjacentEmptySectors: false,
+    maxConsecutiveEmptySectors: 2,
     midRatio: 0.68,
     minWinTurns: 4,
     requireCasualLoss: false,
@@ -91,7 +92,7 @@ const TIER_SPECS: Record<Difficulty, TierSpec> = {
     maxLocalBall: 5,
     maxNearCat: 3,
     minSectors: 4,
-    forbidAdjacentEmptySectors: false,
+    maxConsecutiveEmptySectors: 2,
     midRatio: 0.68,
     minWinTurns: 6,
     requireCasualLoss: false,
@@ -105,7 +106,7 @@ const TIER_SPECS: Record<Difficulty, TierSpec> = {
     maxLocalBall: 4,
     maxNearCat: 2,
     minSectors: 5,
-    forbidAdjacentEmptySectors: true,
+    maxConsecutiveEmptySectors: 2,
     midRatio: 0.65,
     minWinTurns: 8,
     requireCasualLoss: true,
@@ -126,7 +127,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
         maxLocalBall: 3,
         maxNearCat: 1,
         minSectors: 0,
-        forbidAdjacentEmptySectors: false,
+        maxConsecutiveEmptySectors: 2,
         midRatio: 0.45,
         maxExtraWalls: 0,
       };
@@ -137,7 +138,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
         maxLocalBall: 3,
         maxNearCat: 1,
         minSectors: 3,
-        forbidAdjacentEmptySectors: false,
+        maxConsecutiveEmptySectors: 2,
         midRatio: 0.45,
         maxExtraWalls: 0,
       };
@@ -148,7 +149,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
         maxLocalBall: 3,
         maxNearCat: 1,
         minSectors: 3,
-        forbidAdjacentEmptySectors: false,
+        maxConsecutiveEmptySectors: 2,
         midRatio: 0.45,
         maxExtraWalls: 1,
       };
@@ -157,7 +158,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
       return {
         ...base,
         minSectors: 4,
-        forbidAdjacentEmptySectors: false,
+        maxConsecutiveEmptySectors: 2,
         midRatio: 0.55,
         maxExtraWalls: 1,
       };
@@ -166,7 +167,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
       return {
         ...base,
         minSectors: 5,
-        forbidAdjacentEmptySectors: true,
+        maxConsecutiveEmptySectors: 2,
         midRatio: 0.68,
         maxExtraWalls: 1,
       };
@@ -177,7 +178,7 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
       maxLocalBall: 5,
       maxNearCat: 4,
       minSectors: 3,
-      forbidAdjacentEmptySectors: false,
+      maxConsecutiveEmptySectors: 2,
       midRatio: 0.68,
       maxExtraWalls: 1,
     };
@@ -313,12 +314,15 @@ export function evaluateBoardMetrics(
   }
 
   let coveredSectors = 0;
-  let hasAdjacentEmptySectors = false;
   for (let s = 0; s < 6; s++) {
     if (sectorHasWall[s]) coveredSectors++;
-    if (!sectorHasWall[s] && !sectorHasWall[(s + 1) % 6]) {
-      hasAdjacentEmptySectors = true;
-    }
+  }
+  let maxConsecutiveEmptySectors = 0;
+  for (let start = 0; start < 6; start++) {
+    if (sectorHasWall[start]) continue;
+    let run = 0;
+    while (run < 6 && !sectorHasWall[(start + run) % 6]) run++;
+    if (run > maxConsecutiveEmptySectors) maxConsecutiveEmptySectors = run;
   }
 
   return {
@@ -326,7 +330,7 @@ export function evaluateBoardMetrics(
     maxLocalBall,
     nearCatWalls,
     coveredSectors,
-    hasAdjacentEmptySectors,
+    maxConsecutiveEmptySectors,
   };
 }
 
@@ -475,7 +479,7 @@ function passesGeometryGate(
     if (metrics.maxLocalBall > spec.maxLocalBall) return false;
     if (metrics.nearCatWalls > spec.maxNearCat) return false;
     if (metrics.coveredSectors < spec.minSectors) return false;
-    if (spec.forbidAdjacentEmptySectors && metrics.hasAdjacentEmptySectors) {
+    if (metrics.maxConsecutiveEmptySectors > spec.maxConsecutiveEmptySectors) {
       return false;
     }
 

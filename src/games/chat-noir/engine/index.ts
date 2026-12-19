@@ -11,7 +11,7 @@ export {
   canOptimalPlayerCatchCat,
   chooseCasualBlockerMove,
   chooseCatMove,
-  chooseCatMoveV2,
+  chooseCatMoveOnTopology,
   chooseEasyMove,
   chooseDeepSearchMove,
   chooseMinimaxMove,

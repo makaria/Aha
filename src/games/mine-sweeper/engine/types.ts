@@ -118,8 +118,8 @@ export interface MineSweeperHistoryEntry {
   threeBv: number;
   clicks: number;
   firstClickIdx: number;
-  /** Recorded move sequence for full step-by-step replay (optional for legacy entries). */
-  moves?: number[];
+  /** Compact replay code embedding the generated minefield snapshot. */
+  g: string;
 }
 
 export type SolverStage = 1 | 2 | 3;
