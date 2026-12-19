@@ -3,7 +3,6 @@ import { Button } from "@/components/primitives/Button";
 import { useDevicePixelRatio } from "@/hooks/useDevicePixelRatio";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useT } from "@/i18n/react";
-import catPawUrl from "../../assets/cat-paw.svg";
 import {
   hexBoardSize,
   hexToPixel,
@@ -12,11 +11,11 @@ import {
   type ChatNoirState,
   type EscapeField,
 } from "../../engine";
+import { spriteScale } from "../cat/catAnimation";
+import { drawCanvasCat, loadCatPawSprite } from "../cat/canvasCat";
+import { useCatReveal } from "../cat/useCatReveal";
 import { getHeatmapMaxDist, resolveCellStyle } from "./boardModel";
-import { hopDirFromDelta, isLeftward, spriteScale, type GridPitch } from "./catAnimation";
-import { CAT_PALETTE_DARK, CAT_PALETTE_LIGHT, drawCatFrame } from "./catDraw";
-import type { CellCenterRef } from "./HexBoard";
-import { CAT_REST, CAT_TRAPPED } from "./catFrames";
+import { createCanvasCellCenterResolver, useBoardGeometry } from "./boardGeometry";
 
 export interface HexBoardCanvasProps {
   state: ChatNoirState;
@@ -29,17 +28,14 @@ export interface HexBoardCanvasProps {
   onCellClick: (x: number, y: number) => void;
   catRevealKey?: number;
   hideCat?: boolean;
-  cellCenterRef?: CellCenterRef;
 }
 
-const CAT_REVEAL_MS = 600;
 const HEX_RADIUS = 16;
 const HEX_GAP = 2;
 const HEX_STEP_X = Math.sqrt(3) * HEX_RADIUS + HEX_GAP;
 const HEX_STEP_Y = 1.5 * HEX_RADIUS + HEX_GAP * (Math.sqrt(3) / 2);
 const HEX_HALF_W = HEX_RADIUS * (Math.sqrt(3) / 2);
-const CANVAS_PITCH: GridPitch = { col: HEX_STEP_X, row: HEX_STEP_Y };
-const CAT_SCALE = spriteScale(CANVAS_PITCH);
+const CAT_SCALE = spriteScale({ col: HEX_STEP_X, row: HEX_STEP_Y });
 
 const UNIT_HEX_COS = Array.from({ length: 6 }, (_, i) => Math.cos((Math.PI / 180) * (60 * i - 30)));
 const UNIT_HEX_SIN = Array.from({ length: 6 }, (_, i) => Math.sin((Math.PI / 180) * (60 * i - 30)));
@@ -55,14 +51,6 @@ function drawHexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: n
   ctx.closePath();
 }
 
-function loadSpriteImage(url: string, onLoad: () => void): HTMLImageElement | null {
-  if (typeof Image === "undefined") return null;
-  const img = new Image();
-  img.onload = onLoad;
-  img.src = url;
-  return img;
-}
-
 export function HexBoardCanvas({
   state,
   isDark,
@@ -74,63 +62,32 @@ export function HexBoardCanvas({
   onCellClick,
   catRevealKey = 0,
   hideCat = false,
-  cellCenterRef,
 }: HexBoardCanvasProps) {
   const t = useT();
   const { rows, cols, cat, blocked, status, history, cursor } = state;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const boardGeometry = useBoardGeometry();
 
   const dpr = useDevicePixelRatio();
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const [catReveal, setCatReveal] = useState<{ key: number; progress: number }>({
-    key: catRevealKey,
-    progress: 1,
-  });
-  if (catReveal.key !== catRevealKey) {
-    setCatReveal({
-      key: catRevealKey,
-      progress: catRevealKey > 0 && !reduceMotion ? 0 : 1,
-    });
-  }
+  const catReveal = useCatReveal(catRevealKey, reduceMotion);
   const catRevealId = catReveal.key;
-
-  useEffect(() => {
-    if (catRevealId <= 0) return;
-    if (reduceMotion) {
-      setCatReveal((prev) => (prev.key === catRevealId ? { key: prev.key, progress: 1 } : prev));
-      return;
-    }
-    const start = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / CAT_REVEAL_MS);
-      setCatReveal((prev) => (prev.key === catRevealId ? { key: prev.key, progress: p } : prev));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [catRevealId, reduceMotion]);
   const [viewport, setViewport] = useState({ width: 640, height: 480, measured: false });
   const [camera, setCamera] = useState({ x: 0, y: 0, zoom: 1 });
 
   useEffect(() => {
-    if (!cellCenterRef) return;
-    const resolve = (x: number, y: number) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return null;
-      const rect = canvas.getBoundingClientRect();
-      const { cx, cy } = hexToPixel(x, y, HEX_RADIUS, HEX_GAP);
-      return {
-        x: rect.left + (camera.x + cx * camera.zoom) * (rect.width / viewport.width),
-        y: rect.top + (camera.y + cy * camera.zoom) * (rect.height / viewport.height),
-      };
-    };
-    cellCenterRef.current = resolve;
-    return () => {
-      if (cellCenterRef.current === resolve) cellCenterRef.current = null;
-    };
-  }, [cellCenterRef, camera, viewport.width, viewport.height]);
+    if (!boardGeometry) return;
+    return boardGeometry.setCellCenterResolver(
+      createCanvasCellCenterResolver({
+        getCanvas: () => canvasRef.current,
+        camera,
+        viewport,
+        hexRadius: HEX_RADIUS,
+        hexGap: HEX_GAP,
+      }),
+    );
+  }, [boardGeometry, camera, viewport]);
   const [spriteReadyTick, setSpriteReadyTick] = useState(0);
   const framedBoardKeyRef = useRef<string | null>(null);
   const prevViewportRef = useRef<{ width: number; height: number } | null>(null);
@@ -142,7 +99,7 @@ export function HexBoardCanvas({
 
   useEffect(() => {
     const bump = () => setSpriteReadyTick((n) => n + 1);
-    const paw = loadSpriteImage(catPawUrl, bump);
+    const paw = loadCatPawSprite(bump);
     pawRef.current = paw;
 
     return () => {
@@ -382,68 +339,21 @@ export function HexBoardCanvas({
       }
 
       // Draw Neko or paw print sprite on top of hexes so ears overlap naturally.
-      const { cx: catCx, cy: catCy } = hexToPixel(cat.x, cat.y, HEX_RADIUS, HEX_GAP);
       if (!hideCat) {
         const revealed = catRevealId === catRevealKey && catRevealKey > 0;
         const catAlpha = revealed ? 1 - Math.pow(1 - catReveal.progress, 2) : 1;
-        if (catAlpha > 0.01) {
-          if (status === "lose") {
-            const paw = pawRef.current;
-            if (paw && paw.complete && paw.naturalWidth > 0) {
-              const s = (HEX_RADIUS / 22) * 1.15;
-              ctx.save();
-              ctx.globalAlpha = catAlpha;
-              ctx.drawImage(paw, catCx - 16 * s, catCy - 14 * s, 32 * s, 28 * s);
-              ctx.restore();
-            }
-          } else {
-            let facingLeft = true;
-            for (let i = Math.min(cursor, history.length) - 1; i >= 0; i--) {
-              const entry = history[i];
-              if (entry?.catAfter) {
-                const prevPx = hexToPixel(
-                  entry.catBefore.x,
-                  entry.catBefore.y,
-                  HEX_RADIUS,
-                  HEX_GAP,
-                );
-                const nextPx = hexToPixel(entry.catAfter.x, entry.catAfter.y, HEX_RADIUS, HEX_GAP);
-                facingLeft = isLeftward(
-                  hopDirFromDelta(nextPx.cx - prevPx.cx, nextPx.cy - prevPx.cy),
-                );
-                break;
-              }
-            }
-            ctx.save();
-            ctx.fillStyle = isDark ? "#020617" : "#0f172a";
-            ctx.globalAlpha = 0.22 * catAlpha;
-            ctx.beginPath();
-            ctx.ellipse(
-              catCx + 1.5 * CAT_SCALE,
-              catCy + 8.5 * CAT_SCALE,
-              11 * CAT_SCALE,
-              3 * CAT_SCALE,
-              0,
-              0,
-              Math.PI * 2,
-            );
-            ctx.fill();
-            ctx.restore();
-            ctx.save();
-            ctx.globalAlpha = catAlpha;
-            drawCatFrame(
-              ctx,
-              status === "win" ? CAT_TRAPPED : CAT_REST,
-              catCx,
-              catCy,
-              CAT_SCALE,
-              !facingLeft,
-              isDark ? CAT_PALETTE_DARK : CAT_PALETTE_LIGHT,
-              status === "win" ? "sad" : "open",
-            );
-            ctx.restore();
-          }
-        }
+        drawCanvasCat(ctx, {
+          cat,
+          status,
+          isDark,
+          history,
+          cursor,
+          revealAlpha: catAlpha,
+          paw: pawRef.current,
+          hexRadius: HEX_RADIUS,
+          hexGap: HEX_GAP,
+          catScale: CAT_SCALE,
+        });
       }
 
       ctx.restore();

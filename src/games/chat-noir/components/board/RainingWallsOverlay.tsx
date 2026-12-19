@@ -4,7 +4,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import type { GenerationProgress } from "../../engine";
-import type { CellCenterRef } from "./HexBoard";
+import { useBoardGeometry } from "./boardGeometry";
 
 export interface RainingWallsOverlayProps {
   /** Whether the worker is actively generating a board. */
@@ -24,8 +24,6 @@ export interface RainingWallsOverlayProps {
   settledKey: number;
   /** Called when the settle animation for `generationKey` finishes (or is skipped). */
   onSettled: (key: number) => void;
-  /** Live board cell-center resolver (client coords) so walls land on exact hex cells. */
-  cellCenterRef?: CellCenterRef;
 }
 
 interface RainDrop {
@@ -76,9 +74,9 @@ export function RainingWallsOverlay({
   enabled,
   settledKey,
   onSettled,
-  cellCenterRef,
 }: RainingWallsOverlayProps) {
   const t = useT();
+  const boardGeometry = useBoardGeometry();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dpr = useDevicePixelRatio();
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -212,20 +210,19 @@ export function RainingWallsOverlay({
             const alpha = (isLead ? 0.92 : 0.48 * tailRatio) * rainFade;
 
             drawMiniHex(ctx, x, y, hexRadius * (isLead ? 0.94 : 0.86));
-            if (isLead) {
-              ctx.fillStyle = isDark
-                ? `rgba(251, 146, 60, ${alpha.toFixed(3)})`
-                : `rgba(71, 85, 105, ${alpha.toFixed(3)})`;
-              ctx.strokeStyle = isDark
-                ? `rgba(254, 215, 170, ${(alpha * 0.95).toFixed(3)})`
-                : `rgba(15, 23, 42, ${(alpha * 0.85).toFixed(3)})`;
+            if (isDark) {
+              // Match the dark-mode blocked wall (#0f172a) so the lead tile reads as a
+              // black wall, while trail tiles fade out quickly instead of looking like
+              // a solid stack of walls.
+              const fillAlpha = (isLead ? 0.95 : 0.3 * tailRatio) * rainFade;
+              ctx.fillStyle = `rgba(15, 23, 42, ${fillAlpha.toFixed(3)})`;
+              ctx.strokeStyle = `rgba(71, 85, 105, ${(fillAlpha * 0.95).toFixed(3)})`;
+            } else if (isLead) {
+              ctx.fillStyle = `rgba(71, 85, 105, ${alpha.toFixed(3)})`;
+              ctx.strokeStyle = `rgba(15, 23, 42, ${(alpha * 0.85).toFixed(3)})`;
             } else {
-              ctx.fillStyle = isDark
-                ? `rgba(100, 116, 139, ${alpha.toFixed(3)})`
-                : `rgba(100, 116, 139, ${alpha.toFixed(3)})`;
-              ctx.strokeStyle = isDark
-                ? `rgba(148, 163, 184, ${(alpha * 0.75).toFixed(3)})`
-                : `rgba(71, 85, 105, ${(alpha * 0.65).toFixed(3)})`;
+              ctx.fillStyle = `rgba(100, 116, 139, ${alpha.toFixed(3)})`;
+              ctx.strokeStyle = `rgba(71, 85, 105, ${(alpha * 0.65).toFixed(3)})`;
             }
             ctx.fill();
             ctx.lineWidth = isLead ? 1.4 : 0.9;
@@ -237,9 +234,8 @@ export function RainingWallsOverlay({
       // Phase 2: Actual fixed initial walls fall into place and lock with a subtle flash ring
       if (!isGeneratingRef.current && settleStartMs !== null && landingWalls) {
         const elapsedSec = settleElapsedMs / 1000;
-        const resolver = cellCenterRef?.current ?? null;
         const resolveCenter = (col: number, row: number) => {
-          const client = resolver ? resolver(col, row) : null;
+          const client = boardGeometry ? boardGeometry.resolveCellCenter(col, row) : null;
           if (!client) return null;
           return { x: client.x - rect.left, y: client.y - rect.top };
         };
@@ -291,12 +287,12 @@ export function RainingWallsOverlay({
           ctx.lineWidth = 1.4;
           if (p < 1) {
             ctx.strokeStyle = isDark
-              ? `rgba(251, 146, 60, ${(alpha * 0.5).toFixed(3)})`
+              ? `rgba(71, 85, 105, ${(alpha * 0.6).toFixed(3)})`
               : `rgba(234, 88, 12, ${(alpha * 0.4).toFixed(3)})`;
           } else if (lockAge < 0.09) {
             const f = Math.max(0, 1 - lockAge / 0.09);
             ctx.strokeStyle = isDark
-              ? `rgba(${Math.round(71 + 180 * f)}, ${Math.round(85 + 61 * f)}, ${Math.round(105 - 45 * f)}, ${alpha.toFixed(3)})`
+              ? `rgba(${Math.round(71 + 77 * f)}, ${Math.round(85 + 78 * f)}, ${Math.round(105 + 79 * f)}, ${alpha.toFixed(3)})`
               : `rgba(${Math.round(30 + 204 * f)}, ${Math.round(41 + 47 * f)}, ${Math.round(59 - 47 * f)}, ${alpha.toFixed(3)})`;
           } else {
             ctx.strokeStyle = isDark
@@ -322,7 +318,7 @@ export function RainingWallsOverlay({
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [visible, animate, generationKey, rows, cols, isDark, dpr, onSettled, cellCenterRef]);
+  }, [visible, animate, generationKey, rows, cols, isDark, dpr, onSettled, boardGeometry]);
 
   if (!visible) return null;
 

@@ -1,4 +1,3 @@
-import type { MutableRefObject } from "react";
 import type {
   CatThoughtTrace,
   ChatNoirConfig,
@@ -14,10 +13,6 @@ export interface ChatNoirFocusRequest {
   idx: number;
   nonce: number;
 }
-
-/** Returns the client-space center of a hex cell from the active board renderer. */
-export type CellCenterResolver = (x: number, y: number) => { x: number; y: number } | null;
-export type CellCenterRef = MutableRefObject<CellCenterResolver | null>;
 
 export interface HexBoardProps {
   state: ChatNoirState;
@@ -36,7 +31,6 @@ export interface HexBoardProps {
   focusRequest?: ChatNoirFocusRequest | null;
   catRevealKey?: number;
   hideCat?: boolean;
-  cellCenterRef?: CellCenterRef;
   /** Changes force-remount SVG cells so color changes skip the CSS fill transition. */
   wallsSnapKey?: number;
 }
@@ -62,7 +56,6 @@ export function HexBoard({
   focusRequest,
   catRevealKey = 0,
   hideCat = false,
-  cellCenterRef,
   wallsSnapKey = 1,
 }: HexBoardProps) {
   if (useCanvas) {
@@ -78,7 +71,6 @@ export function HexBoard({
         onCellClick={onCellClick}
         catRevealKey={catRevealKey}
         hideCat={hideCat}
-        cellCenterRef={cellCenterRef}
       />
     );
   }
@@ -102,7 +94,6 @@ export function HexBoard({
       focusRequest={focusRequest}
       catRevealKey={catRevealKey}
       hideCat={hideCat}
-      cellCenterRef={cellCenterRef}
       wallsSnapKey={wallsSnapKey}
     />
   );

@@ -1,4 +1,5 @@
 import { DESKTOP_CANVAS_CELL_THRESHOLD, type GameStatus, type WhatIfPreview } from "../../engine";
+import { CAT_TILE_COLORS, CAT_TILE_COLORS_DARK } from "../cat/catColors";
 
 export const MOBILE_CANVAS_DIM_THRESHOLD = 13;
 
@@ -6,18 +7,6 @@ export interface CellStyle {
   fill: string;
   stroke: string;
 }
-
-export const CAT_TILE_COLORS: Record<GameStatus, CellStyle> = {
-  playing: { fill: "#fef08a", stroke: "#ca8a04" },
-  win: { fill: "#bbf7d0", stroke: "#16a34a" },
-  lose: { fill: "#fef3c7", stroke: "#f59e0b" },
-};
-
-export const CAT_TILE_COLORS_DARK: Record<GameStatus, CellStyle> = {
-  playing: { fill: "#eab308", stroke: "#fde047" },
-  win: { fill: "#166534", stroke: "#4ade80" },
-  lose: { fill: "#92400e", stroke: "#fbbf24" },
-};
 
 /**
  * Single policy deciding when a board switches from interactive DOM SVG to frustum-culled Canvas.

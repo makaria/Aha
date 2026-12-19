@@ -1,5 +1,5 @@
 import { EVEN_ROW_DX, EVEN_ROW_DY, ODD_ROW_DX, ODD_ROW_DY, isInBounds } from "../../engine/hex";
-import type { HexCoord } from "../../engine";
+import { hexToPixel, type HexCoord } from "../../engine";
 import {
   CAT_HOP_FRAMES,
   SWF_COL_PITCH,
@@ -12,6 +12,50 @@ import {
 /** Six hex neighbours in odd-r layout, in the same order as `EVEN_ROW_DX` / `ODD_ROW_DX`. */
 export const HOP_DIRS = ["NE", "E", "SE", "SW", "W", "NW"] as const;
 export type HopDir = (typeof HOP_DIRS)[number];
+
+/** Active hop payload consumed by the SVG cat sprite. */
+export interface CatHop {
+  /** Changes on every fresh forward move so the hop replays. */
+  key: string;
+  dir: HopDir;
+  fromCx: number;
+  fromCy: number;
+}
+
+/** Minimal history entry shape needed to resolve cat facing / hop direction. */
+export interface CatHistoryStep {
+  readonly catBefore: HexCoord;
+  readonly catAfter: HexCoord | null;
+}
+
+export interface CatFacing {
+  readonly lastHopDir: HopDir | null;
+  readonly facingLeft: boolean;
+}
+
+/** Resolves the board-space hop direction between two adjacent cat cells. */
+export function hopDirBetween(from: HexCoord, to: HexCoord, radius: number, gap: number): HopDir {
+  const fromPx = hexToPixel(from.x, from.y, radius, gap);
+  const toPx = hexToPixel(to.x, to.y, radius, gap);
+  return hopDirFromDelta(toPx.cx - fromPx.cx, toPx.cy - fromPx.cy);
+}
+
+/** Finds the cat's most recent hop direction and facing from the move history. */
+export function resolveCatFacing(
+  history: readonly CatHistoryStep[],
+  cursor: number,
+  radius: number,
+  gap: number,
+): CatFacing {
+  for (let i = Math.min(cursor, history.length) - 1; i >= 0; i--) {
+    const entry = history[i];
+    if (entry?.catAfter) {
+      const dir = hopDirBetween(entry.catBefore, entry.catAfter, radius, gap);
+      return { lastHopDir: dir, facingLeft: isLeftward(dir) };
+    }
+  }
+  return { lastHopDir: null, facingLeft: true };
+}
 
 export const FRAME_MS = 1000 / SWF_FPS;
 
