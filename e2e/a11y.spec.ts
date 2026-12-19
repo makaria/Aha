@@ -141,7 +141,7 @@ test.describe("Accessibility: keyboard and screen-reader play", () => {
   test("Chat Noir: keyboard wall placement, hop announcement, describe, and jump to cat/hint", async ({
     page,
   }) => {
-    await page.goto("Chat-Noir?s=12345&d=normal&r=9&c=9");
+    await page.goto("Chat-Noir?r=9&d=n&s=12345");
     const cells = page.locator('svg [role="gridcell"]');
     await expect(cells).toHaveCount(81);
 

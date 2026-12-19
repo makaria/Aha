@@ -18,7 +18,9 @@ describe("chat-noir history & daily streaks", () => {
         difficulty: "normal" as const,
         outcome: "win" as const,
         movesCount: 12,
-        moves: [],
+        m: "",
+        k: "",
+        cat: 0,
         dailyDate: today,
       },
       {
@@ -30,7 +32,9 @@ describe("chat-noir history & daily streaks", () => {
         difficulty: "normal" as const,
         outcome: "win" as const,
         movesCount: 9,
-        moves: [],
+        m: "",
+        k: "",
+        cat: 0,
         dailyDate: yesterday,
       },
       {
@@ -42,7 +46,9 @@ describe("chat-noir history & daily streaks", () => {
         difficulty: "normal" as const,
         outcome: "lose" as const,
         movesCount: 5,
-        moves: [],
+        m: "",
+        k: "",
+        cat: 0,
       },
     ];
 
@@ -65,7 +71,9 @@ describe("chat-noir history & daily streaks", () => {
       difficulty: "normal" as const,
       outcome: "win" as const,
       movesCount: 5,
-      moves: [],
+      m: "",
+      k: "",
+      cat: 0,
     });
 
     const history = [won(getDailySeed(today)), won(getDailySeed(yesterday))];

@@ -32,6 +32,7 @@ import {
   preloadChatNoirSounds,
   playTurn,
   randomSeed,
+  restoreChatNoirHistoryEntry,
   searchEquals,
   seekStep,
   stateToSearch,
@@ -482,16 +483,7 @@ export function useChatNoirSession({
     (entry: ChatNoirHistoryEntry) => {
       cancelPendingGeneration();
       setHintCellIdx(null);
-      commitState(
-        createChatNoirGame({
-          rows: entry.rows,
-          cols: entry.cols,
-          difficulty: entry.difficulty,
-          seed: entry.seed,
-          moves: entry.moves,
-          cursor: 0,
-        }),
-      );
+      commitState(restoreChatNoirHistoryEntry(entry));
       setAnnouncement(msg("game.chatNoir.announce.loadedReplay", { seed: entry.seed }));
     },
     [commitState, cancelPendingGeneration],

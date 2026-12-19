@@ -65,8 +65,12 @@ function applyTimelineAtCursor(
   moves: number[],
   history: HistoryEntry[],
   cursor: number,
+  startCatOverride?: HexCoord,
 ): ChatNoirState {
-  const startCat: HexCoord = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+  const startCat: HexCoord = startCatOverride ?? {
+    x: Math.floor(cols / 2),
+    y: Math.floor(rows / 2),
+  };
   const clampedCursor = Math.max(0, Math.min(cursor, history.length));
   const blocked = initialBlocked.slice();
 
@@ -227,10 +231,71 @@ export function createChatNoirGameFromBlocked(
   difficulty: Difficulty,
   seed: number,
   initialBlocked: Uint8Array,
+  moves: readonly number[] = [],
+  cursor: number = moves.length,
 ): ChatNoirState {
   const safeRows = clampGridSize(rows);
   const safeCols = clampGridSize(cols);
-  return replayMoves(safeRows, safeCols, seed, difficulty, initialBlocked, [], 0);
+  return replayMoves(safeRows, safeCols, seed, difficulty, initialBlocked, moves.slice(), cursor);
+}
+
+export interface SnapshotGameOptions {
+  rows: number;
+  cols: number;
+  difficulty: Difficulty;
+  seed: number;
+  catStart: number;
+  initialBlocked: Uint8Array;
+  moves: readonly number[];
+  catPath: readonly (number | null)[];
+  cursor?: number;
+}
+
+/** Rebuilds an exact `ChatNoirState` from a stored board snapshot + recorded cat path. */
+export function createChatNoirGameFromSnapshot(options: SnapshotGameOptions): ChatNoirState {
+  const rows = clampGridSize(options.rows);
+  const cols = clampGridSize(options.cols);
+  const cells = rows * cols;
+  const initialBlocked =
+    options.initialBlocked.length === cells
+      ? options.initialBlocked.slice()
+      : new Uint8Array(cells);
+  const catStartIdx = Math.max(0, Math.min(cells - 1, options.catStart));
+  let cat: HexCoord = fromIndex(catStartIdx, cols);
+  const history: HistoryEntry[] = [];
+  const validMoves: number[] = [];
+  const stepCount = Math.min(options.moves.length, options.catPath.length);
+
+  for (let i = 0; i < stepCount; i++) {
+    const blockedCell = options.moves[i];
+    if (!Number.isInteger(blockedCell) || blockedCell < 0 || blockedCell >= cells) break;
+    const afterIdx = options.catPath[i];
+    validMoves.push(blockedCell);
+    if (afterIdx === null) {
+      history.push({ catBefore: cat, catAfter: null, blockedCell });
+      continue;
+    }
+    if (afterIdx < 0 || afterIdx >= cells) {
+      validMoves.pop();
+      break;
+    }
+    const catAfter = fromIndex(afterIdx, cols);
+    history.push({ catBefore: cat, catAfter, blockedCell });
+    cat = catAfter;
+  }
+
+  const cursor = Math.max(0, Math.min(options.cursor ?? validMoves.length, validMoves.length));
+  return applyTimelineAtCursor(
+    rows,
+    cols,
+    options.seed,
+    options.difficulty,
+    initialBlocked,
+    validMoves,
+    history,
+    cursor,
+    fromIndex(catStartIdx, cols),
+  );
 }
 
 /**

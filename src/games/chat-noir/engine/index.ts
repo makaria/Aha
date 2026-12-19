@@ -83,6 +83,7 @@ export {
   clampGridSize,
   createChatNoirGame,
   createChatNoirGameFromBlocked,
+  createChatNoirGameFromSnapshot,
   DEFAULT_GRID_SIZE,
   generateStartBlocked,
   getTargetWallCount,
@@ -93,6 +94,7 @@ export {
   seekStep,
   undoTurn,
   type CreateGameOptions,
+  type SnapshotGameOptions,
 } from "./game";
 export {
   EVEN_ROW_DX,
@@ -111,12 +113,22 @@ export {
   SQRT3,
   toIndex,
 } from "./hex";
+export {
+  applyCatDir,
+  bitsPerCell,
+  decodeCatMoves,
+  decodeUserMoves,
+  decodeWalls,
+  encodeCatMoves,
+  encodeUserMoves,
+  encodeWalls,
+  stepToCatDir,
+} from "./state";
 export { createRng, getDailyDateString, randomSeed } from "@/lib/prng";
 export { computeDailyStreak, getDailySeed, isDailyState } from "./daily";
 export {
   buildChatNoirShareUrl,
-  decodeMoves,
-  encodeMoves,
+  difficultyToShort,
   formatChatNoirShareMeta,
   formatShareSummary,
   gameFromSearch,
@@ -126,7 +138,9 @@ export {
   stateToSearch,
   parseChatNoirSearch,
   parseChatNoirSearchParams,
+  shortToDifficulty,
   type ChatNoirSearch,
+  type ShortDifficulty,
 } from "./serialization";
 export { playBlockSound, playMeowSound, playWinSound, preloadChatNoirSounds } from "./sound";
 export {
@@ -135,6 +149,7 @@ export {
   DEFAULT_CHAT_NOIR_CONFIG,
   parseChatNoirConfig,
   parseChatNoirHistoryPayload,
+  restoreChatNoirHistoryEntry,
   type ChatNoirConfig,
   type ChatNoirHistoryEntry,
   type ChatNoirHistoryPayload,

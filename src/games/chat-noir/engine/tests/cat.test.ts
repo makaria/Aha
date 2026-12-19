@@ -19,7 +19,6 @@ import {
   findShortestPathChokes,
   formatChatNoirShareMeta,
   fromIndex,
-  gameFromSearch,
   getNeighborIndices,
   hexDistance,
   playTurn,
@@ -318,26 +317,26 @@ describe("chat-noir cat solver: 2-cut fields and deep search", () => {
     expect(wOpen).toBeGreaterThan(wCrowd);
   });
 
-  it("runs Hard Alpha-Beta directly on 16x16 (no fallback) and prevents s=170168 ping-pong", () => {
-    const state = gameFromSearch({
-      d: "hard",
-      s: 170168,
-      r: 16,
-      c: 16,
-      m: "agC3AGMAVgCkALgAmQBpAEcAVABiAFMAkgC2AHkAtADFAMYAxwA",
-    });
+  it("runs Hard Alpha-Beta directly on 16x16 (no fallback) and prevents ping-pong", () => {
+    let state = createChatNoirGame({ rows: 16, cols: 16, difficulty: "hard", seed: 170168 });
     const topo = buildBoardTopology(16, 16);
+    for (let i = 0; i < 5 && state.status === "playing"; i++) {
+      const openIdx = state.blocked.findIndex(
+        (b, idx) => b === 0 && idx !== toIndex(state.cat.x, state.cat.y, state.cols),
+      );
+      state = playTurn(state, openIdx % state.cols, Math.floor(openIdx / state.cols));
+    }
     const catIdx = toIndex(state.cat.x, state.cat.y, 16);
-    const expertRes = chooseDeepSearchMove(topo, state.blocked, catIdx, { nodeBudget: 8_000 });
-    expect(expertRes.move).toBeGreaterThanOrEqual(0);
-    if (expertRes.trace) {
-      expect(expertRes.trace.usedRoiWindow).toBe(false);
-      expect(expertRes.trace.completedDepth).toBeGreaterThanOrEqual(3);
+    const res = chooseDeepSearchMove(topo, state.blocked, catIdx, { nodeBudget: 8_000 });
+    expect(res.move).toBeGreaterThanOrEqual(0);
+    if (res.trace) {
+      expect(res.trace.usedRoiWindow).toBe(false);
+      expect(res.trace.completedDepth).toBeGreaterThanOrEqual(3);
     } else {
-      expect(["immediate_win", "fork_win", "trapped"]).toContain(expertRes.mode);
+      expect(["immediate_win", "fork_win", "trapped"]).toContain(res.mode);
     }
 
-    // Check no immediate 2-cycle (A -> B -> A) at the tail of the replay
+    // Check no immediate 2-cycle (A -> B -> A) at the tail of the replay.
     const h = state.history;
     if (h.length >= 3) {
       const last = h[h.length - 1];

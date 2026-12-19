@@ -1,87 +1,77 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
 import { buildSearchUrl } from "@/lib/searchParams";
-import { parseChatNoirSearch, type ChatNoirSearch } from "../search";
+import {
+  difficultyToShort,
+  parseChatNoirSearch,
+  shortToDifficulty,
+  type ChatNoirSearch,
+} from "../search";
 import { AI_STRATEGIES } from "./cat/strategies";
-import { createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
-import type { ChatNoirState } from "./types";
+import {
+  createChatNoirGame,
+  createChatNoirGameFromBlocked,
+  createChatNoirGameFromSnapshot,
+  DEFAULT_GRID_SIZE,
+  generateStartBlocked,
+} from "./game";
+import {
+  decodeCatMoves,
+  decodeUserMoves,
+  decodeWalls,
+  encodeCatMoves,
+  encodeUserMoves,
+  encodeWalls,
+  getInitialCatIndex,
+  getStateCatPath,
+} from "./state";
+import type { ChatNoirState, HexCoord } from "./types";
 
-export { parseChatNoirSearch, parseChatNoirSearchParams, type ChatNoirSearch } from "../search";
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(str: string): Uint8Array {
-  const padded = str
-    .replace(/-/g, "+")
-    .replace(/_/g, "/")
-    .padEnd(Math.ceil(str.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
-
-export function encodeMoves(moves: readonly number[], totalCells: number): string {
-  if (moves.length === 0) return "";
-  if (totalCells <= 255) {
-    const bytes = new Uint8Array(moves.length);
-    for (let i = 0; i < moves.length; i++) bytes[i] = moves[i] & 0xff;
-    return bytesToBase64Url(bytes);
-  }
-  const bytes = new Uint8Array(moves.length * 2);
-  for (let i = 0; i < moves.length; i++) {
-    bytes[i * 2] = moves[i] & 0xff;
-    bytes[i * 2 + 1] = (moves[i] >> 8) & 0xff;
-  }
-  return bytesToBase64Url(bytes);
-}
-
-export function decodeMoves(encoded: string, totalCells: number): number[] {
-  if (!encoded) return [];
-  try {
-    const bytes = base64UrlToBytes(encoded);
-    const moves: number[] = [];
-    if (totalCells <= 255) {
-      for (let i = 0; i < bytes.length; i++) {
-        if (bytes[i] < totalCells) moves.push(bytes[i]);
-      }
-      return moves;
-    }
-    for (let i = 0; i + 1 < bytes.length; i += 2) {
-      const idx = bytes[i] | (bytes[i + 1] << 8);
-      if (idx < totalCells) moves.push(idx);
-    }
-    return moves;
-  } catch {
-    return [];
-  }
-}
+export {
+  difficultyToShort,
+  parseChatNoirSearch,
+  parseChatNoirSearchParams,
+  shortToDifficulty,
+  type ChatNoirSearch,
+  type ShortDifficulty,
+} from "../search";
+export {
+  decodeCatMoves,
+  decodeUserMoves,
+  decodeWalls,
+  encodeCatMoves,
+  encodeUserMoves,
+  encodeWalls,
+} from "./state";
 
 export function stateToSearch(
   state: ChatNoirState,
   options?: { includeReplay?: boolean },
 ): ChatNoirSearch {
+  const totalCells = state.rows * state.cols;
+  const defaultCat = Math.floor(state.rows / 2) * state.cols + Math.floor(state.cols / 2);
+  const initialCat = getInitialCatIndex(state);
   const search: ChatNoirSearch = {
-    d: state.difficulty,
+    r: state.rows,
+    d: difficultyToShort(state.difficulty),
     s: state.seed,
   };
-  if (state.rows !== DEFAULT_GRID_SIZE || state.cols !== DEFAULT_GRID_SIZE) {
-    search.r = state.rows;
+  if (state.cols !== state.rows) {
     search.c = state.cols;
+  }
+  if (initialCat !== defaultCat) {
+    search.cat = initialCat;
+  }
+  const walls = encodeWalls(state.initialBlocked);
+  if (walls) {
+    search.w = walls;
   }
   const shouldEncodeReplay =
     state.moves.length > 0 &&
     (options?.includeReplay === true || state.cursor < state.moves.length);
   if (shouldEncodeReplay) {
-    search.m = encodeMoves(state.moves, state.rows * state.cols);
+    search.m = encodeUserMoves(state.moves, totalCells);
+    search.k = encodeCatMoves(state.cols, getStateCatPath(state));
     if (state.cursor < state.moves.length) {
       search.t = state.cursor;
     }
@@ -90,26 +80,89 @@ export function stateToSearch(
 }
 
 export function hasReplayParams(search: ChatNoirSearch): boolean {
-  return search.m !== undefined || search.t !== undefined;
+  return search.m !== undefined || search.k !== undefined || search.t !== undefined;
 }
 
 export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
   const safe = parseChatNoirSearch(search);
   const rows = safe.r ?? DEFAULT_GRID_SIZE;
-  const cols = safe.c ?? DEFAULT_GRID_SIZE;
-  const moves = safe.m ? decodeMoves(safe.m, rows * cols) : [];
-  return createChatNoirGame({
+  const cols = safe.c ?? rows;
+  const totalCells = rows * cols;
+  const difficulty = safe.d ? shortToDifficulty(safe.d) : "normal";
+  const seed = safe.s ?? 0;
+  const defaultCat = Math.floor(rows / 2) * cols + Math.floor(cols / 2);
+  const startCat = safe.cat ?? defaultCat;
+  const moves = safe.m ? decodeUserMoves(safe.m, totalCells) : [];
+
+  // Bare route (no snapshot or seed): generate a fresh random board.
+  if (safe.w === undefined && safe.s === undefined) {
+    return createChatNoirGame({ rows, cols, difficulty, moves, cursor: safe.t });
+  }
+
+  let initialBlocked: Uint8Array;
+  if (safe.w !== undefined) {
+    initialBlocked = decodeWalls(safe.w, totalCells);
+  } else {
+    const center: HexCoord = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+    initialBlocked = generateStartBlocked(rows, cols, center, difficulty, seed);
+  }
+
+  if (safe.k !== undefined) {
+    const fullPath = decodeCatMoves(safe.k, rows, cols, startCat);
+    if (fullPath.length - 1 !== moves.length) {
+      throw new Error("Cat trajectory length does not match move count");
+    }
+    return createChatNoirGameFromSnapshot({
+      rows,
+      cols,
+      difficulty,
+      seed,
+      catStart: startCat,
+      initialBlocked,
+      moves,
+      catPath: fullPath.slice(1),
+      cursor: safe.t,
+    });
+  }
+
+  if (moves.length === 0) {
+    return createChatNoirGameFromSnapshot({
+      rows,
+      cols,
+      difficulty,
+      seed,
+      catStart: startCat,
+      initialBlocked,
+      moves,
+      catPath: [],
+      cursor: safe.t,
+    });
+  }
+
+  // Challenge link without cat directions: replay moves using the current Cat AI.
+  return createChatNoirGameFromBlocked(
     rows,
     cols,
-    difficulty: safe.d ?? "normal",
-    seed: safe.s,
+    difficulty,
+    seed,
+    initialBlocked,
     moves,
-    cursor: safe.t,
-  });
+    safe.t ?? moves.length,
+  );
 }
 
 export function searchEquals(a: ChatNoirSearch, b: ChatNoirSearch): boolean {
-  return a.d === b.d && a.s === b.s && a.r === b.r && a.c === b.c && a.m === b.m && a.t === b.t;
+  return (
+    a.r === b.r &&
+    a.c === b.c &&
+    a.d === b.d &&
+    a.w === b.w &&
+    a.m === b.m &&
+    a.k === b.k &&
+    a.s === b.s &&
+    a.cat === b.cat &&
+    a.t === b.t
+  );
 }
 
 export function hasSearchParams(search: ChatNoirSearch): boolean {
@@ -118,7 +171,11 @@ export function hasSearchParams(search: ChatNoirSearch): boolean {
     search.d !== undefined ||
     search.r !== undefined ||
     search.c !== undefined ||
-    search.m !== undefined
+    search.w !== undefined ||
+    search.m !== undefined ||
+    search.k !== undefined ||
+    search.cat !== undefined ||
+    search.t !== undefined
   );
 }
 
@@ -175,7 +232,7 @@ export function formatChatNoirShareMeta(
   };
 }
 
-const SEARCH_PARAM_KEYS = ["d", "s", "r", "c", "m", "t"] as const;
+const SEARCH_PARAM_KEYS = ["r", "c", "d", "w", "m", "k", "s", "cat", "t"] as const;
 
 export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string): string {
   return buildSearchUrl(
