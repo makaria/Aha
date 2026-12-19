@@ -302,6 +302,29 @@ export function useChatNoirSession({
       // in-flight worker before starting the new one.
       cancelPendingGeneration();
 
+      // Retrying the exact same board (Retry / same-seed New Game / daily replay)
+      // reuses the already-generated initial walls: no Worker, no regeneration, no
+      // wall-rain animation.
+      const canReuseBoard =
+        nextRows === cur.rows &&
+        nextCols === cur.cols &&
+        nextDiff === cur.difficulty &&
+        nextSeed === cur.seed &&
+        cur.initialBlocked.length === nextRows * nextCols;
+      if (canReuseBoard) {
+        commitState(
+          createChatNoirGameFromBlocked(
+            nextRows,
+            nextCols,
+            nextDiff,
+            nextSeed,
+            cur.initialBlocked.slice(),
+          ),
+        );
+        setAnnouncement(msg(newGameKey, { rows: nextRows, cols: nextCols }));
+        return;
+      }
+
       let animationStarted = false;
 
       // Sync path (or worker fallback): only animate when generation actually took long
