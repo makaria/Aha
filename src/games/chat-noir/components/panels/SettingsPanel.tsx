@@ -227,6 +227,19 @@ export function SettingsPanel({
         )}
       </div>
 
+      {/* Animation */}
+      <div className="border-t border-line pt-3">
+        <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">
+          {t("game.chatNoir.settings.animationHeading")}
+        </h3>
+        <GameSettingSwitch
+          label={t("game.chatNoir.settings.generationAnimation.label")}
+          description={t("game.chatNoir.settings.generationAnimation.description")}
+          checked={config.showGenerationAnimation}
+          onChange={(next) => onUpdateConfig({ showGenerationAnimation: next })}
+        />
+      </div>
+
       {/* Inspector */}
       <div className="border-t border-line pt-3">
         <h3 className="mb-2 text-xs font-semibold tracking-wide text-ink-muted uppercase">

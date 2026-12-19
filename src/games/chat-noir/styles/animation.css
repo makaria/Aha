@@ -65,6 +65,15 @@
   }
 }
 
+@keyframes cat-reveal {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 @keyframes wall-pop {
   0% {
     transform: scale(0.72);
@@ -143,6 +152,10 @@
   animation: meow-float 1.4s ease-out both;
 }
 
+.animate-cat-reveal {
+  animation: cat-reveal 600ms ease-out both;
+}
+
 .animate-wall-pop {
   animation: wall-pop 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -163,6 +176,7 @@
   .cn-cat-idle,
   .cn-cat-blink,
   .animate-cat-slump,
+  .animate-cat-reveal,
   .animate-paw-pop,
   .animate-meow-float,
   .animate-wall-pop,

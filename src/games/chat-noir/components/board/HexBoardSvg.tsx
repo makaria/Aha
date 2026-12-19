@@ -18,7 +18,7 @@ import {
 } from "../../engine";
 import { getGridNavTarget, GRID_NAV_KEYS } from "@/lib/rovingGrid";
 import { getHeatmapMaxDist, resolveCellStyle } from "./boardModel";
-import type { ChatNoirFocusRequest } from "./HexBoard";
+import type { CellCenterRef, ChatNoirFocusRequest } from "./HexBoard";
 import {
   escapeDirFor,
   hopDirFromDelta,
@@ -46,6 +46,10 @@ export interface HexBoardSvgProps {
   onCellHover?: (x: number, y: number) => void;
   onCellLeave?: () => void;
   focusRequest?: ChatNoirFocusRequest | null;
+  catRevealKey?: number;
+  hideCat?: boolean;
+  cellCenterRef?: CellCenterRef;
+  wallsSnapKey?: number;
 }
 
 type AlgoTagKey =
@@ -128,6 +132,10 @@ export function HexBoardSvg({
   onCellHover,
   onCellLeave,
   focusRequest,
+  catRevealKey = 0,
+  hideCat = false,
+  cellCenterRef,
+  wallsSnapKey = 1,
 }: HexBoardSvgProps) {
   const t = useT();
   const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
@@ -173,6 +181,25 @@ export function HexBoardSvg({
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!cellCenterRef) return;
+    const resolve = (x: number, y: number) => {
+      const svg = svgRef.current;
+      const ctm = svg?.getScreenCTM();
+      if (!svg || !ctm) return null;
+      const { cx, cy } = hexToPixel(x, y, radius, gap);
+      const pt = svg.createSVGPoint();
+      pt.x = cx;
+      pt.y = cy;
+      const screen = pt.matrixTransform(ctm);
+      return { x: screen.x, y: screen.y };
+    };
+    cellCenterRef.current = resolve;
+    return () => {
+      if (cellCenterRef.current === resolve) cellCenterRef.current = null;
+    };
+  }, [cellCenterRef, radius, gap]);
 
   const catIdx = toIndex(cat.x, cat.y, cols);
   const catPx = useMemo(() => hexToPixel(cat.x, cat.y, radius, gap), [cat.x, cat.y, radius]);
@@ -502,7 +529,7 @@ export function HexBoardSvg({
 
               return (
                 <g
-                  key={idx}
+                  key={`${idx}-${wallsSnapKey}`}
                   data-cell-idx={idx}
                   role="gridcell"
                   aria-colindex={x + 1}
@@ -636,16 +663,20 @@ export function HexBoardSvg({
           </g>
         )}
 
-        <CatSprite
-          cx={catPx.cx}
-          cy={catPx.cy}
-          pitch={pitch}
-          uiScale={radius / 22}
-          status={status}
-          facingLeft={facingLeft}
-          hop={activeHop}
-          escapeDir={escapeDir}
-        />
+        {!hideCat && (
+          <g key={catRevealKey} className={catRevealKey > 0 ? "animate-cat-reveal" : undefined}>
+            <CatSprite
+              cx={catPx.cx}
+              cy={catPx.cy}
+              pitch={pitch}
+              uiScale={radius / 22}
+              status={status}
+              facingLeft={facingLeft}
+              hop={activeHop}
+              escapeDir={escapeDir}
+            />
+          </g>
+        )}
       </svg>
     </div>
   );

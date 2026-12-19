@@ -100,13 +100,13 @@ test.describe("Chat Noir E2E smoke", () => {
       .getByRole("button", { name: "Hard" })
       .click();
     await expect(page).toHaveURL(/[?&]d=hard/);
-    await expect(page.getByText("Two-Step Lookahead")).toBeVisible();
+    await expect(page.getByText("Deep Alpha-Beta")).toBeVisible();
     await page.getByRole("button", { name: "9×9" }).click();
-    await expect(page.getByText("5 walls")).toBeVisible();
+    await expect(page.getByText("7+ walls")).toBeVisible();
     await page.getByRole("button", { name: "11×11" }).click();
-    await expect(page.getByText("8 walls")).toBeVisible();
+    await expect(page.getByText("6+ walls")).toBeVisible();
     await page.getByRole("button", { name: "13×13" }).click();
-    await expect(page.getByText("11 walls")).toBeVisible();
+    await expect(page.getByText("5+ walls")).toBeVisible();
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(169);
 
     // Switch to 25x25 via Custom board size -> Canvas renderer

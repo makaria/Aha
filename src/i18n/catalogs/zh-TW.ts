@@ -165,15 +165,15 @@ export const zhTW = {
   "game.chatNoir.ai.easy.howItWorks":
     "從棋盤邊緣向內計算距離，每次隨便挑一個離邊緣最近的方向走；既不會避開死路，也不會預判你的下一堵牆。",
   "game.chatNoir.ai.normal.label": "普通",
-  "game.chatNoir.ai.normal.algorithmName": "多路徑計數",
-  "game.chatNoir.ai.normal.summary": "初始牆適中 · 偏愛出口多的開闊方向",
+  "game.chatNoir.ai.normal.algorithmName": "2-Cut 位置判斷",
+  "game.chatNoir.ai.normal.summary": "初始牆適中 · 避開瓶頸並搶占開闊扇區",
   "game.chatNoir.ai.normal.howItWorks":
-    "會數一數每個方向還剩幾條最短逃跑路線，更喜歡往出口多、空間大的地方走，而不是鑽進狹窄死路。",
+    "用 2-Cut 抗封堵逃生勢場、路徑數量與開闊扇區可達性給每個相鄰格打分 —— 不做多步推演的位置型走法。",
   "game.chatNoir.ai.hard.label": "困難",
-  "game.chatNoir.ai.hard.algorithmName": "兩步預判",
-  "game.chatNoir.ai.hard.summary": "初始牆更少 · 會預判你的最佳堵截",
+  "game.chatNoir.ai.hard.algorithmName": "深度 Alpha-Beta 搜尋",
+  "game.chatNoir.ai.hard.summary": "初始牆最少 · 最多向後推演 7 層",
   "game.chatNoir.ai.hard.howItWorks":
-    "每走一步前，都會先模擬你最可能怎麼堵它，再挑一條即使被你最優應對、也最難被困住的路線。",
+    "結合 2-Cut 抗封堵勢場、Zobrist 置換表與迭代加深 Alpha-Beta 搜尋，主動尋找雙叉逃生與絕境纏鬥。",
 
   "game.chatNoir.announce.placedTrapped":
     "已在第 {{row}} 行第 {{col}} 列放置牆。黑貓被困住了！你用了 {{moves}} 步獲勝。",
@@ -203,6 +203,9 @@ export const zhTW = {
   "game.chatNoir.announce.newGame.easy": "已開始新的簡單模式（{{rows}}×{{cols}}）。",
   "game.chatNoir.announce.newGame.normal": "已開始新的普通模式（{{rows}}×{{cols}}）。",
   "game.chatNoir.announce.newGame.hard": "已開始新的困難模式（{{rows}}×{{cols}}）。",
+  "game.chatNoir.generating.label": "正在產生棋盤…",
+  "game.chatNoir.generating.progress": "正在產生棋盤… {{percent}}%",
+  "game.chatNoir.generating.announce": "正在產生新棋盤。",
   "game.chatNoir.announce.startedDaily": "已開始今天的每日挑戰。",
   "game.chatNoir.announce.undid": "已撤銷上一步。",
   "game.chatNoir.announce.loadedReplay": "已載入種子 #{{seed}} 的回放。",
@@ -217,18 +220,13 @@ export const zhTW = {
   "game.chatNoir.trace.easy.step3":
     "3. 決定：選擇 {{coord}}（距出口 {{dist}} 步）— 沒考慮還剩幾條路，也沒防你的下一堵牆。",
   "game.chatNoir.trace.normal.step2":
-    "2. 路徑計數：按（最短距離，最多路線）給相鄰格打分：{{summary}}。",
+    "2. 2-Cut 評分：比較各相鄰格的抗封堵能力、雙叉與開闊扇區：{{summary}}。",
   "game.chatNoir.trace.normal.step3":
-    "3. 決定：選擇 {{coord}}（距出口 {{dist}} 步，有 {{routes}} 條最短路線），儘量避開死衚衕。",
-  "game.chatNoir.trace.hard.step2.withBlock":
-    "2. 兩步預判：對每個候選位置，都模擬了你的最佳堵截 — 如果黑貓跳到 {{coord}}，你最有效的堵截是 {{blockCoord}}（堵完還剩 {{postDist}} 步）。",
-  "game.chatNoir.trace.hard.step2.withBlockBeats":
-    "2. 兩步預判：對每個候選位置，都模擬了你的最佳堵截 — 如果黑貓跳到 {{coord}}，你最有效的堵截是 {{blockCoord}}（堵完還剩 {{postDist}} 步）。這比 {{altCoord}} 更好：堵住 {{altBlockCoord}} 後還剩 {{altPostDist}} 步。",
-  "game.chatNoir.trace.hard.step2.direct":
-    "2. 兩步預判：對每個候選位置，都模擬了你的最佳堵截 — 如果黑貓跳到 {{coord}}，它可以直接逃脫。",
-  "game.chatNoir.trace.hard.step2.directBeats":
-    "2. 兩步預判：對每個候選位置，都模擬了你的最佳堵截 — 如果黑貓跳到 {{coord}}，它可以直接逃脫。這比 {{altCoord}} 更好：堵住 {{altBlockCoord}} 後還剩 {{altPostDist}} 步。",
-  "game.chatNoir.trace.hard.step3": "3. 決定：選擇 {{coord}}，即使被你最優應對，逃跑機會也最大。",
+    "3. 決定：選擇 {{coord}}（距出口 {{dist}} 步，有 {{routes}} 條最短路線），取得更強的 2-Cut 位置。",
+  "game.chatNoir.trace.hard.deep.step2":
+    "2. 深度搜尋：透過迭代加深 Alpha-Beta 與 2-Cut 抗封堵勢場評估候選位置：{{summary}}。",
+  "game.chatNoir.trace.hard.deep.step3":
+    "3. 決定：選擇 {{coord}}，在更深的攻防序列中最大化逃跑機會。",
 
   "game.chatNoir.share.outcome.win": "{{moves}} 步圍住了黑貓",
   "game.chatNoir.share.outcome.lose": "黑貓在 {{moves}} 步時逃走了",
@@ -363,10 +361,14 @@ export const zhTW = {
   "game.chatNoir.settings.inspector.coords.description": "在每個六邊形上顯示 (x, y) 座標。",
   "game.chatNoir.settings.canvasNote":
     "大棋盤會用 Canvas 渲染；下一步預演、黑貓思路和座標只在較小的棋盤上可用。",
+  "game.chatNoir.settings.animationHeading": "動畫",
+  "game.chatNoir.settings.generationAnimation.label": "落牆動畫",
+  "game.chatNoir.settings.generationAnimation.description":
+    "新棋盤產生耗時較長時播放落牆動畫；產生很快時跳過動畫。關閉後，產生期間棋盤保持鎖定並顯示進度提示。",
 
   "game.chatNoir.board.algoTag.easy": "貪心最短路",
-  "game.chatNoir.board.algoTag.normal": "路徑計數",
-  "game.chatNoir.board.algoTag.hard": "兩步預判",
+  "game.chatNoir.board.algoTag.normal": "2-Cut 位置",
+  "game.chatNoir.board.algoTag.hard": "深度搜尋",
   "game.chatNoir.board.cell.position": "第 {{row}} 行，第 {{col}} 列",
   "game.chatNoir.board.cell.distSteps": "距邊緣 {{dist}} 步",
   "game.chatNoir.board.cell.enclosed": "已無出路",
