@@ -3,14 +3,13 @@ import { msg } from "@/i18n/messages";
 import { formatMessage, getEnglishTranslator } from "@/i18n/translate";
 import { findCampaignLevel } from "./campaign";
 import {
-  applyMoveIndices,
   configFromPreset,
   createCampaignGame,
   createDailyGame,
   createForgeGame,
   createRandomGame,
-  playFromForge,
-} from "./game";
+} from "./board";
+import { applyMoveIndices, playFromForge } from "./game";
 import { decodeBoardHex } from "./serialization";
 import type { LavaFountainHistoryRecord } from "./storage";
 import type { LavaFountainState, SavedForgedBoard } from "./types";

@@ -1,4 +1,5 @@
 export * from "./a11y";
+export * from "./board";
 export * from "./campaign";
 export * from "./controller";
 export * from "./daily";

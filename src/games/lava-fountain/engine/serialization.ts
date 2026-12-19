@@ -2,14 +2,13 @@ import { getDailyDateString } from "@/lib/prng";
 import { buildSearchUrl } from "@/lib/searchParams";
 import { CAMPAIGN_LEVELS } from "./campaign";
 import {
-  applyMoveIndices,
   configFromPreset,
   createCampaignGame,
   createDailyGame,
   createForgeGame,
   createRandomGame,
-  playFromForge,
-} from "./game";
+} from "./board";
+import { applyMoveIndices, playFromForge } from "./game";
 import { parseLavaFountainSearch } from "../search";
 import { DEFAULT_LAVA_FOUNTAIN_PREFS, parseLavaFountainPreferences } from "./storage";
 import type {

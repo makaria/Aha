@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import { countLitTotems } from "./game";
+import { countLitTotems } from "./board";
 import { getAffectedIndices } from "./topology";
 import type { LavaFountainState, TotemBoardConfig } from "./types";
 
