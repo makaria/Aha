@@ -93,12 +93,12 @@ describe("chat-noir board generator & layout", () => {
     expect(getTargetWallCount(18, 18, "easy")).toBe(26);
     expect(getTargetWallCount(100, 100, "easy")).toBe(145);
 
-    // Normal: 7, 10, 12, 14 on the classic sizes, then ~1.05n.
+    // Normal: 7, 9, 10, 11 on the classic sizes, then ~0.9n.
     expect(getTargetWallCount(7, 7, "normal")).toBe(7);
-    expect(getTargetWallCount(9, 9, "normal")).toBe(10);
-    expect(getTargetWallCount(11, 11, "normal")).toBe(12);
-    expect(getTargetWallCount(13, 13, "normal")).toBe(14);
-    expect(getTargetWallCount(100, 100, "normal")).toBe(105);
+    expect(getTargetWallCount(9, 9, "normal")).toBe(9);
+    expect(getTargetWallCount(11, 11, "normal")).toBe(10);
+    expect(getTargetWallCount(13, 13, "normal")).toBe(11);
+    expect(getTargetWallCount(100, 100, "normal")).toBe(90);
 
     // Hard (merged Hard + Expert, tuned against Apex Cat): Expert curve.
     expect(getTargetWallCount(7, 7, "hard")).toBe(6);

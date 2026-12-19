@@ -7,7 +7,7 @@ Deterministic starting-wall generator for Chat Noir hex boards (`7×7`–`100×1
 - `generateVerifiedBoard(options)` → `GeneratedBoardResult` (`blocked: Uint8Array`, `cat` index, `verified`, metrics, reference solution, attempt stats).
 - `getTargetWallCount(rows, cols, difficulty)` → base wall count curve for the 3-tier ladder:
   - `easy`: `9/12/15/19` on `7/9/11/13`, then `max(19, round(1.45n))`.
-  - `normal`: `7/10/12/14` on `7/9/11/13`, then `max(14, round(1.05n))`.
+  - `normal`: `7/9/10/11` on `7/9/11/13`, then `max(11, round(0.9n))`.
   - `hard` (merged Hard + Expert, tuned against Apex Cat): `6/8/9/10` on `7/9/11/13`, then `max(10, round(0.78n))`.
 - `injectOuterWitnessWall(topo, blocked, cat, witnessCells, balls, maxLocalBall, minWallSpacing)` → places one anchor wall inside the Apex Cat's proven escape witness, restricted to `hexDist >= 3`, `minWallSpacing >= 2` (no adjacent walls), interior/mid-outer preference, and `maxLocalBall`.
 - `evaluateBoardMetrics(topo, blocked, cat, balls)` → wall count, radius-2 local dispersion (`maxLocalBall`), walls near the cat, 6-sector coverage, and adjacent-empty-sector flag.

@@ -206,10 +206,10 @@ export function getTargetWallCount(rows: number, cols: number, difficulty: Diffi
 
   if (difficulty === "normal") {
     if (minDim <= 7) return 7;
-    if (minDim <= 9) return 10;
-    if (minDim <= 11) return 12;
-    if (minDim <= 13) return 14;
-    return Math.max(14, Math.round(minDim * 1.05));
+    if (minDim <= 9) return 9;
+    if (minDim <= 11) return 10;
+    if (minDim <= 13) return 11;
+    return Math.max(11, Math.round(minDim * 0.9));
   }
 
   // Easy: scales gently with side length so large boards do not starve or flood.
