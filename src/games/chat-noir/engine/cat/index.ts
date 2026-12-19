@@ -19,12 +19,60 @@ export {
 export {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,
+  chooseCatMoveV2,
+  chooseEasyMove,
+  chooseMinimaxMove,
+  chooseNormalMove,
+  chooseSwindleMove,
   evaluateCatMove,
+  evaluateCatState,
   type CatMoveEvaluation,
+  type CatMoveOptions,
+  type CatMoveResult,
   type CatStrategy,
   type MinimaxMoveReport,
   type StrategyContext,
 } from "./strategies";
+export {
+  chooseCasualBlockerMove,
+  chooseStrongBlockerMove,
+  rankStrongBlockerMoves,
+  simulateTrapGame,
+  verifyStrongBlockerWin,
+  type BlockerContext,
+  type BlockerPolicy,
+  type SimulationResult,
+} from "./blockers";
+export {
+  DEFAULT_DEEP_SEARCH_NODE_BUDGET,
+  DEEP_SEARCH_FULL_MAX_CELLS,
+  DEEP_SEARCH_MAX_CELLS,
+  DEEP_SEARCH_ROI_RADIUS,
+  chooseDeepSearchMove,
+  type DeepSearchOptions,
+  type DeepSearchRootEval,
+  type DeepSearchTrace,
+} from "./deepSearch";
+export {
+  INF,
+  buildBoardTopology,
+  collectThreatCells,
+  compute1CutField,
+  compute2CutField,
+  computeComponentSize,
+  computeLocal2CutPotential,
+  computeRoi1CutField,
+  computeRoi2CutField,
+  computeWedgeReachability,
+  createFieldWorkspace,
+  extractRoiWindow,
+  findShortestPathChokes,
+  type BoardTopology,
+  type EscapeField1Cut,
+  type EscapeField2Cut,
+  type FieldWorkspace,
+  type RoiContext,
+} from "./field2cut";
 export { traceCatThought, type CandidateEval, type CatThoughtTrace } from "./trace";
 
 /**

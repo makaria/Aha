@@ -8,3 +8,5 @@ test-results/
 *.local
 npm-debug.log*
 pnpm-debug.log*
+
+bench-reports/

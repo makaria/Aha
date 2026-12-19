@@ -41,7 +41,12 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
   it("supports undo, step scrubbing, branching, and share round-trip (1-byte & 2-byte)", () => {
     const initial = createChatNoirGame({ rows: 11, cols: 11, difficulty: "normal", seed: 777777 });
     const s1 = playTurn(initial, 5, 4);
-    const s2 = playTurn(s1, 6, 5);
+    // Pick any still-open cell for the second move (the cat may have moved elsewhere).
+    const secondIdx = s1.blocked.findIndex(
+      (b, idx) =>
+        b === 0 && idx !== toIndex(s1.cat.x, s1.cat.y, s1.cols) && idx !== toIndex(5, 4, s1.cols),
+    );
+    const s2 = playTurn(s1, secondIdx % s1.cols, Math.floor(secondIdx / s1.cols));
     expect(s2.moves).toHaveLength(2);
     expect(s2.cursor).toBe(2);
 
@@ -98,11 +103,12 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
       c: 9,
     });
     expect(() => parseChatNoirSearch({ d: "expert", s: 12345 })).toThrow();
+    expect(() => parseChatNoirSearch({ d: "insane", s: 12345 })).toThrow();
     expect(() => parseChatNoirSearch({ s: -5 })).toThrow();
     expect(() => parseChatNoirSearch({ r: 999 })).toThrow();
     expect(() => parseChatNoirSearch({ m: 123 })).toThrow();
     expect(() => parseChatNoirSearch({ t: -3 })).toThrow();
-    expect(() => gameFromSearch({ d: "expert", s: 12345 } as never)).toThrow();
+    expect(() => gameFromSearch({ d: "insane", s: 12345 } as never)).toThrow();
   });
 
   it("strictly parses config and history payloads", () => {
@@ -116,6 +122,7 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
         showWhatIf: false,
         showMindSteps: false,
         showCoords: true,
+        showGenerationAnimation: false,
         showDailyButton: true,
         showActionBar: false,
         showHintButton: false,
@@ -124,11 +131,18 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
         keyboardShortcuts: true,
       }),
     ).toMatchObject({ difficulty: "hard", rows: 9, cols: 9, showCoords: true });
-    expect(parseChatNoirConfig({})).toMatchObject({ difficulty: "normal", rows: 11, cols: 11 });
+    expect(parseChatNoirConfig({})).toMatchObject({
+      difficulty: "normal",
+      rows: 11,
+      cols: 11,
+      showGenerationAnimation: true,
+    });
+    expect(() => parseChatNoirConfig({ difficulty: "expert" })).toThrow();
     expect(() => parseChatNoirConfig({ difficulty: "bogus" })).toThrow();
     expect(() => parseChatNoirConfig({ rows: "999" })).toThrow();
     expect(() => parseChatNoirConfig({ rows: 3 })).toThrow();
     expect(() => parseChatNoirConfig({ showPaths: 1 })).toThrow();
+    expect(() => parseChatNoirConfig({ showGenerationAnimation: 1 })).toThrow();
 
     const validHistory = {
       seed: 1,
@@ -141,6 +155,7 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
     };
     expect(parseChatNoirHistoryPayload(validHistory)).toEqual(validHistory);
     expect(() => parseChatNoirHistoryPayload({ ...validHistory, difficulty: "expert" })).toThrow();
+    expect(() => parseChatNoirHistoryPayload({ ...validHistory, difficulty: "insane" })).toThrow();
     expect(() => parseChatNoirHistoryPayload({ ...validHistory, moves: [999] })).toThrow();
     expect(() => parseChatNoirHistoryPayload({ ...validHistory, rows: 3 })).toThrow();
     expect(() => parseChatNoirHistoryPayload({ ...validHistory, outcome: "playing" })).toThrow();

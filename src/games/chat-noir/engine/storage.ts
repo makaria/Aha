@@ -23,6 +23,7 @@ export interface ChatNoirConfig extends GameUiPreferences {
   showWhatIf: boolean;
   showMindSteps: boolean;
   showCoords: boolean;
+  showGenerationAnimation: boolean;
 }
 
 export interface ChatNoirHistoryPayload {
@@ -49,6 +50,7 @@ export const DEFAULT_CHAT_NOIR_CONFIG: ChatNoirConfig = {
   showWhatIf: false,
   showMindSteps: false,
   showCoords: false,
+  showGenerationAnimation: true,
   ...DEFAULT_GAME_UI_PREFS,
 };
 
@@ -104,6 +106,12 @@ export function parseChatNoirConfig(raw: unknown): ChatNoirConfig {
       parseBoolean,
       defaults.showCoords,
       "config.showCoords",
+    ),
+    showGenerationAnimation: parseWithDefault(
+      source.showGenerationAnimation,
+      parseBoolean,
+      defaults.showGenerationAnimation,
+      "config.showGenerationAnimation",
     ),
     ...parseUiPrefs(source, defaults, "config"),
   };

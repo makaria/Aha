@@ -89,34 +89,16 @@ function buildThoughtSteps(
     ];
   }
 
-  // Hard: 2-Ply Adversarial Minimax
-  const coord = fmtCoord(chosen.coord);
-  const alt = candidates.find((c) => !c.chosen && c.worstCounterBlockCoord);
-  const altParams = alt
-    ? {
-        altCoord: fmtCoord(alt.coord),
-        altBlockCoord: fmtCoord(alt.worstCounterBlockCoord!),
-        altPostDist: fmtDist(alt.postBlockDist ?? alt.dist),
-      }
-    : null;
-
-  let step2: Message;
-  if (chosen.worstCounterBlockCoord) {
-    const params = {
-      coord,
-      blockCoord: fmtCoord(chosen.worstCounterBlockCoord),
-      postDist: fmtDist(chosen.postBlockDist ?? chosen.dist),
-    };
-    step2 = altParams
-      ? msg("game.chatNoir.trace.hard.step2.withBlockBeats", { ...params, ...altParams })
-      : msg("game.chatNoir.trace.hard.step2.withBlock", params);
-  } else {
-    step2 = altParams
-      ? msg("game.chatNoir.trace.hard.step2.directBeats", { coord, ...altParams })
-      : msg("game.chatNoir.trace.hard.step2.direct", { coord });
-  }
-
-  return [step1, step2, msg("game.chatNoir.trace.hard.step3", { coord })];
+  // Hard: iterative-deepening Alpha-Beta over 2-cut fields
+  const summary = candidates
+    .slice(0, 4)
+    .map((c) => `${fmtCoord(c.coord)} d=${fmtDist(c.dist)}, ${c.routes}r${c.chosen ? " ★" : ""}`)
+    .join(" · ");
+  return [
+    step1,
+    msg("game.chatNoir.trace.hard.deep.step2", { summary }),
+    msg("game.chatNoir.trace.hard.deep.step3", { coord: fmtCoord(chosen.coord) }),
+  ];
 }
 
 /**

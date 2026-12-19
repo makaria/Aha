@@ -2,7 +2,7 @@ import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
 import { buildSearchUrl } from "@/lib/searchParams";
 import { parseChatNoirSearch, type ChatNoirSearch } from "../search";
-import { AI_STRATEGIES } from "./ai/strategies";
+import { AI_STRATEGIES } from "./cat/strategies";
 import { createChatNoirGame, DEFAULT_GRID_SIZE } from "./game";
 import type { ChatNoirState } from "./types";
 

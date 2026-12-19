@@ -1,21 +1,7 @@
-import { shuffle } from "@/lib/random";
-import {
-  canOptimalPlayerCatchCat,
-  chooseCatMove,
-  computeEscapeField,
-  computeMinVertexCut,
-  getShortestPathDagCells,
-} from "./ai";
-import {
-  fromIndex,
-  getNeighborIndices,
-  hexDistance,
-  hexToPixel,
-  isBorder,
-  isInBounds,
-  toIndex,
-} from "./hex";
-import { createRng, randomSeed } from "@/lib/prng";
+import { chooseCatMove, computeEscapeField, computeMinVertexCut } from "./cat";
+import { generateVerifiedBoard, getTargetWallCount as getTargetWallCountV2 } from "./board";
+import { fromIndex, isBorder, isInBounds, toIndex } from "./hex";
+import { randomSeed } from "@/lib/prng";
 import type { ChatNoirState, Difficulty, HexCoord, HistoryEntry } from "./types";
 
 export const MIN_GRID_SIZE = 7;
@@ -31,97 +17,25 @@ export interface CreateGameOptions {
   cursor?: number;
 }
 
-const WALL_DENSITY: Record<Difficulty, number> = {
-  easy: 0.124, // ~15 walls on 11x11
-  normal: 0.091, // ~11 walls on 11x11
-  hard: 0.066, // ~8 walls on 11x11
-};
-
 export function clampGridSize(n: number): number {
   return Math.max(MIN_GRID_SIZE, Math.min(MAX_GRID_SIZE, Math.round(n)));
 }
 
 export function getTargetWallCount(rows: number, cols: number, difficulty: Difficulty): number {
-  const total = rows * cols;
-  return Math.max(3, Math.round(total * WALL_DENSITY[difficulty]));
+  return getTargetWallCountV2(rows, cols, difficulty);
 }
 
 /**
- * Whether `generateStartBlocked` runs the `canOptimalPlayerCatchCat` winnability tightening
- * pass. When true, the final wall count is decided by that search and may exceed
- * `getTargetWallCount`; when false, the generated board always has exactly the target count.
+ * Whether `generateStartBlocked` may add extra walls (up to +2) while verifying
+ * constructive solvability against the active Cat AI.
  */
 export function mayAddExtraWalls(rows: number, cols: number): boolean {
-  return Math.max(rows, cols) <= 7;
+  return rows * cols <= 225;
 }
 
 /**
- * Carves a guaranteed loop-free outward escape corridor from `cat` to a border cell.
- * Every step strictly increases hex distance from the center, guaranteeing O(max(R, C))
- * termination and 100% valid escape path on any grid size (including 100x100).
- */
-function carveEscapeCorridor(
-  cat: HexCoord,
-  rows: number,
-  cols: number,
-  rng: () => number,
-): Set<number> {
-  const corridor = new Set<number>();
-  let curIdx = toIndex(cat.x, cat.y, cols);
-  corridor.add(curIdx);
-
-  // Pick a random target angle so the guaranteed corridor isn't directionally biased.
-  const targetAngle = rng() * Math.PI * 2;
-  const targetDirX = Math.cos(targetAngle);
-  const targetDirY = Math.sin(targetAngle);
-  const centerPx = hexToPixel(cat.x, cat.y, 10, 0);
-
-  const maxSteps = rows + cols;
-  for (let step = 0; step < maxSteps; step++) {
-    const cur = fromIndex(curIdx, cols);
-    if (isBorder(cur.x, cur.y, rows, cols)) break;
-
-    const curDist = hexDistance(cat, cur);
-    const neighbors = getNeighborIndices(curIdx, rows, cols);
-    const outward = neighbors.filter((nIdx) => {
-      if (corridor.has(nIdx)) return false;
-      const nc = fromIndex(nIdx, cols);
-      return hexDistance(cat, nc) > curDist;
-    });
-
-    const pool = outward.length > 0 ? outward : neighbors.filter((n) => !corridor.has(n));
-    if (pool.length === 0) break;
-
-    // Score neighbors by alignment with targetAngle + slight jitter for organic feel.
-    let bestIdx = pool[0];
-    let bestScore = -Infinity;
-    for (const nIdx of pool) {
-      const nc = fromIndex(nIdx, cols);
-      const npx = hexToPixel(nc.x, nc.y, 10, 0);
-      const dx = npx.cx - centerPx.cx;
-      const dy = npx.cy - centerPx.cy;
-      const mag = Math.hypot(dx, dy) || 1;
-      const alignment = (dx * targetDirX + dy * targetDirY) / mag;
-      const score = alignment + (rng() - 0.5) * 0.6;
-      if (score > bestScore) {
-        bestScore = score;
-        bestIdx = nIdx;
-      }
-    }
-
-    curIdx = bestIdx;
-    corridor.add(curIdx);
-  }
-
-  return corridor;
-}
-
-/**
- * Generates a balanced, stratified starting wall layout:
- * - Constructively protects a guaranteed escape corridor (works on any grid size, zero retries).
- * - Keeps the cat's immediate 6 neighbors clear (fair opening).
- * - Distributes ~70% of walls in the tactical mid-ring and ~30% in the outer ring,
- *   balanced across all 6 angular sectors to prevent clumping.
+ * Generates a verified, sparse, sector-balanced starting wall layout using the V2
+ * realtime deterministic generator.
  */
 export function generateStartBlocked(
   rows: number,
@@ -130,135 +44,16 @@ export function generateStartBlocked(
   difficulty: Difficulty,
   seed: number,
 ): Uint8Array {
-  const rng = createRng(seed);
-  const total = rows * cols;
-  const blocked = new Uint8Array(total);
-  const targetWalls = getTargetWallCount(rows, cols, difficulty);
-
-  const protectedCells = carveEscapeCorridor(cat, rows, cols, rng);
-  const catIdx = toIndex(cat.x, cat.y, cols);
-  protectedCells.add(catIdx);
-
-  const catNeighbors = getNeighborIndices(catIdx, rows, cols);
-  if (Math.min(rows, cols) <= 8) {
-    // On tiny grids (e.g. 7x7), keep at least 3 immediate neighbors open (including the
-    // escape corridor) while allowing a few inner-ring walls so the board is winnable.
-    const extraOpen = shuffle(
-      catNeighbors.filter((n) => !protectedCells.has(n)),
-      2,
-      rng,
-    );
-    for (const adj of extraOpen) {
-      protectedCells.add(adj);
-    }
-  } else {
-    for (const adj of catNeighbors) {
-      protectedCells.add(adj);
-    }
-  }
-
-  const maxRadius = Math.max(2, Math.floor(Math.min(rows, cols) / 2));
-  const outerThreshold = Math.max(2, Math.floor(maxRadius * 0.78));
-  const centerPx = hexToPixel(cat.x, cat.y, 10, 0);
-
-  const midSectors: number[][] = Array.from({ length: 6 }, () => []);
-  const outerSectors: number[][] = Array.from({ length: 6 }, () => []);
-
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const idx = toIndex(x, y, cols);
-      if (protectedCells.has(idx)) continue;
-
-      const d = hexDistance(cat, { x, y });
-      const px = hexToPixel(x, y, 10, 0);
-      const angle = Math.atan2(px.cy - centerPx.cy, px.cx - centerPx.cx);
-      const sector = Math.floor((((angle + Math.PI) / (Math.PI * 2)) * 6) % 6);
-
-      if (d <= outerThreshold) {
-        midSectors[sector].push(idx);
-      } else {
-        outerSectors[sector].push(idx);
-      }
-    }
-  }
-
-  // Shuffle each sector bucket deterministically.
-  for (let s = 0; s < 6; s++) {
-    midSectors[s] = shuffle(midSectors[s], midSectors[s].length, rng);
-    outerSectors[s] = shuffle(outerSectors[s], outerSectors[s].length, rng);
-  }
-
-  const midTarget = Math.round(targetWalls * 0.7);
-  const outerTarget = targetWalls - midTarget;
-
-  const pickAcrossSectors = (buckets: number[][], count: number) => {
-    let placed = 0;
-    const order = shuffle([0, 1, 2, 3, 4, 5], 6, rng);
-    let madeProgress = true;
-    while (placed < count && madeProgress) {
-      madeProgress = false;
-      for (const s of order) {
-        if (placed >= count) break;
-        const candidate = buckets[s].pop();
-        if (candidate !== undefined) {
-          blocked[candidate] = 1;
-          placed++;
-          madeProgress = true;
-        }
-      }
-    }
-    return placed;
-  };
-
-  const midPlaced = pickAcrossSectors(midSectors, midTarget);
-  const outerPlaced = pickAcrossSectors(outerSectors, outerTarget + (midTarget - midPlaced));
-  const remaining = targetWalls - midPlaced - outerPlaced;
-  if (remaining > 0) {
-    pickAcrossSectors(midSectors, remaining);
-  }
-
-  // On 7x7 boards (radius 3), verify with Maker-Breaker game-tree search that an optimal
-  // player can provably catch even a perfect cat. If not, tighten non-protected min-cut
-  // cells (preferring closer cells) until the board is guaranteed winnable.
-  if (mayAddExtraWalls(rows, cols)) {
-    for (let guard = 0; guard < total; guard++) {
-      if (canOptimalPlayerCatchCat(cat, rows, cols, blocked, 5)) break;
-      const minCut = computeMinVertexCut(cat, rows, cols, blocked);
-      let tightenCandidates = minCut.cutCells
-        .filter((idx) => !protectedCells.has(idx) && !blocked[idx])
-        .sort(
-          (a, b) => hexDistance(cat, fromIndex(a, cols)) - hexDistance(cat, fromIndex(b, cols)),
-        );
-
-      // Fallback 1: non-protected cells on the shortest-path DAG.
-      if (tightenCandidates.length === 0) {
-        const field = computeEscapeField(rows, cols, blocked);
-        tightenCandidates = Array.from(getShortestPathDagCells(catIdx, field, blocked))
-          .filter((idx) => !protectedCells.has(idx) && !blocked[idx])
-          .sort(
-            (a, b) => hexDistance(cat, fromIndex(a, cols)) - hexDistance(cat, fromIndex(b, cols)),
-          );
-      }
-
-      // Fallback 2: any remaining non-protected cell that can still reach the border.
-      if (tightenCandidates.length === 0) {
-        const field = computeEscapeField(rows, cols, blocked);
-        for (let idx = 0; idx < total; idx++) {
-          if (!protectedCells.has(idx) && !blocked[idx] && Number.isFinite(field.dist[idx])) {
-            tightenCandidates.push(idx);
-          }
-        }
-        tightenCandidates.sort(
-          (a, b) => hexDistance(cat, fromIndex(a, cols)) - hexDistance(cat, fromIndex(b, cols)),
-        );
-      }
-
-      if (tightenCandidates.length === 0) break;
-      blocked[tightenCandidates[0]] = 1;
-    }
-  }
-
-  return blocked;
+  void cat;
+  const result = generateVerifiedBoard({
+    rows,
+    cols,
+    difficulty,
+    seed,
+    getMinCutCells: (catIdx, blocked) =>
+      computeMinVertexCut(fromIndex(catIdx, cols), rows, cols, blocked).cutCells,
+  });
+  return result.blocked;
 }
 
 function applyTimelineAtCursor(
@@ -423,6 +218,19 @@ export function createChatNoirGame(options: CreateGameOptions = {}): ChatNoirSta
   const cursor = options.cursor ?? moves.length;
 
   return replayMoves(rows, cols, seed, difficulty, initialBlocked, moves, cursor);
+}
+
+/** Builds a fresh `ChatNoirState` from an already-generated `initialBlocked` layout (e.g. Web Worker). */
+export function createChatNoirGameFromBlocked(
+  rows: number,
+  cols: number,
+  difficulty: Difficulty,
+  seed: number,
+  initialBlocked: Uint8Array,
+): ChatNoirState {
+  const safeRows = clampGridSize(rows);
+  const safeCols = clampGridSize(cols);
+  return replayMoves(safeRows, safeCols, seed, difficulty, initialBlocked, [], 0);
 }
 
 /**
