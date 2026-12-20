@@ -73,7 +73,7 @@ Given a particular solution $x_0$ and nullspace basis ("quiet patterns" that tog
 
 - `index.ts` — `solveLightsOutGF2`, `clearSolverCache`, and topology dispatch.
 - `types.ts` — Internal factorization and optimization interfaces.
-- `bitvec.ts` — 32-bit word-packed GF(2) primitives, row-bitmask helpers, `rrefSmall32`, `solveSmall32`, and LRU helpers.
+- `bitvec.ts` — 32-bit word-packed GF(2) primitives, row-bitmask helpers, `rrefBitMatrix`, `solveBitMatrix`, and LRU helpers.
 - `optimize.ts` — Gray-code exact search and reduced-basis 1-opt/2-opt descent.
 - `general.ts` — Universal cached bit-packed Gauss-Jordan RREF solver.
 - `cross.ts` — Classic Cross flat ($C \times C$) and toroidal ($2C \times 2C$) boundary reductions.

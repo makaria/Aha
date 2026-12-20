@@ -4,3 +4,11 @@ minimumReleaseAge: 4320
 
 # Block package versions whose publisher trust level downgraded compared to previous releases.
 trustPolicy: no-downgrade
+
+# Required by Vite+ (see its README): third-party Vite plugins peer-depend on `vite`, so without
+# this override pnpm installs a duplicate upstream `vite` whose plugin/config types conflict
+# with vite-plus's bundled core in tsc. Alias `vite` to the bundled core reported by
+# `vp toolchain vite-plus-core` (core version encodes the bundled Vite version); bump this
+# whenever `vite-plus` is upgraded.
+overrides:
+  vite: "npm:@voidzero-dev/vite-plus-core@8.4.4000"

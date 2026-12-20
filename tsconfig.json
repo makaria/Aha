@@ -6,6 +6,7 @@
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
+    "types": ["node"],
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "moduleDetection": "force",
@@ -20,6 +21,16 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src"],
-  "exclude": ["src/config/*.node.ts", "src/i18n/*.node.ts"]
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "dist-ssr",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    "bench-reports",
+    "src/config/*.node.ts",
+    "src/i18n/*.node.ts"
+  ]
 }

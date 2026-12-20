@@ -1,0 +1,9 @@
+#!/bin/sh
+# Block commits that fail formatting, lint, or typecheck.
+# Installed via `pnpm install` (package.json prepare) or `git config core.hooksPath .githooks`.
+echo "pre-commit: running pnpm check (format, lint, typecheck)..."
+if ! pnpm check; then
+  echo "" >&2
+  echo "pre-commit: pnpm check failed. Run 'pnpm check:fix' and re-stage before committing." >&2
+  exit 1
+fi

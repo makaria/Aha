@@ -20,9 +20,9 @@ Deterministic starting-wall generator for Chat Noir hex boards (`7×7`–`100×1
 3. **Geometry gates** (`passesGeometryGate`): rejects layouts where the cat has no valid escape field, is immediately adjacent to the border path, violates dispersion/coverage caps, or (for non-small boards) has a min vertex cut smaller than the tier minimum.
 4. **Witness-guided anchor injection (Hard)**: every geometry-passing Hard candidate runs the Apex prover (`proveForcedEscape`, 3000-node budget) and, while the cat has a proven forced escape, injects an outer witness wall via `injectOuterWitnessWall` (up to the remaining extra-wall budget), re-checking geometry. Layouts whose escape proof still holds are rejected.
 5. **Solvability verification**:
-   - `easy` — simulate a casual blocker game (`simulateTrapGame`) and require a win of at least 4 turns.
+   - `easy` — simulate a casual blocker game (`simulateTrapGame`) and require a win of at least 4 turns (3 on 7×7).
    - `normal` — `verifyStrongBlockerWin` vs the upgraded Normal (0-ply 2-Cut) cat, requiring `>= 6` turns.
-   - `hard` — `verifyStrongBlockerWin` against the real Hard cat (Apex Cat) with Top-1 opening (`>= 10` turns on 13×13+, `>= 8` on 11×11, `>= 3` on 7×7) and `CasualBlocker` must lose. Extra-wall tiers are interleaved with a delayed escalation cap so stubborn seeds add `+1/+2` anchor walls quickly instead of burning the whole base-wall attempt budget.
+   - `hard` — `verifyStrongBlockerWin` against the real Hard cat (Apex Cat) with Top-1 opening (`>= 10` turns on 13×13+, `>= 8` on 8×8–12×12, `>= 3` on 7×7) and `CasualBlocker` must lose. Extra-wall tiers are interleaved with a delayed escalation cap so stubborn seeds add `+1/+2` anchor walls quickly instead of burning the whole base-wall attempt budget.
    - Small budgets allow up to `+2` extra walls on 9×9 (`maxExtraWalls` caps these per size); if the full attempt budget fails, the best verified candidate or a geometry-gated fallback is returned with `verified: false`.
 6. **Large-board fast path**: boards larger than `225` cells skip the expensive simulation loop and return the anchored sparse layout directly (`attempts: 1`, `verified: true`).
 
@@ -72,4 +72,4 @@ Hard generation runs off the main thread via `new Worker(new URL("../engine/boar
 
 - `../tests/board.test.ts` — layout guarantees up to `100×100`, bit-identical determinism for identical seeds, dispersion invariants (`maxLocalBall <= 4`, `nearCat <= 2` on Hard ≥ `9×9`), `minWallSpacing >= 2` on Hard, 3-tier wall-count curves, witness-guided injection, 13×13 Apex escape regression (including seed `933589`), and constructive solvability checks.
 - `../tests/cat.test.ts` — Apex witness/proof/harmonic checks, cat solver/2-cut/deep-search checks that the generator relies on for verification.
-- Benchmarks live in `scripts/chat-noir-bench/` (`cli.ts --exp matrix --sizes 9,11,13 --diffs hard --seeds 50`), with temporary JSON output ignored under `bench-reports/`.
+- Benchmarks live in `scripts/chat-noir-bench/` (run `node scripts/chat-noir-bench/cli.ts --exp matrix --sizes 9,11,13 --diffs hard --seeds 50`), with temporary JSON output ignored under `bench-reports/`.

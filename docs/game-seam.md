@@ -1,0 +1,30 @@
+# Router-Free Game Seam, Snapshots & Storage
+
+`<Game>View.tsx` accepts `UrlSyncAdapter` + `PersistenceAdapter` so the web app, installed PWA, and single-file offline HTML run 100% of the same gameplay code — the adapters differ, gameplay does not:
+
+```
+Web / PWA (<Game>.tsx + useRouteUrlAdapter) ─┐
+Offline HTML (offline-main.tsx +             ├─→ <Game>View.tsx → use<Game>Session → useGameSession → gamePersistence
+  OfflineGameShell + NOOP_URL_ADAPTER) ──────┘
+```
+
+## Session Hook (`src/hooks/useGameSession.ts`)
+
+- `useRouteUrlAdapter` passes `resetScroll: false` on search-param updates so moves never reset scroll when zoomed/scrolled.
+- `useGameSession` handles: queued URL-sync echo suppression (bounded URL push queue); browser Back/Forward sync; safe async persistence hydration with hydration-gated serialized config writes; local active-session persistence across reloads (live play URLs stay move-free while Share lazily encodes full replay URLs via `buildSearchUrl`, not raw `window.location.href`); strict `parseRestoredSearch` validation; history capping (`DEFAULT_HISTORY_LIMIT = 100`).
+
+## Snapshot Codecs
+
+URL/share links and persisted history/sessions encode the bit-packed board + move timeline instead of just a seed — otherwise generator/AI improvements would silently rewrite an old link or history row. Each game shares one codec between URL and history adapters:
+
+- Chat Noir / Lava Fountain: `engine/state/codec.ts` (uses `src/lib/bitPack.ts`).
+- Mine Sweeper: `engine/replayCodec.ts`.
+- `search.ts` exposes a lenient `parse*SearchParams` (live URLs) and a strict `parse*Search` (restored snapshots) backed by `src/lib/parse.ts`. Decoders reject malformed, truncated, out-of-range, or non-zero-padding data instead of guessing; per-game snapshot formats are in `src/games/<slug>/README.md`.
+
+## Storage Split & Strict Restore
+
+- `localStorage` for small, synchronously readable settings/flags: `createLocalStore` / `useLocalStore` (`src/lib/localStore.ts`) and `createLocalStorageKeyValueStore` (`src/lib/kvStore.ts`). Falls back to in-memory when storage is blocked.
+- `IndexedDB` (`src/lib/idb.ts`) only for complex/large data: game `history`, `<game>:active-session` snapshots, and `lava-fountain:forged-boards` (`idbKeyValueStore`).
+- `sessionStorage` for per-tab PWA launch/install flags.
+- Service workers cannot read `localStorage` — anything a SW must read belongs in IndexedDB or comes through messaging.
+- Persisted config/history/session payloads are parsed strictly (`parseConfig` / `parseHistoryPayload` in `gamePersistence.ts`, `src/lib/parse.ts`). Unreadable data is excluded from app state while raw storage is left untouched; the user is alerted via `reportRestoreIssue` + `DataRestoreNotice`.
