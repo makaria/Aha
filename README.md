@@ -16,7 +16,7 @@
 - **Playwright** for end-to-end testing across desktop, iPad, mobile, and PWA/offline flows
 - **PWA + Standalone Offline HTML** — installable full suite and per-game PWAs with revisioned offline precaching, plus single-file `dist/offline/*.html` downloads
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for module boundaries, the 5-stage build/PWA pipeline, and game-specific invariants.
+See [docs/README.md](docs/README.md) for the repo map and links to topic docs (build/PWA pipeline, game seam, i18n, styling, UX/a11y) and per-game invariants.
 
 ## Development
 

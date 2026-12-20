@@ -411,7 +411,9 @@ test.describe("Chat Noir E2E smoke", () => {
     await expect
       .poll(async () =>
         page.evaluate(() => {
-          const c = document.querySelector('canvas[aria-label*="interactive canvas board"]');
+          const c = document.querySelector<HTMLCanvasElement>(
+            'canvas[aria-label*="interactive canvas board"]',
+          );
           if (!c) return -1;
           const r = c.getBoundingClientRect();
           return Math.abs(c.width - Math.round(r.width * window.devicePixelRatio));
