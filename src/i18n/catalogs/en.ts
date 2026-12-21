@@ -139,6 +139,7 @@ export const en = {
   "error.componentStack": "Component stack:\n{{stack}}",
   "error.unavailable": "Unable to load this game right now (you may be offline).",
   "error.retry": "Retry",
+  "error.startFresh": "Start fresh",
 
   "game.chatNoir.meta.title": "Chat Noir",
   "game.chatNoir.meta.shortTitle": "Chat Noir",

@@ -288,6 +288,19 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
     ).toThrow();
   });
 
+  it("throws in parseChatNoirSearchParams on invalid known params while ignoring unknown keys", () => {
+    expect(() => parseChatNoirSearchParams({ r: "999" })).toThrow();
+    expect(() => parseChatNoirSearchParams({ d: "hard", s: "123" })).toThrow();
+    expect(() => parseChatNoirSearchParams({ r: "9", cat: "81" })).toThrow();
+    expect(() => parseChatNoirSearchParams({ r: "abc", s: "123" })).toThrow();
+    expect(() => parseChatNoirSearchParams({ w: "bad!" })).toThrow();
+    expect(parseChatNoirSearchParams({ launch: "suite" })).toEqual({});
+    expect(parseChatNoirSearchParams({ d: "h", s: "42", launch: "suite" })).toEqual({
+      d: "h",
+      s: 42,
+    });
+  });
+
   it("guards out-of-bounds playTurn and handles non-square 7x100 boards quickly", () => {
     const start = performance.now();
     const state = createChatNoirGame({ rows: 7, cols: 100, difficulty: "hard", seed: 314159 });

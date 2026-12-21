@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildSearchUrl, parseOptionalNonNegInt } from "./searchParams";
+import { buildSearchUrl, parseOptionalNonNegInt, parseUrlNonNegInt } from "./searchParams";
 
 describe("parseOptionalNonNegInt", () => {
   it("rejects empty, whitespace-only, negative, and non-integer values", () => {
@@ -19,6 +19,19 @@ describe("parseOptionalNonNegInt", () => {
     expect(parseOptionalNonNegInt("0")).toBe(0);
     expect(parseOptionalNonNegInt("-0")).toBe(0);
     expect(parseOptionalNonNegInt(" 42 ")).toBe(42);
+  });
+});
+
+describe("parseUrlNonNegInt", () => {
+  it("parses valid non-negative integers and throws ParseError on invalid inputs", () => {
+    expect(parseUrlNonNegInt(0, "search.r")).toBe(0);
+    expect(parseUrlNonNegInt(" 42 ", "search.r")).toBe(42);
+    expect(() => parseUrlNonNegInt("", "search.r")).toThrow();
+    expect(() => parseUrlNonNegInt("abc", "search.r")).toThrow();
+    expect(() => parseUrlNonNegInt("-1", "search.r")).toThrow();
+    expect(() => parseUrlNonNegInt("1.5", "search.r")).toThrow();
+    expect(() => parseUrlNonNegInt(null, "search.r")).toThrow();
+    expect(() => parseUrlNonNegInt(undefined, "search.r")).toThrow();
   });
 });
 

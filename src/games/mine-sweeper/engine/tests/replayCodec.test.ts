@@ -336,5 +336,18 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     expect(fallback.preset).toBe("beginner");
     expect(fallback.seed).toBe(123456);
     expect(fallback.status).toBe("ready");
+    expect(() => gameFromSearch({ g: "invalid!" })).toThrow();
+  });
+
+  it("throws in parseMineSweeperSearchParams on invalid known params while ignoring unknown keys", () => {
+    expect(() => parseMineSweeperSearchParams({ p: "bogus" })).toThrow();
+    expect(() => parseMineSweeperSearchParams({ r: "999" })).toThrow();
+    expect(() => parseMineSweeperSearchParams({ p: "custom", r: "5", c: "5", m: "999" })).toThrow();
+    expect(() => parseMineSweeperSearchParams({ ng: "7" })).toThrow();
+    expect(parseMineSweeperSearchParams({ launch: "suite" })).toEqual({});
+    expect(parseMineSweeperSearchParams({ p: "beginner", s: "123", launch: "suite" })).toEqual({
+      p: "beginner",
+      s: 123,
+    });
   });
 });

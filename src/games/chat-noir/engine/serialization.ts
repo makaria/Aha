@@ -2,6 +2,7 @@ import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
 import { buildSearchUrl } from "@/lib/searchParams";
 import {
+  CHAT_NOIR_SEARCH_KEYS,
   difficultyToShort,
   parseChatNoirSearch,
   shortToDifficulty,
@@ -232,13 +233,11 @@ export function formatChatNoirShareMeta(
   };
 }
 
-const SEARCH_PARAM_KEYS = ["r", "c", "d", "w", "m", "k", "s", "cat", "t"] as const;
-
 export function buildChatNoirShareUrl(state: ChatNoirState, currentHref: string): string {
   return buildSearchUrl(
     currentHref,
     stateToSearch(state, { includeReplay: true }),
-    SEARCH_PARAM_KEYS,
+    CHAT_NOIR_SEARCH_KEYS,
   );
 }
 

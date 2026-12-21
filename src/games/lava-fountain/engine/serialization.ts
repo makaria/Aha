@@ -11,7 +11,7 @@ import {
 } from "./board";
 import { applyMoveIndices } from "./game";
 import { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
-import { parseLavaFountainSearch } from "../search";
+import { LAVA_FOUNTAIN_SEARCH_KEYS, parseLavaFountainSearch } from "../search";
 import { DEFAULT_LAVA_FOUNTAIN_PREFS, parseLavaFountainPreferences } from "./storage";
 import type { LavaFountainPreferences, LavaFountainSearchParams, LavaFountainState } from "./types";
 
@@ -103,26 +103,11 @@ export function stateToSearch(
   return search;
 }
 
-const SEARCH_PARAM_KEYS = [
-  "m",
-  "p",
-  "r",
-  "c",
-  "t",
-  "w",
-  "s",
-  "d",
-  "lvl",
-  "b",
-  "mv",
-  "step",
-] as const;
-
 export function buildLavaFountainShareUrl(state: LavaFountainState, currentHref: string): string {
   return buildSearchUrl(
     currentHref,
     stateToSearch(state, { includeReplay: true }),
-    SEARCH_PARAM_KEYS,
+    LAVA_FOUNTAIN_SEARCH_KEYS,
   );
 }
 

@@ -138,6 +138,7 @@ export const zhCN = {
   "error.componentStack": "组件堆栈：\n{{stack}}",
   "error.unavailable": "暂时无法加载这个游戏（可能当前离线）。",
   "error.retry": "重试",
+  "error.startFresh": "打开新对局",
 
   "game.chatNoir.meta.title": "黑猫",
   "game.chatNoir.meta.shortTitle": "黑猫",

@@ -1,4 +1,5 @@
 import {
+  ParseError,
   parseEnum,
   parseIntegerInRange,
   parseNonEmptyString,
@@ -6,9 +7,11 @@ import {
   parseOptional,
   parseRecord,
 } from "@/lib/parse";
-import { parseOptionalNonNegInt } from "@/lib/searchParams";
-import { MAX_DIM, MIN_DIM } from "./engine/board";
+import { parseUrlNonNegInt } from "@/lib/searchParams";
+import { MAX_DIM, maxMinesForBoard, MIN_DIM, PRESETS } from "./engine/board";
 import type { PresetId } from "./engine/types";
+
+export const MINE_SWEEPER_SEARCH_KEYS = ["p", "r", "c", "m", "s", "ng", "f", "g", "t"] as const;
 
 export interface MineSweeperSearch {
   /** Board preset ("beginner" | "intermediate" | "expert" | "custom"); superseded when `g` is set. */
@@ -31,35 +34,18 @@ export interface MineSweeperSearch {
   t?: number;
 }
 
-function parsePreset(val: unknown): PresetId | undefined {
-  if (val === "beginner" || val === "intermediate" || val === "expert" || val === "custom") {
-    return val;
-  }
-  return undefined;
-}
-
 export function parseMineSweeperSearchParams(raw: Record<string, unknown>): MineSweeperSearch {
-  const out: MineSweeperSearch = {};
-  const p = parsePreset(raw.p);
-  if (p !== undefined) out.p = p;
-  const r = parseOptionalNonNegInt(raw.r);
-  if (r !== undefined) out.r = r;
-  const c = parseOptionalNonNegInt(raw.c);
-  if (c !== undefined) out.c = c;
-  const m = parseOptionalNonNegInt(raw.m);
-  if (m !== undefined) out.m = m;
-  const s = parseOptionalNonNegInt(raw.s);
-  if (s !== undefined) out.s = s;
-  const ng = parseOptionalNonNegInt(raw.ng);
-  if (ng === 0 || ng === 1) out.ng = ng;
-  const f = parseOptionalNonNegInt(raw.f);
-  if (f !== undefined) out.f = f;
-  if (typeof raw.g === "string" && raw.g.length > 0) {
-    out.g = raw.g;
-  }
-  const t = parseOptionalNonNegInt(raw.t);
-  if (t !== undefined) out.t = t;
-  return out;
+  const candidate: Record<string, unknown> = {};
+  if (raw.p !== undefined) candidate.p = raw.p;
+  if (raw.r !== undefined) candidate.r = parseUrlNonNegInt(raw.r, "search.r");
+  if (raw.c !== undefined) candidate.c = parseUrlNonNegInt(raw.c, "search.c");
+  if (raw.m !== undefined) candidate.m = parseUrlNonNegInt(raw.m, "search.m");
+  if (raw.s !== undefined) candidate.s = parseUrlNonNegInt(raw.s, "search.s");
+  if (raw.ng !== undefined) candidate.ng = parseUrlNonNegInt(raw.ng, "search.ng");
+  if (raw.f !== undefined) candidate.f = parseUrlNonNegInt(raw.f, "search.f");
+  if (raw.g !== undefined) candidate.g = raw.g;
+  if (raw.t !== undefined) candidate.t = parseUrlNonNegInt(raw.t, "search.t");
+  return parseMineSweeperSearch(candidate);
 }
 
 const PRESET_IDS = ["beginner", "intermediate", "expert", "custom"] as const;
@@ -94,5 +80,14 @@ export function parseMineSweeperSearch(raw: unknown): MineSweeperSearch {
   if (g !== undefined) result.g = g;
   const t = parseOptional(source.t, parseNonNegInt, "search.t");
   if (t !== undefined) result.t = t;
+
+  if (result.m !== undefined) {
+    const presetSpec = result.p && result.p !== "custom" ? PRESETS[result.p] : undefined;
+    const rows = result.r ?? presetSpec?.rows ?? PRESETS.beginner.rows;
+    const cols = result.c ?? presetSpec?.cols ?? PRESETS.beginner.cols;
+    if (result.m < 1 || result.m > maxMinesForBoard(rows, cols)) {
+      throw new ParseError("search.m", "mine count out of range for board");
+    }
+  }
   return result;
 }

@@ -14,6 +14,7 @@ import {
   parseLavaFountainHistoryPayload,
   parseLavaFountainPreferences,
   parseLavaFountainSearch,
+  parseLavaFountainSearchParams,
   hasSearchParams,
   searchEquals,
   seekStep,
@@ -241,5 +242,17 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(boards[0].id).toBe("ok");
     expect(getRestoreIssues().some((issue) => issue.source === "forged-boards")).toBe(true);
     expect(rawStore.get("lava-fountain:forged-boards")).toBe(rawBefore);
+  });
+
+  it("throws in parseLavaFountainSearchParams on invalid known params while ignoring unknown keys", () => {
+    expect(() => parseLavaFountainSearchParams({ m: "bogus" })).toThrow();
+    expect(() => parseLavaFountainSearchParams({ r: "999" })).toThrow();
+    expect(() => parseLavaFountainSearchParams({ d: "not-a-date" })).toThrow();
+    expect(() => parseLavaFountainSearchParams({ mv: "bad!" })).toThrow();
+    expect(() => parseLavaFountainSearchParams({ w: "9" })).toThrow();
+    expect(parseLavaFountainSearchParams({ launch: "suite" })).toEqual({});
+    expect(
+      parseLavaFountainSearchParams({ m: "random", p: "6x6", s: "42", launch: "suite" }),
+    ).toEqual({ m: "random", p: "6x6", s: 42 });
   });
 });

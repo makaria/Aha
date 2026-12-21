@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
+import { parseLavaFountainSearch } from "../search";
 import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import { useT } from "@/i18n/react";
@@ -86,6 +87,7 @@ export function useLavaFountainSession({
     hasReplayParams,
     searchEquals,
     stateToSearch,
+    parseRestoredSearch: parseLavaFountainSearch,
     gameFromSearch,
     gameFromConfig,
     canHydrateState: (cur) => cur.moves.length === 0,

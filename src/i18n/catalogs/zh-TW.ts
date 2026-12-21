@@ -138,6 +138,7 @@ export const zhTW = {
   "error.componentStack": "元件堆疊：\n{{stack}}",
   "error.unavailable": "暫時無法載入這個遊戲（可能目前離線）。",
   "error.retry": "重試",
+  "error.startFresh": "開啟新對局",
 
   "game.chatNoir.meta.title": "黑貓",
   "game.chatNoir.meta.shortTitle": "黑貓",

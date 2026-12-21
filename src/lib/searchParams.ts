@@ -1,3 +1,5 @@
+import { ParseError } from "./parse";
+
 /**
  * Parses a URL query parameter into a non-negative integer, returning undefined if absent or invalid.
  */
@@ -15,6 +17,17 @@ export function parseOptionalNonNegInt(raw: unknown): number | undefined {
   }
   if (!Number.isInteger(n) || n < 0) return undefined;
   return n === 0 ? 0 : n;
+}
+
+/**
+ * Strictly parses a present URL query parameter into a non-negative integer, throwing ParseError if invalid.
+ */
+export function parseUrlNonNegInt(raw: unknown, path: string): number {
+  const n = parseOptionalNonNegInt(raw);
+  if (n === undefined) {
+    throw new ParseError(path, "expected a non-negative integer");
+  }
+  return n;
 }
 
 /**
