@@ -186,6 +186,8 @@ test.describe("Chat Noir E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
 
     // Per-game PWA manifest check
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
     const manifestRes = await request.get(`${baseURL}manifests/chat-noir.webmanifest`);
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as {
@@ -193,7 +195,7 @@ test.describe("Chat Noir E2E smoke", () => {
       name: string;
       icons: Array<{ sizes: string; purpose?: string }>;
     };
-    expect(manifest.id).toBe("../Chat-Noir");
+    expect(manifest.id).toBe(`${normalizedBase}Chat-Noir`);
     expect(manifest.name).toBe("Chat Noir");
     expect(manifest.icons.map((i) => i.sizes)).toEqual(["192x192", "512x512", "any", "512x512"]);
     expect(manifest.icons.every((i) => i.purpose !== "any maskable")).toBe(true);

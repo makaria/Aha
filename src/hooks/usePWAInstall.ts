@@ -273,10 +273,27 @@ export function useRouteManifest({
     if (typeof document === "undefined" || isOfflineFileProtocol()) return;
 
     const base = import.meta.env.BASE_URL;
-    const manifestChanged = updateLinkHref('link[rel="manifest"]', `${base}${manifestPath}`, true);
-    if (manifestChanged && deferredPrompt !== null) {
-      deferredPrompt = null;
-      notify();
+    const standalone = isStandalonePWA();
+
+    // Keep the installed PWA's manifest and Apple install metadata stable across in-app
+    // navigation so iOS/WebKit never re-evaluates a narrower per-game scope mid-session.
+    if (!standalone) {
+      const manifestChanged = updateLinkHref(
+        'link[rel="manifest"]',
+        `${base}${manifestPath}`,
+        true,
+      );
+      if (manifestChanged && deferredPrompt !== null) {
+        deferredPrompt = null;
+        notify();
+      }
+
+      updateLinkHref(
+        'link[rel="apple-touch-icon"]',
+        `${base}${versionedPublicAsset(appleIconPath)}`,
+        true,
+      );
+      updateMetaContent('meta[name="apple-mobile-web-app-title"]', shortTitle);
     }
 
     updateLinkHref(
@@ -284,16 +301,10 @@ export function useRouteManifest({
       `${base}${versionedPublicAsset(iconPath)}`,
       true,
     );
-    updateLinkHref(
-      'link[rel="apple-touch-icon"]',
-      `${base}${versionedPublicAsset(appleIconPath)}`,
-      true,
-    );
     updateMetaContent(
       'meta[name="theme-color"][media="(prefers-color-scheme: light)"]',
       themeColor,
     );
-    updateMetaContent('meta[name="apple-mobile-web-app-title"]', shortTitle);
   }, [manifestPath, iconPath, appleIconPath, themeColor, shortTitle, locale]);
 }
 

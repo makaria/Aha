@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { GAMES, type GameMeta } from "@/config/games";
 import { usePWA } from "@/hooks/usePWA";
@@ -371,8 +372,8 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
                 </span>
               </a>
             ) : (
-              <a
-                href={import.meta.env.BASE_URL}
+              <Link
+                to="/"
                 onClick={closePopover}
                 className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-subtle"
               >
@@ -380,7 +381,7 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
                 <span aria-hidden="true" className="text-ink-muted">
                   &rarr;
                 </span>
-              </a>
+              </Link>
             )}
           </>
         )}
