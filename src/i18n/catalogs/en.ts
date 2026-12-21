@@ -31,16 +31,19 @@ export const en = {
   "app.settings.ui.daily.label": "Daily Button",
   "app.settings.ui.daily.description": "Show the Daily Challenge button in the top bar.",
   "app.settings.ui.actionBar.label": "Action Bar",
-  "app.settings.ui.actionBar.description": "Show the controls strip directly under the board.",
+  "app.settings.ui.actionBar.description": "Show the quick controls bar below the board.",
   "app.settings.ui.hintButton.label": "Hint Button",
-  "app.settings.ui.hintButton.description": "Show the Hint button inside the action bar.",
+  "app.settings.ui.hintButton.description":
+    "Show a Hint button below the board when you want a nudge.",
   "app.settings.ui.replayBar.label": "Replay Bar",
-  "app.settings.ui.replayBar.description": "Show the step-by-step replay scrubber below the board.",
+  "app.settings.ui.replayBar.description":
+    "Show step-by-step playback controls below the board to review your moves.",
   "app.settings.ui.gameOverBanner.label": "Game Over Banner",
-  "app.settings.ui.gameOverBanner.description": "Show the floating win/loss banner over the board.",
+  "app.settings.ui.gameOverBanner.description":
+    "Show a win or loss banner over the board when a game ends.",
   "app.settings.ui.keyboardShortcuts.label": "Keyboard Shortcuts",
   "app.settings.ui.keyboardShortcuts.description":
-    "Enable single-key shortcuts (R, H, F, N, U) outside text fields.",
+    "Use single-key shortcuts (R, H, F, N, U) while playing.",
   "app.sidebar.collapseLabel": "Collapse sidebar",
   "app.sidebar.collapseTitle": "Collapse panel",
   "app.history.title": "Play History",
@@ -164,20 +167,23 @@ export const en = {
   "game.chatNoir.difficulty.hard": "hard",
 
   "game.chatNoir.ai.easy.label": "Easy",
-  "game.chatNoir.ai.easy.algorithmName": "Shortest-Path Greedy",
-  "game.chatNoir.ai.easy.summary": "More starting walls · Just takes the shortest way out",
+  "game.chatNoir.ai.easy.algorithmName": "Straight-Line Runner",
+  "game.chatNoir.ai.easy.summary":
+    "More starting walls · Always runs straight for the nearest edge",
   "game.chatNoir.ai.easy.howItWorks":
-    "Measures each open hex's distance to the nearest edge and simply steps to the closest neighbor — no detours, no lookahead.",
+    "Starts with extra walls to help you trap it. Neko simply runs toward the closest edge without planning ahead or dodging traps.",
   "game.chatNoir.ai.normal.label": "Normal",
-  "game.chatNoir.ai.normal.algorithmName": "2-Cut Positional",
-  "game.chatNoir.ai.normal.summary": "Balanced walls · Dodges bottlenecks and aims for open wedges",
+  "game.chatNoir.ai.normal.algorithmName": "Clever Dodger",
+  "game.chatNoir.ai.normal.summary":
+    "Balanced walls · Avoids tight bottlenecks and heads for open space",
   "game.chatNoir.ai.normal.howItWorks":
-    "Scores every neighbor with the 2-Cut anti-block escape field, route counts, and open-wedge reachability — positional play without multi-turn search.",
+    "Balanced starting walls. Neko avoids narrow choke points and prefers wide-open areas with multiple ways out, making you build a proper net.",
   "game.chatNoir.ai.hard.label": "Hard",
-  "game.chatNoir.ai.hard.algorithmName": "Apex Cat",
-  "game.chatNoir.ai.hard.summary": "Dispersed outer walls · Witness proofs + harmonic lookahead",
+  "game.chatNoir.ai.hard.algorithmName": "Escape Master",
+  "game.chatNoir.ai.hard.summary":
+    "Fewer, spread-out walls · Reads several moves ahead to slip past your traps",
   "game.chatNoir.ai.hard.howItWorks":
-    "Computes disjoint escape witnesses and must-play proofs, then runs harmonic-potential PVS with a Zobrist table and swindle fallback.",
+    "Fewer, widely spaced walls. Neko thinks several moves ahead, anticipates your blocks, and keeps looking for sneaky gaps even when cornered.",
 
   "game.chatNoir.announce.placedTrapped":
     "Placed wall at row {{row}} column {{col}}. Neko is trapped! You won in {{moves}} moves.",
@@ -215,23 +221,23 @@ export const en = {
   "game.chatNoir.announce.loadedReplay": "Loaded replay for seed #{{seed}}.",
 
   "game.chatNoir.trace.trapped.bfs":
-    "1. Reverse search: Expanded from {{borderCount}} open edge exits — no path reaches Neko (distance = ∞).",
+    "1. Measure exits: Checked all {{borderCount}} open edge tiles — none can reach Neko.",
   "game.chatNoir.trace.trapped.decision":
-    "2. Decision: Every escape route is sealed. Neko is trapped!",
+    "2. Decision: Every escape route is blocked. Neko is trapped!",
   "game.chatNoir.trace.step1":
-    "1. Reverse search: Started from {{borderCount}} edge exits (distance 0) and worked {{catDist}} layers inward to Neko.",
+    "1. Measure exits: Counted inward from {{borderCount}} open edge tiles — Neko is {{catDist}} steps from escaping.",
   "game.chatNoir.trace.easy.step2":
-    "2. Greedy choice: Checked {{neighbors}} open neighbors; the closest is {{minDist}} steps away, with {{tied}} tied.",
+    "2. Compare moves: Checked {{neighbors}} open neighbors; the closest to the edge is {{minDist}} steps away ({{tied}}).",
   "game.chatNoir.trace.easy.step3":
-    "3. Decision: Picked {{coord}} ({{dist}} steps from the edge) — ignoring route count and your next block.",
+    "3. Pick best: Chose {{coord}} ({{dist}} steps from the edge) — heading straight out without planning for your next wall.",
   "game.chatNoir.trace.normal.step2":
-    "2. 2-Cut scoring: Compared escape resistance, forks, and open wedges for neighbors: {{summary}}.",
+    "2. Compare moves: Weighed distance to the edge, open routes, and room to maneuver: {{summary}}.",
   "game.chatNoir.trace.normal.step3":
-    "3. Decision: Picked {{coord}} ({{dist}} steps from the edge, {{routes}} shortest routes) for the strongest 2-Cut position.",
+    "3. Pick best: Chose {{coord}} ({{dist}} steps out, {{routes}} quick routes) to stay out of tight corners.",
   "game.chatNoir.trace.hard.deep.step2":
-    "2. Apex proof: Evaluated candidates with disjoint escape witnesses, must-play proofs, and harmonic potential: {{summary}}.",
+    "2. Compare moves: Looked several turns ahead for open escape lanes and ways to sidestep your blocks: {{summary}}.",
   "game.chatNoir.trace.hard.deep.step3":
-    "3. Decision: Chose {{coord}} to maximize escape odds over the deepest forced sequence.",
+    "3. Pick best: Chose {{coord}} to keep the strongest escape chances against your best counters.",
 
   "game.chatNoir.share.outcome.win": "Trapped Neko in {{moves}} moves",
   "game.chatNoir.share.outcome.lose": "Neko ran free in {{moves}} moves",
@@ -278,30 +284,30 @@ export const en = {
   "game.chatNoir.action.retry": "Retry",
   "game.chatNoir.action.retryTitle": "Restart same puzzle",
 
-  "game.chatNoir.guide.title": "How to Play & Algorithms",
-  "game.chatNoir.guide.ariaLabel": "How to play and algorithm guide",
-  "game.chatNoir.guide.tooltip": "Strategy & Algorithm Guide",
+  "game.chatNoir.guide.title": "How to Play",
+  "game.chatNoir.guide.ariaLabel": "How to play and strategy guide",
+  "game.chatNoir.guide.tooltip": "Rules & Tips",
   "game.chatNoir.guide.winningStrategy": "How to Corner the Cat",
   "game.chatNoir.guide.strategyPrefix":
     "Click any open hex to place a wall. Don't chase Neko directly — instead, sketch a",
   "game.chatNoir.guide.strategyPerimeter": "loose ring 2–3 hexes away",
   "game.chatNoir.guide.strategySuffix": "using existing walls as anchors, then close the gaps.",
-  "game.chatNoir.guide.howCatAiThinks": "How the Cat Thinks at Each Difficulty",
+  "game.chatNoir.guide.howCatAiThinks": "Difficulty Levels",
   "game.chatNoir.guide.inspectorShortcuts": "Helpers & Shortcuts",
   "game.chatNoir.guide.shortcuts.whatIfLead": "Turn on",
   "game.chatNoir.guide.shortcuts.whatIfName": "Next-Move Preview",
   "game.chatNoir.guide.shortcuts.whatIfTail":
-    "in Settings to preview Neko's next hop and escape routes while hovering any open hex.",
+    "in Settings to see where Neko will jump before you place a wall.",
   "game.chatNoir.guide.shortcuts.mindLead": "Turn on",
   "game.chatNoir.guide.shortcuts.mindName": "Cat's Mind",
   "game.chatNoir.guide.shortcuts.mindMiddle": "to step through",
   "game.chatNoir.guide.shortcuts.mindStepsChain":
-    "1. Reverse Search → 2. Score Neighbors → 3. Pick Move",
+    "1. Measure Exits → 2. Compare Moves → 3. Pick Best",
   "game.chatNoir.guide.shortcuts.mindTail": "for the current board.",
   "game.chatNoir.guide.shortcuts.hintLead": "Use",
   "game.chatNoir.guide.shortcuts.hintName": "Hint",
   "game.chatNoir.guide.shortcuts.hintTail":
-    "(backed by adversarial lookahead and a min-cut check) to highlight a critical blocking hex.",
+    "to highlight a key tile that blocks Neko's best escape route.",
   "game.chatNoir.guide.shortcuts.touchLead": "Touch:",
   "game.chatNoir.guide.shortcuts.touchTap": "Tap",
   "game.chatNoir.guide.shortcuts.touchMiddle": "any open hex to place a wall, or",
@@ -325,9 +331,9 @@ export const en = {
   "game.chatNoir.guide.screenReader.optional":
     "Hint, Next-Move Preview, and Cat's Mind are optional helpers and are off by default; the game is fully playable from cell states and coordinates alone.",
 
-  "game.chatNoir.mind.phase1": "1. Reverse Search",
-  "game.chatNoir.mind.phase2": "2. Score Neighbors",
-  "game.chatNoir.mind.phase3": "3. Pick Move",
+  "game.chatNoir.mind.phase1": "1. Measure Exits",
+  "game.chatNoir.mind.phase2": "2. Compare Moves",
+  "game.chatNoir.mind.phase3": "3. Pick Best",
   "game.chatNoir.mind.title": "Cat's Mind · {{algorithm}}",
   "game.chatNoir.mind.stepsLabel": "Cat's Mind reasoning steps",
   "game.chatNoir.mind.inspectorLabel": "Cat's Mind inspector, {{algorithm}}",
@@ -342,41 +348,42 @@ export const en = {
   "game.chatNoir.history.replay": "Replay",
   "game.chatNoir.history.empty": "Finish a game to save it here for replay.",
 
-  "game.chatNoir.settings.difficultyHeading": "Difficulty & AI Algorithm",
+  "game.chatNoir.settings.difficultyHeading": "Difficulty",
   "game.chatNoir.settings.difficultyGroupLabel": "Difficulty",
   "game.chatNoir.settings.wallCount": "{{count}} walls",
   "game.chatNoir.settings.wallCountTitle":
-    "Base wall count. On small boards, extra walls are added as decided by the canOptimalPlayerCatchCat check to keep the board winnable.",
+    "Starting wall count. Extra walls may be added when needed so every board is guaranteed to be winnable.",
   "game.chatNoir.settings.boardSizeHeading": "Board Size",
   "game.chatNoir.settings.boardSizeGroupLabel": "Board size",
   "game.chatNoir.settings.custom": "Custom",
   "game.chatNoir.settings.sizeLabel": "Size",
   "game.chatNoir.settings.apply": "Apply",
-  "game.chatNoir.settings.inspectorHeading": "Inspector",
+  "game.chatNoir.settings.inspectorHeading": "Board Helpers",
   "game.chatNoir.settings.inspector.heatmap.label": "Escape Heatmap",
   "game.chatNoir.settings.inspector.heatmap.description":
-    "Color tiles by steps to the nearest edge.",
+    "Color open tiles by how many steps Neko needs to reach the edge.",
   "game.chatNoir.settings.inspector.shortestPaths.label": "Shortest Paths",
   "game.chatNoir.settings.inspector.shortestPaths.description":
-    "Highlight Neko's fastest escape routes.",
+    "Show Neko's quickest routes to the edge.",
   "game.chatNoir.settings.inspector.whatIf.label": "Next-Move Preview",
   "game.chatNoir.settings.inspector.whatIf.description":
-    "Hover (or hold on touch) a tile to preview Neko's next move.",
+    "Hover over a tile (or press and hold on touch) to see where Neko would jump next.",
   "game.chatNoir.settings.inspector.mind.label": "Cat's Mind",
   "game.chatNoir.settings.inspector.mind.description":
-    "Step-by-step AI decision trace below the board.",
+    "Show a step-by-step look at how Neko chooses its next move below the board.",
   "game.chatNoir.settings.inspector.coords.label": "Coordinates",
-  "game.chatNoir.settings.inspector.coords.description": "Show (x, y) coordinates on every hex.",
+  "game.chatNoir.settings.inspector.coords.description":
+    "Show column and row numbers on every tile.",
   "game.chatNoir.settings.canvasNote":
-    "Large boards use Canvas rendering; Next-Move Preview, Cat's Mind, and Coordinates are available on smaller SVG boards.",
+    "On large boards, Next-Move Preview, Cat's Mind, and Coordinates are turned off to keep panning and zooming smooth.",
   "game.chatNoir.settings.animationHeading": "Animation",
-  "game.chatNoir.settings.generationAnimation.label": "Raining Walls Animation",
+  "game.chatNoir.settings.generationAnimation.label": "Raining Walls",
   "game.chatNoir.settings.generationAnimation.description":
-    "Animate walls raining onto the board when a new board takes a while to generate. Short generations skip the animation; when off, the board stays locked with a progress indicator.",
+    "Watch walls rain down the board while larger or harder boards are being set up. Turn off to show a simple loading bar instead.",
 
-  "game.chatNoir.board.algoTag.easy": "Greedy",
-  "game.chatNoir.board.algoTag.normal": "2-Cut",
-  "game.chatNoir.board.algoTag.hard": "Deep Search",
+  "game.chatNoir.board.algoTag.easy": "Direct",
+  "game.chatNoir.board.algoTag.normal": "Clever",
+  "game.chatNoir.board.algoTag.hard": "Master",
   "game.chatNoir.board.cell.position": "Row {{row}}, Column {{col}}",
   "game.chatNoir.board.cell.distSteps": "{{dist}} steps from edge",
   "game.chatNoir.board.cell.enclosed": "enclosed",
@@ -411,7 +418,7 @@ export const en = {
   "game.chatNoir.board.releaseToPlace": " — release to place",
   "game.chatNoir.board.ariaLabel": "{{title}} {{rows}} by {{cols}} hexagonal board",
   "game.chatNoir.board.canvasHint":
-    "Canvas ({{rows}}×{{cols}}): drag to pan, scroll/pinch to zoom, tap to block.",
+    "{{rows}}×{{cols}} board: drag to move around, scroll or pinch to zoom, tap to place a wall.",
   "game.chatNoir.board.zoomOut": "Zoom out",
   "game.chatNoir.board.zoomIn": "Zoom in",
   "game.chatNoir.board.fit": "Fit",
@@ -433,35 +440,35 @@ export const en = {
   "game.mineSweeper.topBar.dailyTitle": "Play today's shared Daily board",
   "game.mineSweeper.topBar.newGameTitle": "Start a new random board (Shortcut: R)",
 
-  "game.mineSweeper.guide.title": "Mine Sweeper: Rules & Logic",
+  "game.mineSweeper.guide.title": "How to Play Mine Sweeper",
   "game.mineSweeper.guide.ariaLabel": "How to play and logic tips",
-  "game.mineSweeper.guide.tooltip": "Rules, Quick Reveal & Logic Tips",
+  "game.mineSweeper.guide.tooltip": "Rules & Tips",
   "game.mineSweeper.guide.rulesHeading": "Basic Rules & Quick Controls",
   "game.mineSweeper.guide.safeFirstClick.label": "Safe First Click:",
   "game.mineSweeper.guide.safeFirstClick.text":
-    "Your opening click always clears a guaranteed safe 3×3 zone.",
+    "Your first tap is always safe and opens a clear 3×3 starting area.",
   "game.mineSweeper.guide.flagging.label": "Flagging:",
   "game.mineSweeper.guide.flagging.body":
-    "Right-click (triggers instantly on mouse-down), long-press on touch, or switch the play bar to",
+    "Right-click, press and hold on touch, or switch the bottom bar to",
   "game.mineSweeper.guide.flagging.flagLabel": "Flag",
   "game.mineSweeper.guide.flagging.tail": "mode (shortcut",
   "game.mineSweeper.guide.flagging.close": ").",
-  "game.mineSweeper.guide.chording.label": "Quick Reveal (Chording):",
+  "game.mineSweeper.guide.chording.label": "Quick Reveal:",
   "game.mineSweeper.guide.chording.text":
     "When a revealed number has exactly that many flags around it, click it (or use Left+Right / Middle-click) to open all its remaining neighbors at once. From the keyboard, focus the number and press Enter or Space.",
-  "game.mineSweeper.guide.solverHeading": "How the Solver Thinks & No-Guess Mode",
-  "game.mineSweeper.guide.localRules.label": "1. Single-Clue Logic:",
+  "game.mineSweeper.guide.solverHeading": "Logic Tips & No-Guess Mode",
+  "game.mineSweeper.guide.localRules.label": "1. Count Around One Number:",
   "game.mineSweeper.guide.localRules.text":
-    "Uses each number and its nearby flags to spot obvious safe tiles and mines.",
-  "game.mineSweeper.guide.subsetEquations.label": "2. Comparing Clues:",
+    "If a number already touches enough flags, its other neighbors are safe. If its remaining hidden neighbors match its count, they're all mines.",
+  "game.mineSweeper.guide.subsetEquations.label": "2. Compare Neighboring Numbers:",
   "game.mineSweeper.guide.subsetEquations.text":
-    "Compares overlapping numbers to crack paired patterns like 1-2-1 and 1-2-2-1.",
-  "game.mineSweeper.guide.backtracking.label": "3. Area-by-Area Backtracking:",
+    "Compare two adjacent numbers that share hidden tiles to solve classic patterns like 1-2-1 and 1-2-2-1.",
+  "game.mineSweeper.guide.backtracking.label": "3. Whole-Board Counting:",
   "game.mineSweeper.guide.backtracking.text":
-    "Splits the remaining frontier into independent pockets, ties them together with the global mine count, and computes exact mine odds (0%–100%).",
+    "Near the end of a board, count how many mines are left overall to rule out impossible layouts — or turn on Mine Probabilities to see the exact odds.",
   "game.mineSweeper.guide.noGuess.label": "No-Guess Mode:",
   "game.mineSweeper.guide.noGuess.text":
-    "Redistributes mines with the solver so every board can be solved by logic from your first click — no lucky guesses required.",
+    "Sets up every board so it can be solved from start to finish with pure logic — no lucky guesses required.",
   "game.mineSweeper.guide.shortcutsHeading": "Shortcuts",
   "game.mineSweeper.guide.shortcuts.newBoard": "New board",
   "game.mineSweeper.guide.shortcuts.hint": "Hint",
@@ -493,7 +500,7 @@ export const en = {
   "game.mineSweeper.action.flagTitle":
     "Tap a tile to place or remove a mine flag (Shortcut: F to switch)",
   "game.mineSweeper.action.hint": "Hint",
-  "game.mineSweeper.action.hintTitle": "Highlight a logically deduced move (Shortcut: H)",
+  "game.mineSweeper.action.hintTitle": "Show a safe move or mine to flag (Shortcut: H)",
   "game.mineSweeper.action.hintDisabledTitle": "Hint unavailable after the game ends",
   "game.mineSweeper.action.clearedStats":
     "Cleared in {{time}} · 3BV {{threeBv}} · {{bvps}}/s · {{efficiency}}% eff",
@@ -504,7 +511,7 @@ export const en = {
   "game.mineSweeper.action.flagModeHint":
     "Flag mode: tap any covered tile to place or remove a flag (F to switch)",
   "game.mineSweeper.action.revealModeHint":
-    "Reveal mode: tap to uncover · Right-click or long-press to flag · Click number to chord",
+    "Reveal mode: tap to uncover · Right-click or hold to flag · Tap a satisfied number to quick-reveal",
   "game.mineSweeper.action.retry": "Retry",
   "game.mineSweeper.action.label.flagged": "Flagged R{{row}}, C{{col}}",
   "game.mineSweeper.action.label.unflagged": "Unflagged R{{row}}, C{{col}}",
@@ -559,22 +566,22 @@ export const en = {
   "game.mineSweeper.solver.panel.ariaLabel": "Solver Logic panel",
   "game.mineSweeper.solver.panel.title": "Solver Logic · 3-Step Reasoning",
   "game.mineSweeper.solver.panel.summary": "{{safe}} safe · {{mine}} mine",
-  "game.mineSweeper.solver.panel.interiorSuffix": " · interior ~{{pct}}%",
+  "game.mineSweeper.solver.panel.interiorSuffix": " · unopened ~{{pct}}%",
   "game.mineSweeper.solver.stage1.title": "Single-Clue Logic",
   "game.mineSweeper.solver.stage2.title": "Comparing Clues",
-  "game.mineSweeper.solver.stage3.title": "Area Backtracking",
+  "game.mineSweeper.solver.stage3.title": "Full-Board Check",
   "game.mineSweeper.solver.stage3.enumerated":
-    "Checked every valid layout of the remaining frontier to compute exact mine probabilities.",
+    "Checked every possible mine layout along the edge to find exact odds.",
   "game.mineSweeper.solver.stage3.exceeded":
-    "The frontier is too large to check every layout, so these are estimated probabilities.",
+    "Too many open possibilities to check every layout, so these odds are close estimates.",
   "game.mineSweeper.solver.stage3.deduced.safeOneMineOne":
-    "Area backtracking found {{safe}} guaranteed safe tile and {{mine}} mine.",
+    "Full-board counting found {{safe}} guaranteed safe tile and {{mine}} mine.",
   "game.mineSweeper.solver.stage3.deduced.safeOneMineOther":
-    "Area backtracking found {{safe}} guaranteed safe tile and {{mine}} mines.",
+    "Full-board counting found {{safe}} guaranteed safe tile and {{mine}} mines.",
   "game.mineSweeper.solver.stage3.deduced.safeOtherMineOne":
-    "Area backtracking found {{safe}} guaranteed safe tiles and {{mine}} mine.",
+    "Full-board counting found {{safe}} guaranteed safe tiles and {{mine}} mine.",
   "game.mineSweeper.solver.stage3.deduced.safeOtherMineOther":
-    "Area backtracking found {{safe}} guaranteed safe tiles and {{mine}} mines.",
+    "Full-board counting found {{safe}} guaranteed safe tiles and {{mine}} mines.",
   "game.mineSweeper.solver.stage1.none": "No obvious move from a single number yet.",
   "game.mineSweeper.solver.stage1.found.safeOneMineOne":
     "Single numbers revealed {{safe}} safe tile and {{mine}} mine.",
@@ -619,12 +626,12 @@ export const en = {
     "{{title}} ({{preset}} · {{mode}} · #{{seed}}) — Mine detonated at {{time}}.",
   "game.mineSweeper.share.meta.playingTitle": "{{title}} ({{preset}} · {{status}})",
   "game.mineSweeper.share.meta.playingDescription":
-    "{{title}} ({{preset}} · {{mode}} · {{status}} · #{{seed}}) — Classic minesweeper with CSP solver.",
+    "{{title}} ({{preset}} · {{mode}} · {{status}} · #{{seed}}) — Classic minesweeper with built-in logic hints.",
   "game.mineSweeper.share.status.step": "Step {{cursor}}/{{total}}",
   "game.mineSweeper.share.status.newGame": "New Game",
   "game.mineSweeper.share.status.inProgress": "In progress · {{minesLeft}} mines left",
 
-  "game.mineSweeper.settings.presetHeading": "Board Preset",
+  "game.mineSweeper.settings.presetHeading": "Difficulty",
   "game.mineSweeper.settings.presetGroupLabel": "Difficulty preset",
   "game.mineSweeper.settings.apply": "Apply",
   "game.mineSweeper.settings.custom": "Custom",
@@ -632,20 +639,20 @@ export const en = {
   "game.mineSweeper.settings.colsLabel": "Cols",
   "game.mineSweeper.settings.rowsLabel": "Rows",
   "game.mineSweeper.settings.minesLabel": "Mines",
-  "game.mineSweeper.settings.generationHeading": "Board Generation",
+  "game.mineSweeper.settings.generationHeading": "Game Rules",
   "game.mineSweeper.settings.noGuessLabel": "No-Guess Mode",
   "game.mineSweeper.settings.noGuessDescription":
-    "Keeps every board solvable by logic — no 50/50 coin flips.",
-  "game.mineSweeper.settings.solverInspectorHeading": "Solver Inspector",
+    "Guarantees every board can be solved by pure logic — no lucky guesses or 50/50 coin flips.",
+  "game.mineSweeper.settings.solverInspectorHeading": "Logic Helpers",
   "game.mineSweeper.settings.inspector.probabilities.label": "Mine Probabilities",
   "game.mineSweeper.settings.inspector.probabilities.description":
-    "Overlay exact CSP mine % on frontier tiles.",
+    "Show each edge tile's chance of hiding a mine.",
   "game.mineSweeper.settings.inspector.deduced.label": "Deduced Moves",
   "game.mineSweeper.settings.inspector.deduced.description":
-    "Highlight guaranteed safe (green) and mine (red) tiles.",
+    "Highlight tiles you can be 100% sure are safe (green) or mines (red).",
   "game.mineSweeper.settings.inspector.mind.label": "Solver Logic",
   "game.mineSweeper.settings.inspector.mind.description":
-    "Shows each reasoning step below the board.",
+    "Show a step-by-step breakdown of the logic below the board.",
 
   "game.mineSweeper.history.played": "Played",
   "game.mineSweeper.history.cleared": "Cleared",
@@ -659,7 +666,7 @@ export const en = {
   "game.mineSweeper.history.subtitleNoGuess": "#{{seed}} · {{grid}} · No-Guess",
   "game.mineSweeper.history.replay": "Replay",
   "game.mineSweeper.history.retry": "Retry",
-  "game.mineSweeper.history.empty": "Finish a board to save its seed, replay, time, and 3BV here.",
+  "game.mineSweeper.history.empty": "Finish a board to save your time and replay here.",
 
   "game.mineSweeper.board.ariaLabel": "{{title}} {{cols}} by {{rows}} board",
   "game.mineSweeper.board.zoomIn": "Zoom in",
@@ -806,11 +813,11 @@ export const en = {
   "game.lavaFountain.board.cellOverlayHint": "recommended move",
   "game.lavaFountain.board.cellOverlayParity": "pressed odd number of times",
   "game.lavaFountain.board.cellOverlayReplay": "current replay step",
-  "game.lavaFountain.board.cellOverlayFootprint": "in toggle footprint",
+  "game.lavaFountain.board.cellOverlayFootprint": "will flip",
   "game.lavaFountain.board.footprintPresses": "pressing toggles {{cells}}",
   "game.lavaFountain.board.cellPosition": "Row {{row}} Column {{col}}",
   "game.lavaFountain.board.summary.head": "{{title}} {{rows}} by {{cols}} board, {{topo}}{{wrap}}.",
-  "game.lavaFountain.board.summary.wrap": ", with toroidal wrap-around",
+  "game.lavaFountain.board.summary.wrap": ", with wrap-around edges",
   "game.lavaFountain.board.summary.counts": "{{lit}} fire totems, {{water}} water totems.",
   "game.lavaFountain.board.summary.orientation":
     "Row 1 is the top row, Column 1 is the leftmost column.",
@@ -882,30 +889,34 @@ export const en = {
   "game.lavaFountain.settings.rowsLabel": "Rows",
   "game.lavaFountain.settings.colsLabel": "Cols",
   "game.lavaFountain.settings.apply": "Apply",
-  "game.lavaFountain.settings.topologyHeading": "Toggle Pattern",
+  "game.lavaFountain.settings.topologyHeading": "Flip Pattern",
   "game.lavaFountain.settings.topology.cross.label": "Cross (+)",
   "game.lavaFountain.settings.topology.cross.description":
-    "Center + 4 neighbors (up, down, left, right)",
+    "Tapped tile plus up, down, left, and right",
   "game.lavaFountain.settings.topology.diagonal.label": "Diagonal (×)",
-  "game.lavaFountain.settings.topology.diagonal.description": "Center + 4 diagonal corners",
+  "game.lavaFountain.settings.topology.diagonal.description":
+    "Tapped tile plus its 4 diagonal corners",
   "game.lavaFountain.settings.topology.burst.label": "3×3 Spread",
-  "game.lavaFountain.settings.topology.burst.description": "Center + all 8 surrounding tiles",
+  "game.lavaFountain.settings.topology.burst.description":
+    "Tapped tile plus all 8 surrounding tiles",
   "game.lavaFountain.settings.wrapTitle": "Wrap-Around Edges",
-  "game.lavaFountain.settings.wrapDescription": "Edges connect to the opposite side of the board",
+  "game.lavaFountain.settings.wrapDescription":
+    "Flips that go past one edge wrap around to the opposite side.",
   "game.lavaFountain.settings.aidsHeading": "Helpers",
-  "game.lavaFountain.settings.totemMindTitle": "Totem Mind (Solution Analyzer)",
+  "game.lavaFountain.settings.totemMindTitle": "Totem Mind",
   "game.lavaFountain.settings.totemMindDescription":
-    "Show independent conditions, free variables, and the fewest-move solution",
-  "game.lavaFountain.settings.hoverFootprintTitle": "Hover Footprint Preview",
+    "Show whether the puzzle is solvable, the fewest moves needed, and how many solutions exist.",
+  "game.lavaFountain.settings.hoverFootprintTitle": "Highlight Flip Area",
   "game.lavaFountain.settings.hoverFootprintDescription":
-    "Highlight the totems that a tap would flip",
-  "game.lavaFountain.settings.clickParityTitle": "Show Click Count Dots",
-  "game.lavaFountain.settings.clickParityDescription": "Mark totems pressed an odd number of times",
+    "Hover over a totem to see which neighbors will flip with it.",
+  "game.lavaFountain.settings.clickParityTitle": "Mark Pressed Totems",
+  "game.lavaFountain.settings.clickParityDescription":
+    "Put a dot on totems whose presses still count (pressing twice cancels out).",
 
   "game.lavaFountain.mind.ariaLabel": "Totem Mind Analyzer",
-  "game.lavaFountain.mind.title": "Totem Mind · Solution Analyzer",
+  "game.lavaFountain.mind.title": "Totem Mind · Puzzle Breakdown",
   "game.lavaFountain.mind.subtitle":
-    "Each tap flips its neighbors · {{rows}}×{{cols}} = {{total}} tiles",
+    "Tap any totem to flip it and its neighbors · {{rows}}×{{cols}} board ({{total}} totems)",
   "game.lavaFountain.mind.optimalToggle": "Show Best Solution",
   "game.lavaFountain.mind.solving": "Finding the best solution...",
   "game.lavaFountain.mind.status": "Result",
@@ -913,8 +924,8 @@ export const en = {
   "game.lavaFountain.mind.unsolvable": "Unsolvable",
   "game.lavaFountain.mind.optimalRemaining": "Fewest Moves",
   "game.lavaFountain.mind.optimalMoves": "{{moves}} moves",
-  "game.lavaFountain.mind.matrixRank": "Independent Conditions",
-  "game.lavaFountain.mind.nullity": "Free Variables",
+  "game.lavaFountain.mind.matrixRank": "Independent Moves",
+  "game.lavaFountain.mind.nullity": "Extra Choices",
   "game.lavaFountain.mind.solutions": "solutions",
   "game.lavaFountain.mind.zeroSolutions": "0 solutions",
   "game.lavaFountain.mind.unavailableSolved":
@@ -951,9 +962,9 @@ export const en = {
   "game.lavaFountain.guide.rules.parityLabel": "Two taps cancel out:",
   "game.lavaFountain.guide.rules.parityBody":
     "Every clean solution taps each totem 0 or 1 times. Turn on",
-  "game.lavaFountain.guide.rules.parityToggle": "Show Click Count Dots",
+  "game.lavaFountain.guide.rules.parityToggle": "Mark Pressed Totems",
   "game.lavaFountain.guide.rules.parityTail": "in Settings to spot and undo wasted taps.",
-  "game.lavaFountain.guide.strategiesHeading": "Human Strategies",
+  "game.lavaFountain.guide.strategiesHeading": "Helpful Tips",
   "game.lavaFountain.guide.strategies.footprintsLabel": "Shapes & Symmetry:",
   "game.lavaFountain.guide.strategies.footprintsBody1":
     "Look for tight clusters (such as 4 of 5 lit in a",
@@ -963,17 +974,17 @@ export const en = {
   "game.lavaFountain.guide.strategies.or": "or",
   "game.lavaFountain.guide.strategies.draenorSpire": "Draenor Spire",
   "game.lavaFountain.guide.strategies.footprintsTail":
-    "), mirror your moves to cut decisions by 4×–8×.",
+    "), mirror your moves across the board to make solving much easier.",
   "game.lavaFountain.guide.strategies.diagonalLabel": "Diagonal (×) Checkerboard Split:",
   "game.lavaFountain.guide.strategies.diagonalText":
-    "Light and dark checkerboard squares never interact on flat (or even Wrap) boards — solve one color completely, then the other.",
+    "Imagine the board as a checkerboard: light and dark squares never affect each other on standard (or even-sized Wrap) boards, so you can clear one color first and then the other.",
   "game.lavaFountain.guide.strategies.chaseLabel": "Classic 5×5 “Chase the Lights”:",
   "game.lavaFountain.guide.strategies.chaseBody1":
-    "Press directly below each Fire Totem row by row down to the bottom row, then apply a 5×5 top-row seed (for example, bottom",
+    "Tap the tile directly below each lit Fire Totem, working row by row down to the bottom. Then tap the matching top-row starters (for example, if the bottom row is",
   "game.lavaFountain.guide.strategies.chasePressTop": "press top",
   "game.lavaFountain.guide.strategies.chaseOrBottom": ", or bottom",
   "game.lavaFountain.guide.strategies.chaseBody5":
-    ") and chase down once more. On larger 8×8+ boards, clear local clusters with Click Count Dots and use",
+    ") and chase down once more. On larger boards, turn on Mark Pressed Totems to clean up local clusters, and tap",
   "game.lavaFountain.guide.strategies.chaseHint": "Hint",
   "game.lavaFountain.guide.strategies.chaseBody6": "when sparse lights remain.",
   "game.lavaFountain.guide.toolsHeading": "Shortcuts & Tools",
@@ -990,7 +1001,7 @@ export const en = {
   "game.lavaFountain.guide.screenReader.announcements":
     "After each press you hear which totems changed, their new fire or water state, and how many Fire totems remain. Press D to hear the whole board row by row, and J to show and jump to a recommended totem.",
   "game.lavaFountain.guide.screenReader.optional":
-    "Hints, Click Count Dots, and footprint previews are optional helpers and are off by default; the puzzle can be solved from the fire and water states alone using the rules above.",
+    "Hints, Mark Pressed Totems, and flip-area highlights are optional helpers and are off by default; the puzzle can be solved from the fire and water states alone using the rules above.",
   "game.lavaFountain.guide.tools.forgeSaveLabel": "Forge & Save / Boards",
   "game.lavaFountain.guide.tools.forgeSaveText1": ": Click",
   "game.lavaFountain.guide.tools.forgeWord": "Forge",

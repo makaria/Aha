@@ -100,7 +100,7 @@ test.describe("Chat Noir E2E smoke", () => {
       .getByRole("button", { name: "Hard" })
       .click();
     await expect(page).toHaveURL(/[?&]d=h/);
-    await expect(page.getByText("Apex Cat")).toBeVisible();
+    await expect(page.getByText("Escape Master")).toBeVisible();
     await page.getByRole("button", { name: "9×9" }).click();
     await expect(page.getByText("8+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "11×11" }).click();
@@ -129,7 +129,7 @@ test.describe("Chat Noir E2E smoke", () => {
 
     // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();
-    await expect(page.getByRole("tab", { name: /1\. Reverse Search/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /1\. Measure Exits/ })).toBeVisible();
 
     await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
     await page.getByRole("switch", { name: /Hint Button/ }).click();
