@@ -87,9 +87,18 @@ export function formatRouteError(
   };
 }
 
+export function getBareRouteHref(
+  locationLike?: Pick<Location, "pathname" | "search">,
+): string | null {
+  const loc = locationLike ?? (typeof window !== "undefined" ? window.location : undefined);
+  if (!loc || !loc.search) return null;
+  return loc.pathname || "/";
+}
+
 export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
   const translate = useT();
   const { message, stack } = formatRouteError(error, info?.componentStack);
+  const bareHref = getBareRouteHref();
 
   return (
     <div
@@ -97,13 +106,28 @@ export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
       className="flex min-h-[calc(100dvh-8rem)] flex-1 flex-col items-center justify-center gap-3 px-4 py-16 text-center"
     >
       <p className="text-sm font-medium text-ink">{translate("error.unavailable")}</p>
-      <button
-        type="button"
-        onClick={() => window.location.reload()}
-        className="cursor-pointer rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
-      >
-        {translate("error.retry")}
-      </button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {bareHref !== null ? (
+          <button
+            type="button"
+            onClick={() => window.location.replace(bareHref)}
+            className="cursor-pointer rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+          >
+            {translate("error.startFresh")}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className={
+            bareHref !== null
+              ? "cursor-pointer rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-hover"
+              : "cursor-pointer rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
+          }
+        >
+          {translate("error.retry")}
+        </button>
+      </div>
       <p className="max-w-2xl wrap-break-word text-xs font-medium text-ink-secondary">{message}</p>
       {stack ? (
         <pre className="w-full overflow-auto rounded-lg border border-line bg-subtle p-3 text-left font-mono text-xs leading-relaxed text-ink-secondary">

@@ -123,11 +123,15 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     baseURL,
   }) => {
     const errors = trackRuntimeErrors(page);
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 
     const rootRes = await request.get(`${baseURL}manifest.webmanifest`);
     expect(rootRes.status()).toBe(200);
     const rootManifest = (await rootRes.json()) as {
       id: string;
+      start_url: string;
+      scope: string;
       theme_color: string;
       display_override: string[];
       categories: string[];
@@ -135,7 +139,9 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       icons: Array<{ src: string; sizes: string; purpose?: string }>;
       shortcuts: Array<{ name: string; url: string; icons?: Array<{ src: string }> }>;
     };
-    expect(rootManifest.id).toBe("./");
+    expect(rootManifest.id).toBe(normalizedBase);
+    expect(rootManifest.start_url).toBe(normalizedBase);
+    expect(rootManifest.scope).toBe(normalizedBase);
     expect(rootManifest.theme_color).toBe("#defbed");
     expect(rootManifest.display_override).toEqual(["standalone", "minimal-ui"]);
     expect(rootManifest.categories).toEqual(["games", "puzzle", "education"]);
@@ -147,17 +153,19 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
       "512x512:maskable",
     ]);
     for (const icon of rootManifest.icons) {
+      expect(icon.src.startsWith(normalizedBase)).toBe(true);
       expect(icon.src).toMatch(/\?v=[0-9a-f]{8}$/);
     }
     for (const shortcut of rootManifest.shortcuts) {
       for (const icon of shortcut.icons ?? []) {
+        expect(icon.src.startsWith(normalizedBase)).toBe(true);
         expect(icon.src).toMatch(/\?v=[0-9a-f]{8}$/);
       }
     }
     expect(rootManifest.shortcuts.map((s) => s.url)).toEqual([
-      "./Chat-Noir/?launch=suite",
-      "./Mine-Sweeper/?launch=suite",
-      "./Lava-Fountain/?launch=suite",
+      `${normalizedBase}Chat-Noir/?launch=suite`,
+      `${normalizedBase}Mine-Sweeper/?launch=suite`,
+      `${normalizedBase}Lava-Fountain/?launch=suite`,
     ]);
 
     for (const [slug, route] of [
@@ -172,9 +180,9 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
         start_url: string;
         scope: string;
       };
-      expect(gameManifest.id).toBe(`../${route}`);
-      expect(gameManifest.start_url).toBe(`../${route}/`);
-      expect(gameManifest.scope).toBe(`../${route}`);
+      expect(gameManifest.id).toBe(`${normalizedBase}${route}`);
+      expect(gameManifest.start_url).toBe(`${normalizedBase}${route}/`);
+      expect(gameManifest.scope).toBe(`${normalizedBase}${route}`);
     }
 
     await page.goto("./");
@@ -503,6 +511,23 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     await expect(
       suitePage.locator("header").getByRole("link", { name: "Mine Sweeper" }),
     ).toBeVisible();
+
+    // Navigating inside an already-installed standalone PWA must not swap <link rel="manifest">
+    const initialManifestHref = await suitePage
+      .locator('link[rel="manifest"]')
+      .getAttribute("href");
+    await suitePage.locator("header").getByRole("link", { name: "Mine Sweeper" }).click();
+    await expect(suitePage).toHaveURL(/Mine-Sweeper/);
+    await expect(suitePage.locator('link[rel="manifest"]')).toHaveAttribute(
+      "href",
+      initialManifestHref!,
+    );
+    await suitePage.locator("header").getByRole("link", { name: "Home" }).click();
+    await expect(suitePage.locator('link[rel="manifest"]')).toHaveAttribute(
+      "href",
+      initialManifestHref!,
+    );
+
     expect(suiteErrors).toEqual([]);
     await suiteContext.close();
   });
@@ -546,14 +571,26 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
 
   test("ships per-game boot shells and chunk preloads without leaking .vite metadata", async () => {
     const distDir = path.resolve("dist");
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
     await expect(fs.stat(path.join(distDir, ".vite"))).rejects.toThrow();
 
-    for (const [route, chunkPrefix] of [
-      ["Chat-Noir", "ChatNoir-"],
-      ["Mine-Sweeper", "MineSweeper-"],
-      ["Lava-Fountain", "LavaFountain-"],
+    for (const rootHtmlName of ["index.html", "404.html"]) {
+      const rootHtml = await fs.readFile(path.join(distDir, rootHtmlName), "utf8");
+      expect(rootHtml).toContain(
+        `<link rel="manifest" href="${normalizedBase}manifest.webmanifest"`,
+      );
+    }
+
+    for (const [slug, route, chunkPrefix] of [
+      ["chat-noir", "Chat-Noir", "ChatNoir-"],
+      ["mine-sweeper", "Mine-Sweeper", "MineSweeper-"],
+      ["lava-fountain", "Lava-Fountain", "LavaFountain-"],
     ] as const) {
       const html = await fs.readFile(path.join(distDir, route, "index.html"), "utf8");
+      expect(html).toContain(
+        `<link rel="manifest" href="${normalizedBase}manifests/${slug}.webmanifest"`,
+      );
       expect(html).toContain('data-boot-shell="game"');
       expect(html).toMatch(
         new RegExp(`<link rel="modulepreload" crossorigin href="[^"]*${chunkPrefix}[^"]+\\.js">`),
@@ -562,5 +599,119 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
         new RegExp(`<link rel="stylesheet" crossorigin href="[^"]*${chunkPrefix}[^"]+\\.css">`),
       );
     }
+  });
+
+  test("offers Start fresh in RouteErrorFallback when game URL has invalid or corrupt params", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ baseURL });
+    const page = await context.newPage();
+
+    const cases = [
+      {
+        badUrl: "Chat-Noir?r=999",
+        cleanPath: /\/Chat-Noir\/?$/,
+        cellSelector: 'svg [role="gridcell"]',
+        cellCount: 121,
+      },
+      {
+        badUrl: "Mine-Sweeper?p=bogus",
+        cleanPath: /\/Mine-Sweeper\/?$/,
+        cellSelector: '[role="grid"] [role="gridcell"]',
+        cellCount: 81,
+      },
+      {
+        badUrl: "Lava-Fountain?m=bogus",
+        cleanPath: /\/Lava-Fountain\/?$/,
+        cellSelector: '[role="grid"] [role="gridcell"]',
+        cellCount: 25,
+      },
+      {
+        badUrl: "Chat-Noir?r=11&d=n&s=123&w=g",
+        cleanPath: /\/Chat-Noir\/?$/,
+        cellSelector: 'svg [role="gridcell"]',
+        cellCount: 121,
+      },
+      {
+        badUrl: "Mine-Sweeper?g=AAAA",
+        cleanPath: /\/Mine-Sweeper\/?$/,
+        cellSelector: '[role="grid"] [role="gridcell"]',
+        cellCount: 81,
+      },
+      {
+        badUrl: "Lava-Fountain?m=random&p=5x5&mv=____",
+        cleanPath: /\/Lava-Fountain\/?$/,
+        cellSelector: '[role="grid"] [role="gridcell"]',
+        cellCount: 25,
+      },
+    ];
+
+    for (const c of cases) {
+      await page.goto(c.badUrl);
+      const alert = page.getByRole("alert");
+      await expect(alert).toBeVisible();
+      await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+      const startFresh = alert.getByRole("button", { name: "Start fresh" });
+      await expect(startFresh).toBeVisible();
+
+      const errorsAfterRecovery: string[] = [];
+      const onPageError = (err: Error) => errorsAfterRecovery.push(`pageerror: ${err.message}`);
+      const onConsole = (msg: { type(): string; text(): string }) => {
+        if (msg.type() === "error") errorsAfterRecovery.push(`console.error: ${msg.text()}`);
+      };
+      page.on("pageerror", onPageError);
+      page.on("console", onConsole);
+
+      await Promise.all([page.waitForEvent("load"), startFresh.click()]);
+      await expect(page).toHaveURL(c.cleanPath);
+      await expect(page.locator(c.cellSelector)).toHaveCount(c.cellCount);
+      await page.reload();
+      await expect(page.locator(c.cellSelector)).toHaveCount(c.cellCount);
+      expect(errorsAfterRecovery).toEqual([]);
+
+      page.off("pageerror", onPageError);
+      page.off("console", onConsole);
+    }
+
+    await context.close();
+
+    // Single-game standalone PWA mode recovers from corrupt URL via Start fresh and survives reload
+    const standaloneContext = await browser.newContext({ baseURL });
+    await standaloneContext.addInitScript(() => {
+      const origMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = ((query: string) => {
+        if (query === "(display-mode: standalone)") {
+          return {
+            matches: true,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          } as MediaQueryList;
+        }
+        return origMatchMedia(query);
+      }) as typeof window.matchMedia;
+    });
+
+    const standalonePage = await standaloneContext.newPage();
+    await standalonePage.goto("Chat-Noir?r=11&d=n&s=123&w=g");
+    const standaloneAlert = standalonePage.getByRole("alert");
+    await expect(standaloneAlert.getByRole("button", { name: "Start fresh" })).toBeVisible();
+
+    const standaloneErrors = trackRuntimeErrors(standalonePage);
+    await Promise.all([
+      standalonePage.waitForEvent("load"),
+      standaloneAlert.getByRole("button", { name: "Start fresh" }).click(),
+    ]);
+    await expect(standalonePage).toHaveURL(/\/Chat-Noir\/?$/);
+    await expect(standalonePage.locator('svg [role="gridcell"]')).toHaveCount(121);
+    await standalonePage.reload();
+    await expect(standalonePage.locator('svg [role="gridcell"]')).toHaveCount(121);
+    expect(standaloneErrors).toEqual([]);
+    await standaloneContext.close();
   });
 });

@@ -21,9 +21,9 @@ describe("game registry and PWA manifest builder", () => {
 
   it("builds a rich root suite manifest with shortcuts, launch_handler, and separate any/maskable icons", () => {
     const root = buildRootManifest(GAMES);
-    expect(root.id).toBe("./");
-    expect(root.start_url).toBe("./");
-    expect(root.scope).toBe("./");
+    expect(root.id).toBe("/");
+    expect(root.start_url).toBe("/");
+    expect(root.scope).toBe("/");
     expect(root.display).toBe("standalone");
     expect(root.theme_color).toBe(AHA_THEME_COLOR);
     expect(root.display_override).toEqual(["standalone", "minimal-ui"]);
@@ -36,15 +36,15 @@ describe("game registry and PWA manifest builder", () => {
       "512x512:maskable",
     ]);
     expect(root.shortcuts).toHaveLength(GAMES.length);
-    expect(root.shortcuts?.map((s) => s.url)).toEqual(GAMES.map((g) => `.${g.to}/?launch=suite`));
+    expect(root.shortcuts?.map((s) => s.url)).toEqual(GAMES.map((g) => `${g.to}/?launch=suite`));
   });
 
   it("builds valid standalone manifests with separate any/maskable icons for every game", () => {
     for (const game of GAMES) {
       const manifest = buildGameManifest(game);
-      expect(manifest.id).toBe(`..${game.to}`);
-      expect(manifest.start_url).toBe(`..${game.to}/`);
-      expect(manifest.scope).toBe(`..${game.to}`);
+      expect(manifest.id).toBe(game.to);
+      expect(manifest.start_url).toBe(`${game.to}/`);
+      expect(manifest.scope).toBe(game.to);
       expect(manifest.display).toBe("standalone");
       expect(manifest.display_override).toEqual(["standalone", "minimal-ui"]);
       expect(manifest.launch_handler).toEqual({ client_mode: ["navigate-existing", "auto"] });
@@ -99,6 +99,34 @@ describe("game registry and PWA manifest builder", () => {
       const manifest = buildGameManifest(game, PUBLIC_ASSET_VERSIONS);
       for (const icon of manifest.icons) {
         expect(icon.src).toMatch(/\?v=[0-9a-f]{8}$/);
+      }
+    }
+  });
+
+  it("prefixes root and game manifest URLs and versioned icons with subpath base", () => {
+    const root = buildRootManifest(GAMES, PUBLIC_ASSET_VERSIONS, undefined, "/Aha/");
+    expect(root.id).toBe("/Aha/");
+    expect(root.start_url).toBe("/Aha/");
+    expect(root.scope).toBe("/Aha/");
+    for (const icon of root.icons) {
+      expect(icon.src).toMatch(/^\/Aha\/.+\?v=[0-9a-f]{8}$/);
+    }
+    expect(root.shortcuts?.map((s) => s.url)).toEqual(
+      GAMES.map((g) => `/Aha${g.to}/?launch=suite`),
+    );
+    for (const shortcut of root.shortcuts ?? []) {
+      for (const icon of shortcut.icons ?? []) {
+        expect(icon.src).toMatch(/^\/Aha\/.+\?v=[0-9a-f]{8}$/);
+      }
+    }
+
+    for (const game of GAMES) {
+      const manifest = buildGameManifest(game, PUBLIC_ASSET_VERSIONS, undefined, "/Aha/");
+      expect(manifest.id).toBe(`/Aha${game.to}`);
+      expect(manifest.start_url).toBe(`/Aha${game.to}/`);
+      expect(manifest.scope).toBe(`/Aha${game.to}`);
+      for (const icon of manifest.icons) {
+        expect(icon.src).toMatch(/^\/Aha\/.+\?v=[0-9a-f]{8}$/);
       }
     }
   });

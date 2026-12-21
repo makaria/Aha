@@ -100,7 +100,7 @@ test.describe("Chat Noir E2E smoke", () => {
       .getByRole("button", { name: "Hard" })
       .click();
     await expect(page).toHaveURL(/[?&]d=h/);
-    await expect(page.getByText("Apex Cat")).toBeVisible();
+    await expect(page.getByText("Escape Master")).toBeVisible();
     await page.getByRole("button", { name: "9×9" }).click();
     await expect(page.getByText("8+ walls")).toBeVisible({ timeout: 15000 });
     await page.getByRole("button", { name: "11×11" }).click();
@@ -129,7 +129,7 @@ test.describe("Chat Noir E2E smoke", () => {
 
     // Toggle Cat's Mind & Hint Button, then test direct Hint button
     await page.getByRole("switch", { name: /Cat's Mind/ }).click();
-    await expect(page.getByRole("tab", { name: /1\. Reverse Search/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /1\. Measure Exits/ })).toBeVisible();
 
     await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
     await page.getByRole("switch", { name: /Hint Button/ }).click();
@@ -186,6 +186,8 @@ test.describe("Chat Noir E2E smoke", () => {
     const errors = trackRuntimeErrors(page);
 
     // Per-game PWA manifest check
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
     const manifestRes = await request.get(`${baseURL}manifests/chat-noir.webmanifest`);
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as {
@@ -193,7 +195,7 @@ test.describe("Chat Noir E2E smoke", () => {
       name: string;
       icons: Array<{ sizes: string; purpose?: string }>;
     };
-    expect(manifest.id).toBe("../Chat-Noir");
+    expect(manifest.id).toBe(`${normalizedBase}Chat-Noir`);
     expect(manifest.name).toBe("Chat Noir");
     expect(manifest.icons.map((i) => i.sizes)).toEqual(["192x192", "512x512", "any", "512x512"]);
     expect(manifest.icons.every((i) => i.purpose !== "any maskable")).toBe(true);

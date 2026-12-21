@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vite-plus/test";
-import { formatRouteError, RouteErrorFallback } from "./router";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { formatRouteError, getBareRouteHref, RouteErrorFallback } from "./router";
 
 describe("formatRouteError", () => {
   it("formats an Error with message and stack", () => {
@@ -84,5 +84,28 @@ describe("RouteErrorFallback", () => {
     expect(html).toContain("Plain string error");
     expect(html).not.toContain("<pre");
     expect(html).toContain("Retry");
+    expect(html).not.toContain("Start fresh");
+  });
+
+  it("renders Start fresh alongside Retry when window.location has query params", () => {
+    vi.stubGlobal("window", { location: { pathname: "/Chat-Noir", search: "?r=999" } });
+    try {
+      const html = renderToStaticMarkup(
+        <RouteErrorFallback error={new Error("Bad URL")} reset={() => {}} />,
+      );
+      expect(html).toContain("Start fresh");
+      expect(html).toContain("Retry");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("getBareRouteHref", () => {
+  it("returns null when search is empty or location is unavailable, and pathname when search is present", () => {
+    expect(getBareRouteHref()).toBeNull();
+    expect(getBareRouteHref({ pathname: "/Chat-Noir", search: "" })).toBeNull();
+    expect(getBareRouteHref({ pathname: "/Chat-Noir", search: "?r=999" })).toBe("/Chat-Noir");
+    expect(getBareRouteHref({ pathname: "", search: "?r=999" })).toBe("/");
   });
 });

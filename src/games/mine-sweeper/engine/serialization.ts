@@ -1,6 +1,10 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import { parseMineSweeperSearch, type MineSweeperSearch } from "../search";
+import {
+  MINE_SWEEPER_SEARCH_KEYS,
+  parseMineSweeperSearch,
+  type MineSweeperSearch,
+} from "../search";
 import { ParseError } from "@/lib/parse";
 import { detectPreset, maxMinesForBoard, PRESETS } from "./board";
 import { createMineSweeperGame, revealCell } from "./game";
@@ -12,8 +16,6 @@ import {
 import type { MineSweeperState } from "./types";
 
 export type { MineSweeperSearch };
-
-const SEARCH_PARAM_KEYS = ["p", "r", "c", "m", "s", "ng", "f", "g", "t"] as const;
 
 export function hasSearchParams(search: MineSweeperSearch): boolean {
   return (
@@ -86,6 +88,17 @@ export function gameFromSearch(search: MineSweeperSearch): MineSweeperState {
   if (safe.g) {
     const decoded = decodeMineSweeperReplay(safe.g, safe.t);
     if (decoded) return decoded;
+    const hasFallbackBoardParams =
+      safe.p !== undefined ||
+      safe.r !== undefined ||
+      safe.c !== undefined ||
+      safe.m !== undefined ||
+      safe.s !== undefined ||
+      safe.ng !== undefined ||
+      safe.f !== undefined;
+    if (!hasFallbackBoardParams) {
+      throw new ParseError("search.g", "invalid replay code");
+    }
   }
 
   const presetSpec = safe.p && safe.p !== "custom" ? PRESETS[safe.p] : undefined;
@@ -200,10 +213,10 @@ export function buildMineSweeperShareUrl(state: MineSweeperState, currentHref: s
   const search = stateToSearch(state, { includeReplay: true });
   try {
     const url = new URL(currentHref);
-    for (const key of SEARCH_PARAM_KEYS) {
+    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
       url.searchParams.delete(key);
     }
-    for (const key of SEARCH_PARAM_KEYS) {
+    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
       const val = search[key];
       if (val !== undefined) {
         url.searchParams.set(key, String(val));
@@ -212,7 +225,7 @@ export function buildMineSweeperShareUrl(state: MineSweeperState, currentHref: s
     return url.toString();
   } catch {
     const params = new URLSearchParams();
-    for (const key of SEARCH_PARAM_KEYS) {
+    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
       const val = search[key];
       if (val !== undefined) {
         params.set(key, String(val));

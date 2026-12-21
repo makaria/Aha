@@ -140,10 +140,12 @@ test.describe("Mine Sweeper E2E smoke", () => {
   }) => {
     const errors = trackRuntimeErrors(page);
 
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
     const manifestRes = await request.get(`${baseURL}manifests/mine-sweeper.webmanifest`);
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as { id: string; name: string };
-    expect(manifest.id).toBe("../Mine-Sweeper");
+    expect(manifest.id).toBe(`${normalizedBase}Mine-Sweeper`);
     expect(manifest.name).toBe("Mine Sweeper");
 
     const offlineUrl = pathToFileURL(path.resolve("dist/offline/mine-sweeper.html")).href;

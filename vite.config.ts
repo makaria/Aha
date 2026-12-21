@@ -78,13 +78,13 @@ function gameManifestsPlugin(
     const rootCopy = isDefault ? undefined : getRootManifestCopy(games, locale, translate);
     manifestAssets.push({
       relPath: manifestPathFor("root", undefined, locale.code),
-      build: (v) => JSON.stringify(buildRootManifest(games, v, rootCopy), null, 2),
+      build: (v) => JSON.stringify(buildRootManifest(games, v, rootCopy, normalizedBase), null, 2),
     });
     for (const game of games) {
       const gameCopy = isDefault ? undefined : getGameManifestCopy(game, locale, translate);
       manifestAssets.push({
         relPath: manifestPathFor("game", game, locale.code),
-        build: (v) => JSON.stringify(buildGameManifest(game, v, gameCopy), null, 2),
+        build: (v) => JSON.stringify(buildGameManifest(game, v, gameCopy, normalizedBase), null, 2),
       });
     }
   }
@@ -94,6 +94,12 @@ function gameManifestsPlugin(
 
   return {
     name: "aha-game-manifests",
+    transformIndexHtml(html) {
+      return html.replace(
+        /<link\s+rel="manifest"\s+href="[^"]*"\s*\/?>/,
+        `<link rel="manifest" href="${normalizedBase}manifest.webmanifest" />`,
+      );
+    },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const pathname = req.url?.split("?")[0];

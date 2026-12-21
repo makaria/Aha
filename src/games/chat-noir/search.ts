@@ -1,14 +1,16 @@
 import {
   ParseError,
   parseEnum,
-  parseNonEmptyString,
   parseNonNegInt,
   parseOptional,
   parseRecord,
+  parseString,
 } from "@/lib/parse";
-import { parseOptionalNonNegInt } from "@/lib/searchParams";
+import { parseUrlNonNegInt } from "@/lib/searchParams";
 import { DEFAULT_GRID_SIZE } from "./engine/game";
 import type { Difficulty } from "./engine/types";
+
+export const CHAT_NOIR_SEARCH_KEYS = ["r", "c", "d", "w", "m", "k", "s", "cat", "t"] as const;
 
 export const SHORT_DIFFICULTIES = ["e", "n", "h"] as const;
 export type ShortDifficulty = (typeof SHORT_DIFFICULTIES)[number];
@@ -48,25 +50,26 @@ function parseDimension(value: unknown, path: string): number {
   return n;
 }
 
-export function parseChatNoirSearchParams(search: Record<string, unknown>): ChatNoirSearch {
-  const result: ChatNoirSearch = {};
-  const r = parseOptionalNonNegInt(search.r);
-  if (r !== undefined) result.r = r;
-  const c = parseOptionalNonNegInt(search.c);
-  if (c !== undefined) result.c = c;
-  if (search.d === "e" || search.d === "n" || search.d === "h") {
-    result.d = search.d;
+function parseBase64UrlString(value: unknown, path: string): string {
+  const str = parseString(value, path);
+  if (!/^[A-Za-z0-9_-]+$/.test(str)) {
+    throw new ParseError(path, "expected base64url");
   }
-  const s = parseOptionalNonNegInt(search.s);
-  if (s !== undefined) result.s = s;
-  const cat = parseOptionalNonNegInt(search.cat);
-  if (cat !== undefined) result.cat = cat;
-  const t = parseOptionalNonNegInt(search.t);
-  if (t !== undefined) result.t = t;
-  if (typeof search.w === "string" && search.w.length > 0) result.w = search.w;
-  if (typeof search.m === "string" && search.m.length > 0) result.m = search.m;
-  if (typeof search.k === "string" && search.k.length > 0) result.k = search.k;
-  return result;
+  return str;
+}
+
+export function parseChatNoirSearchParams(search: Record<string, unknown>): ChatNoirSearch {
+  const candidate: Record<string, unknown> = {};
+  if (search.r !== undefined) candidate.r = parseUrlNonNegInt(search.r, "search.r");
+  if (search.c !== undefined) candidate.c = parseUrlNonNegInt(search.c, "search.c");
+  if (search.d !== undefined) candidate.d = search.d;
+  if (search.s !== undefined) candidate.s = parseUrlNonNegInt(search.s, "search.s");
+  if (search.cat !== undefined) candidate.cat = parseUrlNonNegInt(search.cat, "search.cat");
+  if (search.t !== undefined) candidate.t = parseUrlNonNegInt(search.t, "search.t");
+  if (search.w !== undefined) candidate.w = search.w;
+  if (search.m !== undefined) candidate.m = search.m;
+  if (search.k !== undefined) candidate.k = search.k;
+  return parseChatNoirSearch(candidate);
 }
 
 /** Strict parser for restored/active-session search snapshots. Throws ParseError on bad data. */
@@ -85,11 +88,11 @@ export function parseChatNoirSearch(raw: unknown): ChatNoirSearch {
   if (cat !== undefined) result.cat = cat;
   const t = parseOptional(source.t, parseNonNegInt, "search.t");
   if (t !== undefined) result.t = t;
-  const w = parseOptional(source.w, parseNonEmptyString, "search.w");
+  const w = parseOptional(source.w, parseBase64UrlString, "search.w");
   if (w !== undefined) result.w = w;
-  const m = parseOptional(source.m, parseNonEmptyString, "search.m");
+  const m = parseOptional(source.m, parseBase64UrlString, "search.m");
   if (m !== undefined) result.m = m;
-  const k = parseOptional(source.k, parseNonEmptyString, "search.k");
+  const k = parseOptional(source.k, parseBase64UrlString, "search.k");
   if (k !== undefined) result.k = k;
 
   const rows = result.r ?? DEFAULT_GRID_SIZE;

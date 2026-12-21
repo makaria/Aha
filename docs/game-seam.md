@@ -19,7 +19,8 @@ URL/share links and persisted history/sessions encode the bit-packed board + mov
 
 - Chat Noir / Lava Fountain: `engine/state/codec.ts` (uses `src/lib/bitPack.ts`).
 - Mine Sweeper: `engine/replayCodec.ts`.
-- `search.ts` exposes a lenient `parse*SearchParams` (live URLs) and a strict `parse*Search` (restored snapshots) backed by `src/lib/parse.ts`. Decoders reject malformed, truncated, out-of-range, or non-zero-padding data instead of guessing; per-game snapshot formats are in `src/games/<slug>/README.md`.
+- `search.ts` exposes `parse*SearchParams` (router URL boundary: validates known params strictly via `parse*Search`, ignoring unknown params like `?launch=suite` and throwing `ParseError` on invalid values) and `parse*Search` (strict snapshot parser for restored sessions, backed by `src/lib/parse.ts`).
+- When URL parsing or snapshot decoding throws into `RouteErrorFallback` (`src/router.tsx`), the fallback renders a "Start fresh" button alongside "Retry" whenever `window.location.search` is non-empty so users (including in single-game installed PWAs) can redirect (`window.location.replace`) to the bare game route instead of getting stuck. Decoders themselves remain strict and reject malformed, truncated, out-of-range, or non-zero-padding data instead of guessing; per-game snapshot formats are in `src/games/<slug>/README.md`.
 
 ## Storage Split & Strict Restore
 
