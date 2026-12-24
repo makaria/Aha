@@ -7,6 +7,7 @@ import {
   Navigate,
   type RouterHistory,
 } from "@tanstack/react-router";
+import { useId } from "react";
 import { Layout } from "@/components";
 import { parseChatNoirSearchParams } from "@/games/chat-noir/search";
 import { parseLavaFountainSearchParams } from "@/games/lava-fountain/search";
@@ -97,6 +98,7 @@ export function getBareRouteHref(
 
 export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
   const translate = useT();
+  const messageId = useId();
   const { message, stack } = formatRouteError(error, info?.componentStack);
   const bareHref = getBareRouteHref();
 
@@ -128,9 +130,19 @@ export function RouteErrorFallback({ error, info }: ErrorComponentProps) {
           {translate("error.retry")}
         </button>
       </div>
-      <p className="max-w-2xl wrap-break-word text-xs font-medium text-ink-secondary">{message}</p>
+      <p
+        id={messageId}
+        className="max-w-2xl wrap-break-word text-xs font-medium text-ink-secondary"
+      >
+        {message}
+      </p>
       {stack ? (
-        <pre className="w-full overflow-auto rounded-lg border border-line bg-subtle p-3 text-left font-mono text-xs leading-relaxed text-ink-secondary">
+        <pre
+          role="region"
+          aria-labelledby={messageId}
+          tabIndex={0}
+          className="w-full overflow-auto rounded-lg border border-line bg-subtle p-3 text-left font-mono text-xs leading-relaxed text-ink-secondary"
+        >
           <code>{stack}</code>
         </pre>
       ) : null}

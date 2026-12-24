@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
+import { useNativeDialog } from "@/hooks/useNativeDialog";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { Button } from "../primitives/Button";
@@ -18,16 +19,6 @@ const SIZE_CLASSES: Record<"md" | "lg", string> = {
   lg: "sm:max-w-lg",
 };
 
-function isPointerOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
-  const rect = dialog.getBoundingClientRect();
-  return (
-    e.clientX < rect.left ||
-    e.clientX > rect.right ||
-    e.clientY < rect.top ||
-    e.clientY > rect.bottom
-  );
-}
-
 /**
  * Native modal `<dialog>` sheet with top-layer rendering, Esc/back-gesture dismissal,
  * light-dismiss via `closedby="any"` (with pointer fallback for Safari), and focus return.
@@ -45,40 +36,7 @@ export function SheetDialog({
   const titleId = useId();
   const t = useT();
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  // Fallback light-dismiss for browsers without native `closedby="any"` (e.g. Safari).
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
-
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isPointerOutsideDialog(e, dialog);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isPointerOutsideDialog(e, dialog)) {
-        dialog.close();
-      }
-      pressedOutside = false;
-    };
-
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, []);
+  useNativeDialog(dialogRef, open);
 
   return (
     <dialog
@@ -111,8 +69,6 @@ export function SheetDialog({
         <div
           key={open ? "open" : "closed"}
           data-sheet-scroll=""
-          role="region"
-          aria-labelledby={titleId}
           tabIndex={0}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:pb-5"
         >

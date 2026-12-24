@@ -1,3 +1,4 @@
+import { base64UrlToBytes, bytesToBase64Url } from "@/lib/bitPack";
 import {
   clampDim,
   clampMines,
@@ -9,7 +10,12 @@ import {
   MIN_DIM,
   PRESETS,
 } from "./board";
-import { applyMove, createMineSweeperGame, replayMineSweeperMoves } from "./game";
+import {
+  applyMove,
+  createMineSweeperGame,
+  getMineSweeperBoardKey,
+  replayMineSweeperMoves,
+} from "./game";
 import type { CachedMineBoard, MineSweeperState, PresetId } from "./types";
 
 export const MAX_REPLAY_URL_CHARS = 1200;
@@ -68,32 +74,6 @@ class BitReader {
       }
     }
     return res;
-  }
-}
-
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
-}
-
-function base64UrlToBytes(str: string): Uint8Array | null {
-  if (!str || !/^[A-Za-z0-9_-]+$/.test(str)) return null;
-  try {
-    const padded = str
-      .replace(/-/g, "+")
-      .replace(/_/g, "/")
-      .padEnd(Math.ceil(str.length / 4) * 4, "=");
-    const binary = atob(padded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
-  } catch {
-    return null;
   }
 }
 
@@ -218,7 +198,7 @@ const encodeCache = new WeakMap<readonly number[], { key: string; code: string }
 export function encodeMineSweeperReplay(state: MineSweeperState): string {
   if (state.moves.length === 0 || state.moves.length > 16_383) return "";
 
-  const cacheKey = `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}:${state.generated ? hashMines(state.mines) : -1}`;
+  const cacheKey = `${getMineSweeperBoardKey(state)}:${state.generated ? hashMines(state.mines) : -1}`;
   const cached = encodeCache.get(state.moves);
   if (cached && cached.key === cacheKey) {
     return cached.code;

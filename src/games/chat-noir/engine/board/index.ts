@@ -1,3 +1,4 @@
+import { createRng } from "@/lib/prng";
 import {
   type BoardTopology,
   INF,
@@ -58,8 +59,6 @@ export interface GeneratedBoardResult {
 }
 
 interface TierSpec {
-  readonly density: number;
-  readonly squareOffset: number;
   readonly maxLocalBall: number;
   readonly maxNearCat: number;
   readonly minSectors: number;
@@ -74,8 +73,6 @@ interface TierSpec {
 
 const TIER_SPECS: Record<Difficulty, TierSpec> = {
   easy: {
-    density: 0.124,
-    squareOffset: 2,
     maxLocalBall: 5,
     maxNearCat: 4,
     minSectors: 3,
@@ -88,8 +85,6 @@ const TIER_SPECS: Record<Difficulty, TierSpec> = {
     maxExtraWalls: 2,
   },
   normal: {
-    density: 0.091,
-    squareOffset: 1,
     maxLocalBall: 5,
     maxNearCat: 3,
     minSectors: 4,
@@ -102,8 +97,6 @@ const TIER_SPECS: Record<Difficulty, TierSpec> = {
     maxExtraWalls: 2,
   },
   hard: {
-    density: 0.058,
-    squareOffset: -2,
     maxLocalBall: 4,
     maxNearCat: 2,
     minSectors: 5,
@@ -163,16 +156,6 @@ function getEffectiveTierSpec(rows: number, cols: number, difficulty: Difficulty
   return {
     ...base,
     midRatio: 0.65,
-  };
-}
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -622,7 +605,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
 
   if (topo.size > 225) {
     const balls = buildRadius2Balls(topo);
-    const rng = mulberry32(hashAttemptSeed(seed, 0, 0));
+    const rng = createRng(hashAttemptSeed(seed, 0, 0));
     const blocked = placeAnchoredWalls(
       topo,
       cat,
@@ -689,7 +672,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
       });
 
       const attemptSeed = hashAttemptSeed(seed, extraWall, attempt);
-      const rng = mulberry32(attemptSeed);
+      const rng = createRng(attemptSeed);
       const blocked = placeAnchoredWalls(
         topo,
         cat,
@@ -868,7 +851,7 @@ export function generateVerifiedBoard(options: GenerateBoardOptions): GeneratedB
       baseWalls + spec.maxExtraWalls,
       spec,
       balls,
-      mulberry32(seed),
+      createRng(seed),
       difficulty === "hard",
       difficulty === "hard" ? 2 : 1,
     );

@@ -3,11 +3,12 @@ import type { LocalStore, StorageLike } from "@/lib/localStore.types";
 import type { Catalog, CatalogLoader, LocaleMeta, Translate } from "./catalog.types";
 import { en } from "./catalogs/en";
 import { resolveLocaleFromLanguages, SUPPORTED_LOCALES } from "./catalogRegistry";
-import { createTranslator, setActiveTranslator } from "./translate";
+import { DEFAULT_LOCALE } from "./localeMeta";
+import { createTranslator, getEnglishTranslator, setActiveTranslator } from "./translate";
 
 export const LOCALE_PREFERENCE_KEY = "app:locale";
 export const PWA_LOCALE_PREFERENCE_KEY = "app:pwa-locale";
-export const DEFAULT_LOCALE = "en";
+export { DEFAULT_LOCALE };
 
 const DEFAULT_LOCALES = SUPPORTED_LOCALES;
 
@@ -26,7 +27,7 @@ function warnDev(message: string): void {
   }
 }
 
-const englishTranslator: Translate = createTranslator({ en }, DEFAULT_LOCALE);
+const englishTranslator: Translate = getEnglishTranslator();
 
 let locales: readonly LocaleMeta[] = DEFAULT_LOCALES;
 let catalogs: Record<string, Catalog> = { [DEFAULT_LOCALE]: en };

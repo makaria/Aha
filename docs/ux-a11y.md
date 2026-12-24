@@ -7,7 +7,7 @@ Shared shell pieces keep layout, accessibility, replay, history, settings, and i
 - Every game mounts through `GamePageFrame` (`GameTopBar` with `Daily` + `New Game` + `?`; `GameActionBar`; uniform `max-w-3xl` play-column bars with the board stage `w-full`; `GameOverBanner` anchored non-centered at `top-3`/`bottom-3`; `ReplayBar`; optional `Inspector`; closed-by-default `DesktopSidebar` with `History` before `Settings`; `MobileBottomBar`; Settings/History/Guide `SheetDialog`s) instead of per-game headers, docks, or banners.
 - Build Settings from `GameSettingSwitch` / `GameUiSettingsSection`; bind active states to live `state` (not stale persisted `prefs`) and use local draft state + explicit Apply for custom numeric dimensions.
 - App-wide controls (sound toggle, `LanguageSwitcher`, Offline/PWA menu, `DataRestoreNotice`) live in the shared shell (`Navbar` / `Layout` / `offline-main.tsx`), never in a game's `SettingsPanel`.
-- Shared components live under `src/components/{primitives,shell,game,panels}/` (plus top-level `LanguageSwitcher.tsx`), with exported props/interfaces in sibling `*.types.ts` files; import through `@/components` (offline/canvas entries may deep-import one component like `@/components/shell/OfflineGameShell` to keep bundles lean).
+- Shared components live under `src/components/{primitives,shell,game,panels}/` (plus top-level `LanguageSwitcher.tsx`), with exported props/interfaces colocated in each component file; import through `@/components` (offline/canvas entries may deep-import one component like `@/components/shell/OfflineGameShell` to keep bundles lean).
 
 ## Interaction & Layout
 

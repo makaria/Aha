@@ -1,6 +1,7 @@
 import type { GameMeta } from "../config/games.types.ts";
+import { DEFAULT_LOCALE } from "./localeMeta.ts";
 
-export const DEFAULT_LOCALE = "en";
+export { DEFAULT_LOCALE };
 
 export type ManifestKind = "root" | "game";
 

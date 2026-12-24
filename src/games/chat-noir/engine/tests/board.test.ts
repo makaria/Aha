@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
+import { buildRadius2Balls, generateVerifiedBoard, injectOuterWitnessWall } from "../board";
 import {
   buildBoardTopology,
-  buildRadius2Balls,
-  computeEscapeField,
   computeMinVertexCut,
+  simulateTrapGame,
+  verifyStrongBlockerWin,
+} from "../cat";
+import {
+  computeEscapeField,
   createChatNoirGame,
   fromIndex,
-  generateVerifiedBoard,
   getDailySeed,
   getNeighborIndices,
   getTargetWallCount,
   hexDistance,
-  injectOuterWitnessWall,
-  simulateTrapGame,
   toIndex,
-  verifyStrongBlockerWin,
 } from "../index";
 
 describe("chat-noir board generator & layout", () => {

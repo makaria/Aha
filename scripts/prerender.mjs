@@ -2,13 +2,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { versionedAssetPath } from "../src/config/assetVersion.ts";
+import { normalizeBasePath } from "../src/config/basePath.ts";
+import { assertReplace, escapeHtml } from "../src/config/buildUtils.node.ts";
 import { computePublicAssetVersions } from "../src/config/publicAssets.node.ts";
 
 const rootDir = process.cwd();
 const distDir = path.join(rootDir, "dist");
 const ssrDir = path.join(rootDir, "dist-ssr");
 const base = process.env.BASE_PATH ?? "/";
-const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+const normalizedBase = normalizeBasePath(base);
 const siteOrigin = (process.env.SITE_ORIGIN ?? "").replace(/\/$/, "");
 const assetVersions = computePublicAssetVersions();
 
@@ -21,14 +23,6 @@ const templatePath = path.join(distDir, "index.html");
 const template = await fs.readFile(templatePath, "utf8");
 const manifestPath = path.join(distDir, ".vite", "manifest.json");
 const viteManifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
-
-function escapeHtml(value) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 function collectGamePreloads(manifest, slug, baseUrl, templateHtml) {
   const entryPrefix = `src/games/${slug}/`;
@@ -86,7 +80,7 @@ function buildGameBootShell(game, iconUrl) {
 }
 
 // Write a clean SPA fallback for static hosts (e.g. GitHub Pages) on non-root routes.
-const spaFallback = template.replace("<!--app-html-->", "");
+const spaFallback = assertReplace(template, "<!--app-html-->", "", "spaFallback");
 await fs.writeFile(path.join(distDir, "404.html"), spaFallback, "utf8");
 
 // Load SSR entry (exports `render` and the single-source `GAMES` registry).
@@ -97,65 +91,104 @@ const { render, GAMES } = await import(ssrEntry);
 // so direct visits (and Safari/iOS Add-to-Home-Screen) install individual games cleanly.
 for (const game of GAMES) {
   const routeSegment = game.to.replace(/^\//, "");
-  const gameTitle = `${game.title} — Aha!`;
-  const gameIconUrl = `${normalizedBase}${versionedAssetPath(game.iconPath, assetVersions)}`;
+  const gameTitle = escapeHtml(`${game.title} — Aha!`);
+  const gameDescription = escapeHtml(game.description);
+  const gameShortTitle = escapeHtml(game.shortTitle);
+  const gameThemeColor = escapeHtml(game.themeColor);
+  const gameIconUrl = escapeHtml(
+    `${normalizedBase}${versionedAssetPath(game.iconPath, assetVersions)}`,
+  );
+  const gamePng512Url = escapeHtml(toPublicUrl(game.png512Path));
+  const gameManifestUrl = escapeHtml(`${normalizedBase}${game.manifestPath}`);
+  const gameAppleIconUrl = escapeHtml(
+    `${normalizedBase}${versionedAssetPath(game.appleIconPath, assetVersions)}`,
+  );
   const preloadTags = collectGamePreloads(viteManifest, game.slug, normalizedBase, spaFallback);
-  const gameBootShell = buildGameBootShell(game, gameIconUrl);
-  const gameHtml = spaFallback
-    .replace(/<title>[^<]*<\/title>/, `<title>${gameTitle}</title>`)
-    .replace(
+  const gameBootShell = buildGameBootShell(
+    game,
+    `${normalizedBase}${versionedAssetPath(game.iconPath, assetVersions)}`,
+  );
+
+  const replacements = [
+    [/<title>[^<]*<\/title>/, `<title>${gameTitle}</title>`, `${game.slug}:title`],
+    [
       /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="description" content="${game.description}" />`,
-    )
-    .replace(
+      `<meta name="description" content="${gameDescription}" />`,
+      `${game.slug}:description`,
+    ],
+    [
       /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/,
       `<meta property="og:title" content="${gameTitle}" />`,
-    )
-    .replace(
+      `${game.slug}:og:title`,
+    ],
+    [
       /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:description" content="${game.description}" />`,
-    )
-    .replace(
+      `<meta property="og:description" content="${gameDescription}" />`,
+      `${game.slug}:og:description`,
+    ],
+    [
       /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
-      `<meta property="og:image" content="${toPublicUrl(game.png512Path)}" />`,
-    )
-    .replace(
+      `<meta property="og:image" content="${gamePng512Url}" />`,
+      `${game.slug}:og:image`,
+    ],
+    [
       /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/,
       `<meta name="twitter:title" content="${gameTitle}" />`,
-    )
-    .replace(
+      `${game.slug}:twitter:title`,
+    ],
+    [
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:description" content="${game.description}" />`,
-    )
-    .replace(
+      `<meta name="twitter:description" content="${gameDescription}" />`,
+      `${game.slug}:twitter:description`,
+    ],
+    [
       /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
-      `<meta name="twitter:image" content="${toPublicUrl(game.png512Path)}" />`,
-    )
-    .replace(
+      `<meta name="twitter:image" content="${gamePng512Url}" />`,
+      `${game.slug}:twitter:image`,
+    ],
+    [
       /<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/?>/,
-      `<meta name="apple-mobile-web-app-title" content="${game.shortTitle}" />`,
-    )
-    .replace(
+      `<meta name="apple-mobile-web-app-title" content="${gameShortTitle}" />`,
+      `${game.slug}:apple-title`,
+    ],
+    [
       /<meta name="theme-color" content="[^"]*" media="\(prefers-color-scheme: light\)"\s*\/?>/,
-      `<meta name="theme-color" content="${game.themeColor}" media="(prefers-color-scheme: light)" />`,
-    )
-    .replace(
+      `<meta name="theme-color" content="${gameThemeColor}" media="(prefers-color-scheme: light)" />`,
+      `${game.slug}:theme-color`,
+    ],
+    [
       /<link rel="manifest" href="[^"]*"\s*\/?>/,
-      `<link rel="manifest" href="${normalizedBase}${game.manifestPath}" />`,
-    )
-    .replace(
+      `<link rel="manifest" href="${gameManifestUrl}" />`,
+      `${game.slug}:manifest`,
+    ],
+    [
       /<link rel="icon" type="image\/svg\+xml" href="[^"]*"\s*\/?>/,
       `<link rel="icon" type="image/svg+xml" href="${gameIconUrl}" />`,
-    )
-    .replace(
+      `${game.slug}:icon`,
+    ],
+    [
       /<link rel="apple-touch-icon"(?:\s+sizes="[^"]*")?\s+href="[^"]*"\s*\/?>/,
-      `<link rel="apple-touch-icon" sizes="192x192" href="${normalizedBase}${versionedAssetPath(game.appleIconPath, assetVersions)}" />`,
-    )
-    .replace("  </head>", preloadTags ? `${preloadTags}\n  </head>` : "  </head>")
-    .replace(
+      `<link rel="apple-touch-icon" sizes="192x192" href="${gameAppleIconUrl}" />`,
+      `${game.slug}:apple-icon`,
+    ],
+    [
       '<div id="root"></div>',
       `<div id="root" data-boot-shell="game">${gameBootShell}</div>`,
+      `${game.slug}:boot-shell`,
+    ],
+  ];
+  let gameHtml = spaFallback;
+  for (const [pattern, replacement, label] of replacements) {
+    gameHtml = assertReplace(gameHtml, pattern, replacement, label);
+  }
+  if (preloadTags) {
+    gameHtml = assertReplace(
+      gameHtml,
+      "  </head>",
+      `${preloadTags}\n  </head>`,
+      `${game.slug}:preloads`,
     );
+  }
   const routeDir = path.join(distDir, routeSegment);
   await fs.mkdir(routeDir, { recursive: true });
   await fs.writeFile(path.join(routeDir, "index.html"), gameHtml, "utf8");
@@ -163,20 +196,25 @@ for (const game of GAMES) {
 
 // Server-render the home page into dist/index.html.
 const appHtml = await render(normalizedBase, base);
-const homeIconUrl = toPublicUrl("icons/aha-512.png");
-const prerendered = template
-  .replace(
-    /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
-    `<meta property="og:image" content="${homeIconUrl}" />`,
-  )
-  .replace(
-    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
-    `<meta name="twitter:image" content="${homeIconUrl}" />`,
-  )
-  .replace(
-    '<div id="root"><!--app-html--></div>',
-    `<div id="root" data-prerendered="home">${appHtml}</div>`,
-  );
+const homeIconUrl = escapeHtml(toPublicUrl("icons/aha-512.png"));
+let prerendered = assertReplace(
+  template,
+  /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/,
+  `<meta property="og:image" content="${homeIconUrl}" />`,
+  "home:og:image",
+);
+prerendered = assertReplace(
+  prerendered,
+  /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/,
+  `<meta name="twitter:image" content="${homeIconUrl}" />`,
+  "home:twitter:image",
+);
+prerendered = assertReplace(
+  prerendered,
+  '<div id="root"><!--app-html--></div>',
+  `<div id="root" data-prerendered="home">${appHtml}</div>`,
+  "home:root",
+);
 await fs.writeFile(templatePath, prerendered, "utf8");
 
 await fs.rm(ssrDir, { recursive: true, force: true });

@@ -1,7 +1,11 @@
 import { useT } from "@/i18n/react";
 import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 import { GameSettingSwitch } from "./GameSettingSwitch";
-import type { GameUiSettingsSectionProps } from "./GameUiSettingsSection.types";
+
+export interface GameUiSettingsSectionProps {
+  prefs: GameUiPreferences;
+  onUpdatePrefs: (patch: Partial<GameUiPreferences>) => void;
+}
 
 type UiCopyKey =
   | "app.settings.ui.daily.label"

@@ -1,13 +1,29 @@
+import type { ReactNode } from "react";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { Button } from "../primitives/Button";
-import { DesktopSidebarToggles } from "../panels/DesktopSidebarToggles";
-import type { GameTopBarProps } from "./GameTopBar.types";
+
+export interface GameTopBarProps {
+  title: string;
+  standalone?: boolean;
+  badges?: ReactNode;
+  extraActions?: ReactNode;
+  showDaily?: boolean;
+  isDaily: boolean;
+  dailyTitle?: string;
+  onStartDaily: () => void;
+  newGameTitle?: string;
+  onNewGame: () => void;
+  guideAriaLabel?: string;
+  guideTooltip?: string;
+  onOpenGuide: () => void;
+  trailing?: ReactNode;
+}
 
 /**
  * Shared game header:
  * Left: H1 (hidden on mobile & standalone/PWA) + config/status badges.
- * Right: optional extra actions + Daily + New Game + Guide + Desktop sidebar toggles.
+ * Right: optional extra actions + Daily + New Game + Guide + optional trailing controls.
  */
 export function GameTopBar({
   title,
@@ -23,12 +39,7 @@ export function GameTopBar({
   guideAriaLabel,
   guideTooltip,
   onOpenGuide,
-  showDesktopSidebarToggles,
-  storageAvailable,
-  historyCount,
-  sidebarOpen,
-  sidebarTab,
-  onToggleSidebarTab,
+  trailing,
 }: GameTopBarProps) {
   const t = useT();
   const resolvedDailyTitle = dailyTitle ?? t("app.topBar.dailyTitle");
@@ -122,15 +133,7 @@ export function GameTopBar({
           </Button>
         </div>
 
-        {showDesktopSidebarToggles && (
-          <DesktopSidebarToggles
-            storageAvailable={storageAvailable}
-            historyCount={historyCount}
-            sidebarOpen={sidebarOpen}
-            sidebarTab={sidebarTab}
-            onToggleSidebarTab={onToggleSidebarTab}
-          />
-        )}
+        {trailing}
       </div>
     </div>
   );

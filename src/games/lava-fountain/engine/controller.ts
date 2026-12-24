@@ -2,16 +2,11 @@ import type { Message, Translate } from "@/i18n/catalog.types";
 import { msg } from "@/i18n/messages";
 import { formatMessage, getEnglishTranslator } from "@/i18n/translate";
 import { findCampaignLevel } from "./campaign";
-import {
-  createCampaignGame,
-  createDailyGame,
-  createForgeGame,
-  createGameFromBoardSnapshot,
-  createRandomGame,
-} from "./board";
+import { rehydrateLavaFountainBoard } from "./board";
 import { applyMoveIndices } from "./game";
+import { solveLightsOutGF2 } from "./solver";
 import { decodeBoardBits, decodeMoveIndices } from "./state";
-import type { LavaFountainHistoryRecord } from "./storage";
+import { MAX_SAVED_FORGED_BOARDS, type LavaFountainHistoryRecord } from "./storage";
 import type { LavaFountainState, SavedForgedBoard } from "./types";
 
 /**
@@ -29,32 +24,15 @@ export function replayFromHistory(rec: LavaFountainHistoryRecord): LavaFountainS
   };
   const totalCells = rec.rows * rec.cols;
   const board = rec.board ? decodeBoardBits(rec.board, totalCells) : null;
-  let base: LavaFountainState;
-
-  if (rec.mode === "forge") {
-    base = createForgeGame(config, board ?? undefined);
-  } else if (board && board.some((cell) => cell === 1)) {
-    base = createGameFromBoardSnapshot(config, board, {
-      mode: rec.mode,
-      preset: rec.preset,
-      seed: rec.seed,
-      dailyDate: rec.dailyDate,
-      campaignId: rec.campaignId,
-    });
-  } else if (rec.mode === "daily") {
-    base = createDailyGame(rec.dailyDate ?? undefined);
-  } else if (rec.mode === "campaign" && rec.campaignId) {
-    base = createCampaignGame(rec.campaignId);
-  } else {
-    base = createRandomGame({
-      preset: rec.preset,
-      customRows: rec.rows,
-      customCols: rec.cols,
-      topology: rec.topology,
-      wrap: rec.wrap,
-      seed: rec.seed > 0 ? rec.seed : undefined,
-    });
-  }
+  const base = rehydrateLavaFountainBoard({
+    mode: rec.mode,
+    preset: rec.preset,
+    config,
+    board,
+    seed: rec.seed,
+    dailyDate: rec.dailyDate,
+    campaignId: rec.campaignId,
+  });
 
   const moveIndices = rec.mv ? decodeMoveIndices(rec.mv, totalCells) : [];
   if (moveIndices === null) throw new Error("Invalid lava history move encoding");
@@ -62,6 +40,89 @@ export function replayFromHistory(rec: LavaFountainHistoryRecord): LavaFountainS
     return applyMoveIndices(base, moveIndices, { cursor: 0, elapsedMs: rec.elapsedMs });
   }
   return base;
+}
+
+/**
+ * Validates and prepends the current board as a `SavedForgedBoard` entry, returning `null` if
+ * the board is empty or unsolvable.
+ */
+export function buildSavedForgedBoardList(
+  state: LavaFountainState,
+  rawName: string,
+  existing: readonly SavedForgedBoard[],
+  options?: {
+    maxBoards?: number;
+    forgeSolverPar?: number | null;
+    now?: number;
+    id?: string;
+  },
+): { nextBoards: SavedForgedBoard[]; forgeBaseName: string | null } | null {
+  const targetBoard =
+    state.mode === "forge"
+      ? state.board
+      : state.status === "won"
+        ? state.initialBoard
+        : state.board;
+  if (!targetBoard.some((cell) => cell === 1)) return null;
+
+  let parMoves: number | null = null;
+  if (state.mode === "forge") {
+    if (options?.forgeSolverPar === undefined || options.forgeSolverPar === null) {
+      const res = solveLightsOutGF2(targetBoard, state.config, { includeNullspaceBasis: false });
+      if (!res.solvable) return null;
+      parMoves = res.optimalMoves;
+    } else {
+      parMoves = options.forgeSolverPar;
+    }
+  } else if (targetBoard === state.initialBoard && state.parMoves !== null) {
+    parMoves = state.parMoves;
+  } else {
+    const res = solveLightsOutGF2(targetBoard, state.config, { includeNullspaceBasis: false });
+    if (!res.solvable) return null;
+    parMoves = res.optimalMoves;
+  }
+
+  const name = rawName.trim();
+  const timestamp = options?.now ?? Date.now();
+  const entry: SavedForgedBoard = {
+    id: options?.id ?? `forge-${timestamp}-${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    config: { ...state.config },
+    board: targetBoard.slice(),
+    parMoves,
+    createdAt: timestamp,
+  };
+  const maxBoards = options?.maxBoards ?? MAX_SAVED_FORGED_BOARDS;
+  return {
+    nextBoards: [entry, ...existing].slice(0, maxBoards),
+    forgeBaseName: name || null,
+  };
+}
+
+/**
+ * Derives the target board and localized forge-mode base name when opening the current board
+ * in Forge mode (avoiding hardcoded English suffix checks).
+ */
+export function prepareEditInForge(
+  state: LavaFountainState,
+  currentForgeBaseName: string | null,
+  translate: Translate = getEnglishTranslator(),
+): { sourceBoard: number[]; forgeBaseName: string | undefined } {
+  const sourceBoard = (state.status === "won" ? state.initialBoard : state.board).slice();
+  if (currentForgeBaseName) {
+    return { sourceBoard, forgeBaseName: currentForgeBaseName };
+  }
+  const campaignLevel =
+    state.mode === "campaign" && state.campaignId ? findCampaignLevel(state.campaignId) : undefined;
+  const baseName = campaignLevel
+    ? translate.t(campaignLevel.nameKey)
+    : state.mode === "daily" && state.dailyDate
+      ? translate.t("game.lavaFountain.saveName.daily", { date: state.dailyDate })
+      : null;
+  const forgeBaseName = baseName
+    ? translate.t("game.lavaFountain.saveName.forgedNamed", { name: baseName })
+    : undefined;
+  return { sourceBoard, forgeBaseName };
 }
 
 /** Descriptor for the default save name of the current board. */

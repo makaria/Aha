@@ -1,4 +1,4 @@
-import { ParseError } from "./parse";
+import { ParseError, parseString } from "./parse";
 
 /**
  * Parses a URL query parameter into a non-negative integer, returning undefined if absent or invalid.
@@ -65,4 +65,32 @@ export function buildSearchUrl(
     const base = currentHref.split("?")[0];
     return qs ? `${base}?${qs}` : base;
   }
+}
+
+/** Returns true if any key in `keys` is defined on `search`. */
+export function hasAnySearchParam(search: object, keys: readonly string[]): boolean {
+  const record = search as Record<string, unknown>;
+  for (const key of keys) {
+    if (record[key] !== undefined) return true;
+  }
+  return false;
+}
+
+/** Returns true if `a` and `b` have identical values for every key in `keys`. */
+export function searchParamsEqual(a: object, b: object, keys: readonly string[]): boolean {
+  const recA = a as Record<string, unknown>;
+  const recB = b as Record<string, unknown>;
+  for (const key of keys) {
+    if (recA[key] !== recB[key]) return false;
+  }
+  return true;
+}
+
+/** Strictly parses a non-empty URL-safe Base64url parameter, throwing ParseError on invalid data. */
+export function parseBase64UrlParam(value: unknown, path: string): string {
+  const str = parseString(value, path);
+  if (!/^[A-Za-z0-9_-]+$/.test(str)) {
+    throw new ParseError(path, "expected base64url");
+  }
+  return str;
 }

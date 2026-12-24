@@ -15,7 +15,7 @@ Classic Minesweeper with a guaranteed safe 3×3 first-click opening, logical cho
 - `hooks/useMineSweeperSession.ts` — `useGameSession` wiring, timer, sound/haptics, daily streak.
 - `components/board/` — `MineBoard`, `MineBoardGrid`, `MineBoardCanvas`, `boardAnimation` (`.types`).
 - `components/{controls,dialogs,panels}/` — `ActionBar`, `ClassicCabinetHeader`, `CabinetPressingScope`, `GuideDialog`, `HistoryPanel`, `SettingsPanel`, `SolverMindPanel`.
-- `engine/` — `board.ts`, `daily.ts`, `game.ts`, `inputIntent.ts`, `replayCodec.ts`, `serialization.ts`, `storage.ts`, `a11y.ts`, `sound.ts`, `types.ts`, plus `solver/` and `tests/`.
+- `engine/` — `board.ts`, `constants.ts`, `daily.ts`, `game.ts`, `inputIntent.ts`, `replayCodec.ts`, `serialization.ts`, `storage.ts` (`restoreMineSweeperHistoryEntry`), `a11y.ts` (`formatActionLabel`), `sound.ts`, `types.ts`, plus `solver/` (`computeMineSweeperHint`) and `tests/`.
 - `styles/` (cabinet, cell, theme CSS) and `mine-sweeper.css`.
 
 Engine deep dive: [engine/solver/README.md](engine/solver/README.md) — 3-stage CSP pipeline, Tank Solver, No-Guess generator.

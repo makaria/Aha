@@ -6,8 +6,6 @@ import type {
   MessageKey,
   MessageParams,
   ParamsForKey,
-  PluralBaseKey,
-  PluralParamsForKeyOf,
   Translate,
   Translator,
 } from "./catalog.types";
@@ -165,17 +163,6 @@ export function t<K extends MessageKey>(key: K, ...args: ArgsFor<ParamsForKey<K>
     key,
     args[0] as MessageParams | undefined,
   );
-}
-
-/** Runtime plural translate bound to the active locale store. */
-export function plural<B extends PluralBaseKey>(
-  base: B,
-  count: number,
-  ...args: ArgsFor<PluralParamsForKeyOf<EnCatalog, B>>
-): string {
-  return (
-    activeTranslator.plural as (base: string, count: number, params?: MessageParams) => string
-  )(base, count, args[0] as MessageParams | undefined);
 }
 
 /** Formats a locale-free message descriptor with the active (or provided) translator. */

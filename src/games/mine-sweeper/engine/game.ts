@@ -9,11 +9,16 @@ import {
   generateRandomMines,
   PRESETS,
 } from "./board";
-import type { Translate } from "@/i18n/catalog.types";
-import { getEnglishTranslator } from "@/i18n/translate";
 import { randomSeed } from "@/lib/prng";
 import { diagnoseLoss, generateNoGuessMines } from "./solver";
-import type { CachedMineBoard, MineSweeperAction, MineSweeperState, PresetId } from "./types";
+import type { CachedMineBoard, MineSweeperState, PresetId } from "./types";
+
+/** Stable identity key for a Mine Sweeper board configuration + seed. */
+export function getMineSweeperBoardKey(
+  state: Pick<MineSweeperState, "seed" | "rows" | "cols" | "minesCount" | "noGuess">,
+): string {
+  return `${state.seed}:${state.rows}:${state.cols}:${state.minesCount}:${state.noGuess}`;
+}
 
 export interface CreateMineSweeperOptions {
   preset?: PresetId;
@@ -429,35 +434,4 @@ export function formatExactTime(elapsedMs: number): string {
 export function formatCounterTime(elapsedMs: number): string {
   const secs = Math.min(999, Math.floor(elapsedMs / 1000));
   return String(secs).padStart(3, "0");
-}
-
-export function formatActionLabel(
-  action: MineSweeperAction,
-  cols: number,
-  translate: Translate = getEnglishTranslator(),
-): string {
-  const row = Math.floor(action.idx / cols) + 1;
-  const col = (action.idx % cols) + 1;
-  switch (action.kind) {
-    case "flag":
-      return translate.t("game.mineSweeper.action.label.flagged", { row, col });
-    case "unflag":
-      return translate.t("game.mineSweeper.action.label.unflagged", { row, col });
-    case "chord":
-      return action.revealedDelta > 0
-        ? translate.t("game.mineSweeper.action.label.chordedDelta", {
-            row,
-            col,
-            delta: action.revealedDelta,
-          })
-        : translate.t("game.mineSweeper.action.label.chorded", { row, col });
-    case "reveal":
-      return action.revealedDelta > 1
-        ? translate.t("game.mineSweeper.action.label.revealedDelta", {
-            row,
-            col,
-            delta: action.revealedDelta,
-          })
-        : translate.t("game.mineSweeper.action.label.revealed", { row, col });
-  }
 }

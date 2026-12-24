@@ -1,6 +1,6 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import type { MineSweeperActionKind, MineSweeperState } from "./types";
+import type { MineSweeperAction, MineSweeperActionKind, MineSweeperState } from "./types";
 
 const MAX_LISTED_REVEALS = 12;
 
@@ -73,6 +73,37 @@ export function summarizeMineBoard(
     );
   }
   return parts.join(" ");
+}
+
+export function formatActionLabel(
+  action: MineSweeperAction,
+  cols: number,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const row = Math.floor(action.idx / cols) + 1;
+  const col = (action.idx % cols) + 1;
+  switch (action.kind) {
+    case "flag":
+      return translate.t("game.mineSweeper.action.label.flagged", { row, col });
+    case "unflag":
+      return translate.t("game.mineSweeper.action.label.unflagged", { row, col });
+    case "chord":
+      return action.revealedDelta > 0
+        ? translate.t("game.mineSweeper.action.label.chordedDelta", {
+            row,
+            col,
+            delta: action.revealedDelta,
+          })
+        : translate.t("game.mineSweeper.action.label.chorded", { row, col });
+    case "reveal":
+      return action.revealedDelta > 1
+        ? translate.t("game.mineSweeper.action.label.revealedDelta", {
+            row,
+            col,
+            delta: action.revealedDelta,
+          })
+        : translate.t("game.mineSweeper.action.label.revealed", { row, col });
+  }
 }
 
 /**

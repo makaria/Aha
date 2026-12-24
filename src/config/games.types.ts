@@ -22,3 +22,9 @@ export interface GameMeta {
 export interface GameConfigModule {
   gameConfig: GameMeta;
 }
+
+export function sortGames(games: readonly GameMeta[]): GameMeta[] {
+  return [...games].sort(
+    (a, b) => (a.order ?? 50) - (b.order ?? 50) || a.title.localeCompare(b.title),
+  );
+}

@@ -20,29 +20,45 @@ function resolveStorage(explicit?: StorageLike): StorageLike | null {
   }
 }
 
-function readRaw(storage: StorageLike | null, key: string): string | null {
-  if (storage) {
-    try {
-      const value = storage.getItem(key);
-      if (value !== null) return value;
-    } catch {
-      // Fall through to the in-memory copy.
-    }
-  }
-  return memoryValues.get(key) ?? null;
+export interface RawLocalStorage {
+  readRaw: (key: string) => string | null;
+  writeRaw: (key: string, value: string) => void;
 }
 
-function writeRaw(storage: StorageLike | null, key: string, value: string): void {
-  if (storage) {
-    try {
-      storage.setItem(key, value);
-      memoryValues.delete(key);
-      return;
-    } catch {
-      // Fall through to the in-memory copy.
-    }
-  }
-  memoryValues.set(key, value);
+/**
+ * Shared raw string storage helper over `localStorage` with an in-memory Map fallback when
+ * storage is missing or blocked.
+ */
+export function createRawLocalStorage(
+  explicit?: StorageLike,
+  fallbackMap: Map<string, string> = memoryValues,
+): RawLocalStorage {
+  const storage = resolveStorage(explicit);
+  return {
+    readRaw(key: string): string | null {
+      if (storage) {
+        try {
+          const value = storage.getItem(key);
+          if (value !== null) return value;
+        } catch {
+          // Fall through to the in-memory copy.
+        }
+      }
+      return fallbackMap.get(key) ?? null;
+    },
+    writeRaw(key: string, value: string): void {
+      if (storage) {
+        try {
+          storage.setItem(key, value);
+          fallbackMap.delete(key);
+          return;
+        } catch {
+          // Fall through to the in-memory copy.
+        }
+      }
+      fallbackMap.set(key, value);
+    },
+  };
 }
 
 /**
@@ -54,7 +70,7 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
   const { key, defaultValue } = options;
   const parse = options.parse ?? ((raw: unknown) => raw as T);
   const onParseError = options.onParseError;
-  const storage = resolveStorage(options.storage);
+  const { readRaw, writeRaw } = createRawLocalStorage(options.storage);
   const listeners = new Set<() => void>();
 
   let loaded = false;
@@ -65,7 +81,7 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
   }
 
   function loadFromStorage(): T {
-    const raw = readRaw(storage, key);
+    const raw = readRaw(key);
     if (raw === null) return defaultValue;
     let decoded: unknown;
     try {
@@ -108,7 +124,7 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
       if (Object.is(value, cached)) return;
       cached = value;
       try {
-        writeRaw(storage, key, JSON.stringify(value));
+        writeRaw(key, JSON.stringify(value));
       } catch {
         // Non-serializable value: keep the session-only in-memory update.
       }

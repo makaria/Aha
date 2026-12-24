@@ -111,24 +111,6 @@ export interface LavaFountainPreferences extends GameUiPreferences {
   showClickParity: boolean;
 }
 
-export interface LavaFountainHistoryEntry {
-  id: string;
-  timestamp: number;
-  mode: GameMode;
-  preset: GridPreset;
-  rows: number;
-  cols: number;
-  topology: Topology;
-  wrap: boolean;
-  seed: number;
-  dailyDate: string | null;
-  campaignId: string | null;
-  moves: number;
-  parMoves: number | null;
-  elapsedMs: number;
-  won: boolean;
-}
-
 export interface LavaFountainSearchParams {
   /** Game mode ("random" | "daily" | "campaign" | "forge"). */
   m?: GameMode;

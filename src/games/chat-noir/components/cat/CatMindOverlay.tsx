@@ -105,11 +105,6 @@ export function CatMindOverlay({
   }
 
   if (phase === 2) {
-    const chosen = trace.candidates.find((c) => c.chosen);
-    const counterPx = chosen?.worstCounterBlockCoord
-      ? hexToPixel(chosen.worstCounterBlockCoord.x, chosen.worstCounterBlockCoord.y, radius, gap)
-      : null;
-
     return (
       <g className="pointer-events-none">
         {trace.candidates.map((cand) => {
@@ -141,25 +136,6 @@ export function CatMindOverlay({
             </g>
           );
         })}
-
-        {counterPx && (
-          <g transform={`translate(${counterPx.cx.toFixed(2)}, ${counterPx.cy.toFixed(2)})`}>
-            <polygon
-              points={outerPoints}
-              fill="#fee2e2"
-              fillOpacity={0.6}
-              stroke="#dc2626"
-              strokeWidth={2}
-              strokeDasharray="4 2"
-            />
-            <path
-              d={`M ${-radius * 0.28} ${-radius * 0.28} L ${radius * 0.28} ${radius * 0.28} M ${radius * 0.28} ${-radius * 0.28} L ${-radius * 0.28} ${radius * 0.28}`}
-              stroke="#dc2626"
-              strokeWidth={2.4}
-              strokeLinecap="round"
-            />
-          </g>
-        )}
       </g>
     );
   }

@@ -27,7 +27,7 @@ import {
   getInitialCatIndex,
   getStateCatPath,
 } from "./state";
-import { DIFFICULTIES, type ChatNoirState, type Difficulty, type HexCoord } from "./types";
+import { DIFFICULTIES, type ChatNoirState, type Difficulty } from "./types";
 
 export interface ChatNoirConfig extends GameUiPreferences {
   difficulty: Difficulty;
@@ -160,12 +160,13 @@ export function parseChatNoirHistoryPayload(raw: unknown): ChatNoirHistoryPayloa
     },
     "history.w",
   );
+  let moves: number[] | undefined;
   const m = parseOptional(
     source.m,
     (v, p) => {
       if (typeof v !== "string" || v.length === 0) throw new ParseError(p, "expected string");
       try {
-        decodeUserMoves(v, cells);
+        moves = decodeUserMoves(v, cells);
       } catch (err) {
         throw new ParseError(p, err instanceof Error ? err.message : "invalid moves");
       }
@@ -173,12 +174,13 @@ export function parseChatNoirHistoryPayload(raw: unknown): ChatNoirHistoryPayloa
     },
     "history.m",
   );
+  let catPath: (number | null)[] | undefined;
   const k = parseOptional(
     source.k,
     (v, p) => {
       if (typeof v !== "string" || v.length === 0) throw new ParseError(p, "expected string");
       try {
-        decodeCatMoves(v, rows, cols, startCat);
+        catPath = decodeCatMoves(v, rows, cols, startCat);
       } catch (err) {
         throw new ParseError(p, err instanceof Error ? err.message : "invalid cat path");
       }
@@ -186,11 +188,9 @@ export function parseChatNoirHistoryPayload(raw: unknown): ChatNoirHistoryPayloa
     },
     "history.k",
   );
-  if (m === undefined || k === undefined) {
+  if (m === undefined || k === undefined || !moves || !catPath) {
     throw new ParseError(m === undefined ? "history.m" : "history.k", "missing replay data");
   }
-  const moves = decodeUserMoves(m, cells);
-  const catPath = decodeCatMoves(k, rows, cols, startCat);
   if (catPath.length - 1 !== moves.length) {
     throw new ParseError("history.k", "cat trajectory length mismatch");
   }
@@ -220,17 +220,7 @@ export function restoreChatNoirHistoryEntry(entry: ChatNoirHistoryPayload): Chat
   if (entry.w !== undefined) {
     initialBlocked = decodeWalls(entry.w, cells);
   } else {
-    const center: HexCoord = {
-      x: Math.floor(entry.cols / 2),
-      y: Math.floor(entry.rows / 2),
-    };
-    initialBlocked = generateStartBlocked(
-      entry.rows,
-      entry.cols,
-      center,
-      entry.difficulty,
-      entry.seed,
-    );
+    initialBlocked = generateStartBlocked(entry.rows, entry.cols, entry.difficulty, entry.seed);
   }
   const moves = decodeUserMoves(entry.m, cells);
   const catPath = decodeCatMoves(entry.k, entry.rows, entry.cols, startCat).slice(1);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
+import { useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import type { Message } from "@/i18n/catalog.types";
 import { msg } from "@/i18n/messages";
@@ -20,6 +20,7 @@ import {
   fromIndex,
   gameFromSearch,
   getDailySeed,
+  getPrevCatIdx,
   getShortestPathDagCells,
   hasReplayParams,
   hasSearchParams,
@@ -48,15 +49,9 @@ import {
   type Difficulty,
   type GenerationProgress,
 } from "../engine";
-import type { WorkerGenerateRequest, WorkerGenerateResponse } from "../engine/board/worker";
+import { createBoardGenerationRunner } from "../engine/board/generatorRunner";
 
 export type { UrlSyncAdapter, PersistenceAdapter };
-
-export const NOOP_URL_ADAPTER: UrlSyncAdapter<ChatNoirSearch> =
-  createNoopUrlAdapter<ChatNoirSearch>();
-
-/** Short generations finish before this delay and skip the wall-rain animation entirely. */
-const GENERATION_ANIMATION_DELAY_MS = 100;
 
 function triggerMoveFeedback(next: ChatNoirState, soundEnabled: boolean) {
   if (!soundEnabled) return;
@@ -79,7 +74,7 @@ export interface UseChatNoirSessionOptions {
 }
 
 export function useChatNoirSession({
-  urlAdapter = NOOP_URL_ADAPTER,
+  urlAdapter,
   persistence = chatNoirPersistence,
   traceDisabled = false,
 }: UseChatNoirSessionOptions = {}) {
@@ -97,50 +92,34 @@ export function useChatNoirSession({
     seed: number;
   } | null>(null);
 
-  const workerRef = useRef<Worker | null>(null);
-  const animationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestIdRef = useRef(0);
-  const isGeneratingRef = useRef(false);
+  const runnerRef = useRef<ReturnType<typeof createBoardGenerationRunner> | null>(null);
+  if (!runnerRef.current) {
+    runnerRef.current = createBoardGenerationRunner({
+      generateSync: (params) => {
+        const game = createChatNoirGame(params);
+        return {
+          rows: game.rows,
+          cols: game.cols,
+          difficulty: game.difficulty,
+          seed: game.seed,
+          blocked: game.initialBlocked,
+        };
+      },
+    });
+  }
 
-  const clearAnimationTimer = useCallback(() => {
-    if (animationTimerRef.current !== null) {
-      clearTimeout(animationTimerRef.current);
-      animationTimerRef.current = null;
-    }
-  }, []);
-
-  // Terminates any in-flight worker generation and invalidates its pending callbacks.
   const cancelPendingGeneration = useCallback(() => {
-    requestIdRef.current += 1;
-    clearAnimationTimer();
-    const worker = workerRef.current;
-    if (worker) {
-      worker.onmessage = null;
-      worker.onerror = null;
-      worker.terminate();
-      workerRef.current = null;
-    }
-    isGeneratingRef.current = false;
+    runnerRef.current?.cancel();
     setIsGenerating(false);
     setGenerationProgress(null);
     setPendingGeneration(null);
-  }, [clearAnimationTimer]);
+  }, []);
 
   useEffect(() => {
     preloadChatNoirSounds();
+    const runner = runnerRef.current;
     return () => {
-      requestIdRef.current += 1;
-      if (animationTimerRef.current !== null) {
-        clearTimeout(animationTimerRef.current);
-        animationTimerRef.current = null;
-      }
-      const worker = workerRef.current;
-      if (worker) {
-        worker.onmessage = null;
-        worker.onerror = null;
-        worker.terminate();
-        workerRef.current = null;
-      }
+      runner?.cancel();
     };
   }, []);
 
@@ -164,22 +143,29 @@ export function useChatNoirSession({
     },
     canHydrateState: (cur) => cur.cursor === 0 && cur.moves.length === 0,
     isInProgress: (s) => s.moves.length > 0 && s.status === "playing",
+    isReviewing: (s) => s.cursor < s.moves.length,
     onExternalSync: () => {
+      cancelPendingGeneration();
       setHintCellIdx(null);
     },
   });
 
-  const { state, stateRef, config, configRef, commitState, updateConfig, recordCompletedGame } =
-    base;
+  const {
+    state,
+    stateRef,
+    config,
+    configRef,
+    commitState,
+    commitMove,
+    updateConfig,
+    recordCompletedGame,
+  } = base;
   const bumpRevealKey = useCallback(() => {
     if (configRef.current.showGenerationAnimation) {
       setGenerationRevealKey((k) => k + 1);
     }
   }, [configRef]);
 
-  // While an async Hard board is generating slowly enough to animate, render a blank
-  // placeholder at the target dimensions: the board resizes instantly (no resize animation)
-  // and existing walls are cleared so the raining-walls animation starts from an empty board.
   const boardState = useMemo<ChatNoirState>(() => {
     if (
       isGenerating &&
@@ -222,14 +208,6 @@ export function useChatNoirSession({
     ) {
       return null;
     }
-    const prevCatIdx =
-      boardState.cursor > 0 && boardState.history[boardState.cursor - 1]
-        ? toIndex(
-            boardState.history[boardState.cursor - 1].catBefore.x,
-            boardState.history[boardState.cursor - 1].catBefore.y,
-            boardState.cols,
-          )
-        : undefined;
     return traceCatThought(
       boardState.cat,
       boardState.rows,
@@ -239,20 +217,19 @@ export function useChatNoirSession({
       boardState.seed,
       boardState.cursor,
       field,
-      prevCatIdx,
+      getPrevCatIdx(boardState),
     );
   }, [traceDisabled, config.showMindSteps, boardState, field]);
 
   const playCell = useCallback(
     (x: number, y: number) => {
-      if (isGeneratingRef.current) return;
+      if (runnerRef.current?.isGenerating()) return;
       const cur = stateRef.current;
-      const wasReviewing = cur.cursor < cur.moves.length;
       const next = playTurn(cur, x, y);
       if (next === cur) return;
 
       setHintCellIdx(null);
-      commitState(next, wasReviewing);
+      commitMove(next);
       triggerMoveFeedback(next, getSoundEnabled());
       setAnnouncement(buildMoveAnnouncement(next, x, y, t));
 
@@ -260,11 +237,11 @@ export function useChatNoirSession({
         recordCompletedGame(next);
       }
     },
-    [t, stateRef, commitState, recordCompletedGame],
+    [t, stateRef, commitMove, recordCompletedGame],
   );
 
   const requestHint = useCallback((): number | null => {
-    if (isGeneratingRef.current) return null;
+    if (runnerRef.current?.isGenerating()) return null;
     const cur = stateRef.current;
     const hint = computeBoardHint(cur, field);
     setHintCellIdx(hint);
@@ -278,7 +255,7 @@ export function useChatNoirSession({
   }, [stateRef, field]);
 
   const describeBoard = useCallback(() => {
-    if (isGeneratingRef.current) return;
+    if (runnerRef.current?.isGenerating()) return;
     setAnnouncement(summarizeHexBoard(stateRef.current, field, t));
   }, [stateRef, field, t]);
 
@@ -297,14 +274,8 @@ export function useChatNoirSession({
             : "game.chatNoir.announce.newGame.hard";
 
       setHintCellIdx(null);
-
-      // Only one generation may run at a time: cancel (terminate) any previous
-      // in-flight worker before starting the new one.
       cancelPendingGeneration();
 
-      // Retrying the exact same board (Retry / same-seed New Game / daily replay)
-      // reuses the already-generated initial walls: no Worker, no regeneration, no
-      // wall-rain animation.
       const canReuseBoard =
         nextRows === cur.rows &&
         nextCols === cur.cols &&
@@ -326,138 +297,50 @@ export function useChatNoirSession({
       }
 
       let animationStarted = false;
-
-      // Sync path (or worker fallback): only animate when generation actually took long
-      // enough to avoid a flash of animation for fast boards.
-      const commitSync = () => {
-        const startedAt = performance.now();
-        const nextState = createChatNoirGame({
-          rows: nextRows,
-          cols: nextCols,
-          difficulty: nextDiff,
-          seed: nextSeed,
-        });
-        const elapsed = performance.now() - startedAt;
-        const animate =
-          configRef.current.showGenerationAnimation &&
-          (animationStarted || elapsed >= GENERATION_ANIMATION_DELAY_MS);
-        if (animate && !animationStarted) {
-          setGenerationKey((k) => k + 1);
-        }
-        commitState(nextState);
-        setAnnouncement(msg(newGameKey, { rows: nextRows, cols: nextCols }));
-        if (animate) bumpRevealKey();
-      };
-
-      const useWorker = nextDiff === "hard" && typeof Worker !== "undefined";
-
-      if (useWorker) {
-        const reqId = ++requestIdRef.current;
-        isGeneratingRef.current = true;
-
-        let worker: Worker | null = null;
-        const finishWorker = () => {
-          if (!worker) return;
-          if (workerRef.current === worker) workerRef.current = null;
-          worker.onmessage = null;
-          worker.onerror = null;
-          worker.terminate();
-          worker = null;
-        };
-
-        const stopGeneratingUi = () => {
-          isGeneratingRef.current = false;
-          setIsGenerating(false);
-          setGenerationProgress(null);
-          setPendingGeneration(null);
-        };
-
-        const fallbackToSync = () => {
-          clearAnimationTimer();
-          finishWorker();
-          stopGeneratingUi();
-          commitSync();
-        };
-
-        // Delay the rain/overlay until generation has actually cost some time.
-        animationTimerRef.current = setTimeout(() => {
-          animationTimerRef.current = null;
-          if (reqId !== requestIdRef.current || !isGeneratingRef.current) return;
-          setIsGenerating(true);
-          setGenerationProgress(null);
-          setPendingGeneration({
-            rows: nextRows,
-            cols: nextCols,
-            difficulty: nextDiff,
-            seed: nextSeed,
-          });
-          setAnnouncement(msg("game.chatNoir.generating.announce"));
-          if (configRef.current.showGenerationAnimation) {
+      runnerRef.current?.generate(
+        { rows: nextRows, cols: nextCols, difficulty: nextDiff, seed: nextSeed },
+        {
+          onAnimationStart: () => {
             animationStarted = true;
-            setGenerationKey((k) => k + 1);
-          }
-        }, GENERATION_ANIMATION_DELAY_MS);
-
-        try {
-          worker = new Worker(new URL("../engine/board/worker.ts", import.meta.url), {
-            type: "module",
-          });
-          workerRef.current = worker;
-
-          worker.onmessage = (event: MessageEvent<WorkerGenerateResponse>) => {
-            const data = event.data;
-            if (data.requestId !== requestIdRef.current || workerRef.current !== worker) return;
-            if (data.type === "PROGRESS") {
-              setGenerationProgress(data.progress);
-              return;
+            setIsGenerating(true);
+            setGenerationProgress(null);
+            setPendingGeneration({
+              rows: nextRows,
+              cols: nextCols,
+              difficulty: nextDiff,
+              seed: nextSeed,
+            });
+            setAnnouncement(msg("game.chatNoir.generating.announce"));
+            if (configRef.current.showGenerationAnimation) {
+              setGenerationKey((k) => k + 1);
             }
-            if (data.type === "RESULT") {
-              clearAnimationTimer();
-              finishWorker();
-              stopGeneratingUi();
-              commitState(
-                createChatNoirGameFromBlocked(
-                  data.result.rows,
-                  data.result.cols,
-                  data.result.difficulty,
-                  data.result.seed,
-                  data.result.blocked,
-                ),
-              );
-              setAnnouncement(msg(newGameKey, { rows: nextRows, cols: nextCols }));
-              if (animationStarted) bumpRevealKey();
-              return;
+          },
+          onProgress: (progress) => {
+            setGenerationProgress(progress);
+          },
+          onComplete: (result, animated) => {
+            setIsGenerating(false);
+            setGenerationProgress(null);
+            setPendingGeneration(null);
+            if (animated && !animationStarted && configRef.current.showGenerationAnimation) {
+              setGenerationKey((k) => k + 1);
             }
-            if (data.type === "ERROR") {
-              fallbackToSync();
-            }
-          };
-
-          worker.onerror = () => {
-            if (reqId !== requestIdRef.current) return;
-            fallbackToSync();
-          };
-
-          const payload: WorkerGenerateRequest = {
-            type: "GENERATE",
-            requestId: reqId,
-            rows: nextRows,
-            cols: nextCols,
-            difficulty: nextDiff,
-            seed: nextSeed,
-          };
-          worker.postMessage(payload);
-          return;
-        } catch {
-          clearAnimationTimer();
-          finishWorker();
-          stopGeneratingUi();
-        }
-      }
-
-      commitSync();
+            commitState(
+              createChatNoirGameFromBlocked(
+                result.rows,
+                result.cols,
+                result.difficulty,
+                result.seed,
+                result.blocked,
+              ),
+            );
+            setAnnouncement(msg(newGameKey, { rows: nextRows, cols: nextCols }));
+            if (animated) bumpRevealKey();
+          },
+        },
+      );
     },
-    [stateRef, commitState, cancelPendingGeneration, clearAnimationTimer, configRef, bumpRevealKey],
+    [stateRef, commitState, cancelPendingGeneration, configRef, bumpRevealKey],
   );
 
   const selectDifficulty = useCallback(
@@ -483,18 +366,17 @@ export function useChatNoirSession({
   }, [startNewGame]);
 
   const undo = useCallback(() => {
-    if (isGeneratingRef.current) return;
+    if (runnerRef.current?.isGenerating()) return;
     const cur = stateRef.current;
     if (cur.cursor === 0) return;
-    const wasReviewing = cur.cursor < cur.moves.length;
     setHintCellIdx(null);
-    commitState(undoTurn(cur), wasReviewing);
+    commitMove(undoTurn(cur));
     setAnnouncement(msg("game.chatNoir.announce.undid"));
-  }, [stateRef, commitState]);
+  }, [stateRef, commitMove]);
 
   const seek = useCallback(
     (step: number) => {
-      if (isGeneratingRef.current) return;
+      if (runnerRef.current?.isGenerating()) return;
       const cur = stateRef.current;
       setHintCellIdx(null);
       commitState(seekStep(cur, step));

@@ -13,7 +13,8 @@ import {
   parseWithDefault,
 } from "@/lib/parse";
 import { maxMinesForBoard, MAX_DIM, MIN_DIM, PRESETS } from "./board";
-import { encodeMineSweeperReplay } from "./replayCodec";
+import { createMineSweeperGame, revealCell } from "./game";
+import { decodeMineSweeperReplay, encodeMineSweeperReplay } from "./replayCodec";
 import type {
   MineSweeperConfig,
   MineSweeperHistoryEntry,
@@ -127,8 +128,8 @@ export function parseMineSweeperHistoryPayload(raw: unknown): MineSweeperHistory
   const cols = parseIntegerInRange(source.cols, MIN_DIM, MAX_DIM, "history.cols");
   const cells = rows * cols;
   const g = parseNonEmptyString(source.g, "history.g");
-  if (!/^[A-Za-z0-9_-]+$/.test(g)) {
-    throw new ParseError("history.g", "expected base64url replay code");
+  if (!/^[A-Za-z0-9_-]+$/.test(g) || !decodeMineSweeperReplay(g)) {
+    throw new ParseError("history.g", "expected valid base64url replay code");
   }
   return {
     seed: parseNonNegInt(source.seed, "history.seed"),
@@ -199,4 +200,30 @@ export function computeBestTimeMs(
       e.elapsedMs > 0,
     (e) => e.elapsedMs,
   );
+}
+
+/**
+ * Restores a persisted Mine Sweeper history entry from its packed replay code (at step 0),
+ * falling back to regenerating from seed + firstClickIdx if replay decoding fails.
+ */
+export function restoreMineSweeperHistoryEntry(entry: MineSweeperHistoryEntry): {
+  state: MineSweeperState;
+  fromReplay: boolean;
+} {
+  const decoded = decodeMineSweeperReplay(entry.g, 0);
+  if (decoded) {
+    return { state: { ...decoded, elapsedMs: entry.elapsedMs }, fromReplay: true };
+  }
+  let next = createMineSweeperGame({
+    preset: entry.preset,
+    rows: entry.rows,
+    cols: entry.cols,
+    mines: entry.mines,
+    seed: entry.seed,
+    noGuess: entry.noGuess,
+  });
+  if (entry.firstClickIdx >= 0) {
+    next = revealCell(next, entry.firstClickIdx);
+  }
+  return { state: next, fromReplay: false };
 }

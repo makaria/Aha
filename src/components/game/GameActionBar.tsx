@@ -1,5 +1,13 @@
+import type { ReactNode } from "react";
 import { cn } from "@/lib";
-import type { GameActionBarProps } from "./GameActionBar.types";
+
+export interface GameActionBarProps {
+  left?: ReactNode;
+  center?: ReactNode;
+  right?: ReactNode;
+  footer?: ReactNode;
+  className?: string;
+}
 
 /**
  * Shared full-width action strip directly under the game board,

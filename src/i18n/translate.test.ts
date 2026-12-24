@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import type { GameMeta } from "@/config/games.types";
 import type { Catalog, MessageParams, Translator } from "./catalog.types";
+import { getGameCopy } from "./gameCopy";
 import { msg, plural } from "./messages";
 import {
   createTranslator,
   formatMessage,
   getActiveTranslator,
-  plural as runtimePlural,
+  getEnglishTranslator,
   setActiveTranslator,
   t,
 } from "./translate";
@@ -181,11 +183,35 @@ describe("type safety", () => {
     t("app.nav.allGames", { wrong: 1 });
 
     // @ts-expect-error not a plural base (does not end in .other)
-    runtimePlural("game.chatNoir.meta.title", 1);
+    getEnglishTranslator().plural("game.chatNoir.meta.title", 1);
 
     expect(t("app.nav.allGames", { count: 2 })).toBe("All Games (2)");
-    expect(runtimePlural("game.mineSweeper.solver.loss.logicalMiss", 1)).toBe(
+    expect(getEnglishTranslator().plural("game.mineSweeper.solver.loss.logicalMiss", 1)).toBe(
       "There was 1 guaranteed safe tile you could have clicked.",
     );
+  });
+});
+
+describe("getGameCopy", () => {
+  it("resolves known game metadata and falls back to game.config.ts for unknown slugs", () => {
+    const tr = getEnglishTranslator();
+    const known = {
+      to: "/Chat-Noir",
+      slug: "chat-noir",
+      title: "Fallback",
+      shortTitle: "Fallback",
+      description: "Fallback",
+      tag: "Fallback",
+      themeColor: "#000",
+      manifestPath: "m",
+      iconPath: "i",
+      appleIconPath: "a",
+      png192Path: "p1",
+      png512Path: "p2",
+    } satisfies GameMeta;
+    expect(getGameCopy(known, tr).title).toBe("Chat Noir");
+
+    const unknown = { ...known, slug: "future-puzzle", title: "Future Puzzle" };
+    expect(getGameCopy(unknown, tr).title).toBe("Future Puzzle");
   });
 });

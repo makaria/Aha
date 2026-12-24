@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
-import { GAMES, type GameMeta } from "@/config/games";
+import { useEffect, useState } from "react";
+import { usePopoverState } from "@/hooks/usePopoverState";
+import { type GameMeta } from "@/config/games";
 import { usePWA } from "@/hooks/usePWA";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { offlineFilenameFor, offlineHtmlPathFor } from "@/i18n/artifactPaths";
 import type { Message } from "@/i18n/catalog.types";
 import { isSupportedLocale } from "@/i18n/catalogRegistry";
-import { useGameCopy } from "@/i18n/gameCopy";
 import { msg } from "@/i18n/messages";
-import { useLocale, useMessage, useT } from "@/i18n/react";
+import { useGameCopy, useLocale, useMessage, useT } from "@/i18n/react";
 import type { OfflineReadyStatus, UpdateCheckStatus } from "@/lib/pwa.types";
 
 const INSTALL_READY_KEY = "aha:pwa-install-ready";
@@ -73,27 +73,14 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
 
   const [showBrowserHint, setShowBrowserHint] = useState(false);
   const [installReadyAfterReload, setInstallReadyAfterReload] = useState(false);
-  const popoverId = useId();
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const { popoverId, popoverRef, open: popoverOpen } = usePopoverState();
   const t = useT();
   const locale = useLocale();
   const onlineLocale = isSupportedLocale(locale) ? locale : "en";
-  const gameCopy = useGameCopy(currentGame ?? GAMES[0]);
+  const gameCopy = useGameCopy(currentGame);
   const offlineStatusMessage = getOfflineStatusMessage(isOnline, offlineStatus);
   const offlineCopy = useMessage(offlineStatusMessage ?? msg("offline.status.ready"));
   const updateCopy = useMessage(getUpdateStatusMessage(checkStatus, updating));
-
-  useEffect(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    const onToggle = (event: Event) => {
-      const next = (event as ToggleEvent).newState === "open";
-      setPopoverOpen(next);
-    };
-    el.addEventListener("toggle", onToggle);
-    return () => el.removeEventListener("toggle", onToggle);
-  }, []);
 
   const currentRoutePath = currentGame ? currentGame.to : "/";
 
@@ -118,7 +105,7 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
     return null;
   }
 
-  const appName = currentGame ? gameCopy.shortTitle : "Aha!";
+  const appName = gameCopy ? gameCopy.shortTitle : "Aha!";
   const offlineFilename = currentGame ? offlineFilenameFor(currentGame, onlineLocale) : "aha.html";
   const needsReloadForInstall =
     !isInstalled &&

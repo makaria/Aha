@@ -1,16 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 import { GamePageFrame } from "@/components";
+import { useBoardFocusRequest } from "@/hooks/useBoardFocusRequest";
 import type { ShareMode } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
-import { useGameCopy } from "@/i18n/gameCopy";
-import { useMessage, useT } from "@/i18n/react";
+import { useGameCopy, useMessage, useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import "./chat-noir.css";
 import { shouldUseCanvas } from "./components/board/boardModel";
 import { ChatNoirBoardStage } from "./components/board/ChatNoirPlayColumn";
-import type { ChatNoirFocusRequest } from "./components/board/HexBoard";
 import { ActionBar } from "./components/controls/ActionBar";
 import { GuideDialog } from "./components/dialogs/GuideDialog";
 import { CatMindPanel, type MindPhase } from "./components/panels/CatMindPanel";
@@ -27,11 +26,7 @@ import {
   type ChatNoirSearch,
   type Difficulty,
 } from "./engine";
-import {
-  NOOP_URL_ADAPTER,
-  useChatNoirSession,
-  type UrlSyncAdapter,
-} from "./hooks/useChatNoirSession";
+import { useChatNoirSession, type UrlSyncAdapter } from "./hooks/useChatNoirSession";
 
 export interface ChatNoirViewProps {
   urlAdapter?: UrlSyncAdapter<ChatNoirSearch>;
@@ -44,19 +39,13 @@ const DIFFICULTY_BADGE_TONE: Record<Difficulty, string> = {
   hard: "bg-warn-soft text-warn-ink border-warn-line",
 };
 
-export function ChatNoirView({
-  urlAdapter = NOOP_URL_ADAPTER,
-  standalone = false,
-}: ChatNoirViewProps) {
+export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewProps) {
   const t = useT();
   const gameCopy = useGameCopy(gameConfig);
   const isMobile = useMediaQuery("(max-width: 640px)");
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
   const [mindPhase, setMindPhase] = useState<MindPhase>(1);
-  const [focusRequest, setFocusRequest] = useState<ChatNoirFocusRequest | null>(null);
-  const requestFocus = useCallback((idx: number) => {
-    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
-  }, []);
+  const { focusRequest, requestFocus } = useBoardFocusRequest();
 
   const session = useChatNoirSession({
     urlAdapter,
@@ -124,11 +113,7 @@ export function ChatNoirView({
           };
 
   const isWin = state.status === "win";
-  const announcementMessage =
-    typeof session.announcement === "string" ? null : session.announcement;
-  const formattedAnnouncement = useMessage(announcementMessage);
-  const liveAnnouncement =
-    typeof session.announcement === "string" ? session.announcement : formattedAnnouncement;
+  const liveAnnouncement = useMessage(session.announcement);
 
   return (
     <GamePageFrame

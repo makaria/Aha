@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  buildSavedForgedBoardList,
   createCampaignGame,
   createDailyGame,
   createRandomGame,
+  detectGridPreset,
   encodeBoardBits,
   encodeMoveIndices,
+  prepareEditInForge,
   replayFromHistory,
   savedForgedBoardDisplayName,
   seekStep,
@@ -88,5 +91,29 @@ describe("Lava Fountain controller", () => {
     };
     expect(savedForgedBoardDisplayName(board, 0)).toBe("Forged 5×5 #1");
     expect(savedForgedBoardDisplayName({ ...board, name: "我的棋盘 (★)" }, 0)).toBe("我的棋盘 (★)");
+  });
+
+  it("detects square presets and builds/edits forged board records cleanly", () => {
+    expect(detectGridPreset(5, 5)).toBe("5x5");
+    expect(detectGridPreset(4, 6)).toBe("custom");
+
+    const ember = createCampaignGame("spark-3x3");
+    const saved = buildSavedForgedBoardList(ember, "  My Ember  ", [], {
+      maxBoards: 2,
+      now: 1000,
+      id: "forge-test-1",
+    });
+    expect(saved).not.toBeNull();
+    expect(saved!.forgeBaseName).toBe("My Ember");
+    expect(saved!.nextBoards[0]).toMatchObject({
+      id: "forge-test-1",
+      name: "My Ember",
+      parMoves: ember.parMoves,
+    });
+
+    const editFromCampaign = prepareEditInForge(ember, null);
+    expect(editFromCampaign.forgeBaseName).toBe("I. Ember Spark (Forged)");
+    const editExisting = prepareEditInForge(ember, "Custom Name");
+    expect(editExisting.forgeBaseName).toBe("Custom Name");
   });
 });

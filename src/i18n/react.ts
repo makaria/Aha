@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
+import type { GameMeta } from "@/config/games.types";
 import type { Message, Translate } from "./catalog.types";
+import { getGameCopy, type GameCopy } from "./gameCopy";
 import {
   getLocale,
   getServerLocale,
@@ -7,6 +9,8 @@ import {
   getTranslator,
   subscribeLocale,
 } from "./localeStore";
+
+export { getGameCopy, type GameCopy };
 
 function useTranslator(): Translate {
   return useSyncExternalStore(subscribeLocale, getTranslator, getServerTranslator);
@@ -22,8 +26,17 @@ export function useT(): Translate {
   return useTranslator();
 }
 
-/** Formats a locale-free message descriptor for the current locale. */
-export function useMessage(message: Message | null | undefined): string {
+/** Formats a locale-free message descriptor (or passes through a string) for the current locale. */
+export function useMessage(message: Message | string | null | undefined): string {
   const translate = useTranslator();
-  return message ? translate.formatMessage(message) : "";
+  if (!message) return "";
+  return typeof message === "string" ? message : translate.formatMessage(message);
+}
+
+/** Localized metadata copy for a game (returns undefined when `game` is undefined). */
+export function useGameCopy(game: GameMeta): GameCopy;
+export function useGameCopy(game: GameMeta | undefined): GameCopy | undefined;
+export function useGameCopy(game: GameMeta | undefined): GameCopy | undefined {
+  const translate = useTranslator();
+  return game ? getGameCopy(game, translate) : undefined;
 }

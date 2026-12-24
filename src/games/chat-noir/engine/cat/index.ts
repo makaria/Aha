@@ -10,12 +10,7 @@ export {
   type BfsScratch,
 } from "./bfs";
 export { computeBestHintCell, type ComputeBestHintParams } from "./hint";
-export {
-  canOptimalPlayerCatchCat,
-  computeHintCell,
-  computeMinVertexCut,
-  type MinVertexCut,
-} from "./mincut";
+export { canOptimalPlayerCatchCat, computeMinVertexCut, type MinVertexCut } from "./mincut";
 export {
   AI_STRATEGIES,
   AI_STRATEGY_LIST,
@@ -30,8 +25,6 @@ export {
   type CatMoveOptions,
   type CatMoveResult,
   type CatStrategy,
-  type MinimaxMoveReport,
-  type StrategyContext,
 } from "./strategies";
 export {
   chooseCasualBlockerMove,

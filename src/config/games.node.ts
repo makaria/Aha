@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { GameConfigModule, GameMeta } from "./games.types.ts";
+import { sortGames, type GameConfigModule, type GameMeta } from "./games.types.ts";
 
 export { buildGameManifest, buildRootManifest } from "./manifest.ts";
 
@@ -21,7 +21,5 @@ export async function discoverGamesInNode(): Promise<readonly GameMeta[]> {
     }
   }
 
-  return discovered.sort(
-    (a, b) => (a.order ?? 50) - (b.order ?? 50) || a.title.localeCompare(b.title),
-  );
+  return sortGames(discovered);
 }

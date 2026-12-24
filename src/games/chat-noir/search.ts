@@ -1,13 +1,13 @@
 import {
   ParseError,
   parseEnum,
+  parseIntegerInRange,
   parseNonNegInt,
   parseOptional,
   parseRecord,
-  parseString,
 } from "@/lib/parse";
-import { parseUrlNonNegInt } from "@/lib/searchParams";
-import { DEFAULT_GRID_SIZE } from "./engine/game";
+import { parseBase64UrlParam, parseUrlNonNegInt } from "@/lib/searchParams";
+import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE } from "./engine/constants";
 import type { Difficulty } from "./engine/types";
 
 export const CHAT_NOIR_SEARCH_KEYS = ["r", "c", "d", "w", "m", "k", "s", "cat", "t"] as const;
@@ -45,17 +45,7 @@ export interface ChatNoirSearch {
 }
 
 function parseDimension(value: unknown, path: string): number {
-  const n = parseNonNegInt(value, path);
-  if (n < 7 || n > 100) throw new ParseError(path, "out of range");
-  return n;
-}
-
-function parseBase64UrlString(value: unknown, path: string): string {
-  const str = parseString(value, path);
-  if (!/^[A-Za-z0-9_-]+$/.test(str)) {
-    throw new ParseError(path, "expected base64url");
-  }
-  return str;
+  return parseIntegerInRange(value, MIN_GRID_SIZE, MAX_GRID_SIZE, path);
 }
 
 export function parseChatNoirSearchParams(search: Record<string, unknown>): ChatNoirSearch {
@@ -88,11 +78,11 @@ export function parseChatNoirSearch(raw: unknown): ChatNoirSearch {
   if (cat !== undefined) result.cat = cat;
   const t = parseOptional(source.t, parseNonNegInt, "search.t");
   if (t !== undefined) result.t = t;
-  const w = parseOptional(source.w, parseBase64UrlString, "search.w");
+  const w = parseOptional(source.w, parseBase64UrlParam, "search.w");
   if (w !== undefined) result.w = w;
-  const m = parseOptional(source.m, parseBase64UrlString, "search.m");
+  const m = parseOptional(source.m, parseBase64UrlParam, "search.m");
   if (m !== undefined) result.m = m;
-  const k = parseOptional(source.k, parseBase64UrlString, "search.k");
+  const k = parseOptional(source.k, parseBase64UrlParam, "search.k");
   if (k !== undefined) result.k = k;
 
   const rows = result.r ?? DEFAULT_GRID_SIZE;

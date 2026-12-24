@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { assertReplace, walkFilesAsync } from "../src/config/buildUtils.node.ts";
 import { discoverGamesInNode } from "../src/config/games.node.ts";
 import { discoverLocalesInNode } from "../src/i18n/locales.node.ts";
 
@@ -15,27 +16,7 @@ function shouldExclude(relPosix) {
   }
   if (relPosix.startsWith("offline/") || relPosix.startsWith(".vite/")) return true;
   if (relPosix.endsWith(".map")) return true;
-  if (path.posix.basename(relPosix) === ".DS_Store") return true;
   return false;
-}
-
-async function walkFiles(dir, baseDir = dir) {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-
-  const files = [];
-  for (const entry of entries) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await walkFiles(fullPath, baseDir)));
-    } else if (entry.isFile()) {
-      const relPosix = path.relative(baseDir, fullPath).split(path.sep).join("/");
-      if (!shouldExclude(relPosix)) {
-        files.push({ fullPath, relPosix });
-      }
-    }
-  }
-  return files;
 }
 
 function escapeRegExp(value) {
@@ -46,7 +27,7 @@ const [template, games, locales, allDistFiles] = await Promise.all([
   fs.readFile(templatePath, "utf8"),
   discoverGamesInNode(),
   discoverLocalesInNode(),
-  walkFiles(distDir),
+  walkFilesAsync(distDir, shouldExclude),
 ]);
 
 let viteManifest = null;
@@ -112,12 +93,26 @@ const swRevision = createHash("sha256")
   .digest("hex")
   .slice(0, 16);
 
-const swSource = template
-  .replace('"__SW_REVISION__"', JSON.stringify(swRevision))
-  .replace("/* __PRECACHE_MANIFEST__ */ []", manifestJson)
-  .replace("/* __GAME_ROUTES__ */ []", routesJson)
-  .replace("/* __SUPPORTED_LOCALES__ */ []", localesJson)
-  .replace("/* __LOCALE_CHUNKS__ */ {}", chunksJson);
+let swSource = assertReplace(
+  template,
+  '"__SW_REVISION__"',
+  JSON.stringify(swRevision),
+  "SW_REVISION",
+);
+swSource = assertReplace(
+  swSource,
+  "/* __PRECACHE_MANIFEST__ */ []",
+  manifestJson,
+  "PRECACHE_MANIFEST",
+);
+swSource = assertReplace(swSource, "/* __GAME_ROUTES__ */ []", routesJson, "GAME_ROUTES");
+swSource = assertReplace(
+  swSource,
+  "/* __SUPPORTED_LOCALES__ */ []",
+  localesJson,
+  "SUPPORTED_LOCALES",
+);
+swSource = assertReplace(swSource, "/* __LOCALE_CHUNKS__ */ {}", chunksJson, "LOCALE_CHUNKS");
 
 await Promise.all([
   fs.writeFile(path.join(distDir, "sw.js"), swSource, "utf8"),

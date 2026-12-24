@@ -3,7 +3,16 @@ import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { announce } from "@/lib/announcer";
 import { Button } from "../primitives/Button";
-import type { ReplayBarProps } from "./ReplayBar.types";
+
+export interface ReplayBarProps {
+  cursor: number;
+  totalMoves: number;
+  /** Unique key for the current game/replay so playback stops automatically when switching games. */
+  replayKey: string;
+  stepIntervalMs?: number;
+  onSeekStep: (step: number) => void;
+  className?: string;
+}
 
 /**
  * Shared step-by-step replay scrubber bar with game-keyed playback state

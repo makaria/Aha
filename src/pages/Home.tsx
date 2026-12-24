@@ -3,8 +3,7 @@ import { GAMES, type GameMeta } from "@/config/games";
 import { usePWA } from "@/hooks/usePWA";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { useShareMeta } from "@/hooks/useShareMeta";
-import { useGameCopy } from "@/i18n/gameCopy";
-import { useT } from "@/i18n/react";
+import { useGameCopy, useT } from "@/i18n/react";
 
 function HomeGameCard({ game }: { game: GameMeta }) {
   const copy = useGameCopy(game);

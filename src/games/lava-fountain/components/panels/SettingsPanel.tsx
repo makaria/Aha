@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, GameSettingSwitch, GameUiSettingsSection } from "@/components";
 import { useT } from "@/i18n/react";
+import { cn } from "@/lib";
 import type {
   GridPreset,
   LavaFountainPreferences,
@@ -117,11 +118,12 @@ export function SettingsPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectPreset(p.id, activeRows, activeCols)}
-                className={`min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={cn(
+                  "min-h-9 cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                   active
                     ? "border-brand bg-brand-soft text-brand-ink"
-                    : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-                }`}
+                    : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
+                )}
               >
                 {t(p.labelKey)}
               </button>
@@ -183,11 +185,12 @@ export function SettingsPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectTopology(topo.id, activeWrap)}
-                className={`flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                className={cn(
+                  "flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                   active
                     ? "border-brand bg-brand-soft text-brand-ink"
-                    : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
-                }`}
+                    : "border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink",
+                )}
               >
                 <span className="text-xs font-semibold">{t(topo.labelKey)}</span>
                 <span className="text-[11px] opacity-80">{t(topo.descriptionKey)}</span>

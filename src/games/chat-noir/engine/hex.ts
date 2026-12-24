@@ -55,6 +55,19 @@ export function hexDistance(a: HexCoord, b: HexCoord): number {
   return (Math.abs(dq) + Math.abs(dq + dr) + Math.abs(dr)) / 2;
 }
 
+/** Exact hex-grid step distance between two flat cell indices on a `cols`-wide grid. */
+export function hexIndexDistance(cols: number, a: number, b: number): number {
+  const ar = Math.floor(a / cols);
+  const ac = a - ar * cols;
+  const br = Math.floor(b / cols);
+  const bc = b - br * cols;
+  const aq = ac - ((ar - (ar & 1)) >> 1);
+  const bq = bc - ((br - (br & 1)) >> 1);
+  const dq = aq - bq;
+  const dr = ar - br;
+  return (Math.abs(dq) + Math.abs(dq + dr) + Math.abs(dr)) / 2;
+}
+
 /**
  * Center position of pointy-top hex (x, y) in pixel coordinates.
  */

@@ -1,15 +1,49 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useGamePageLayout } from "@/hooks/useGamePageLayout";
-import { useShare } from "@/hooks/useShare";
+import { useShare, type SharePayload } from "@/hooks/useShare";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
+import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 import { DesktopSidebar } from "../panels/DesktopSidebar";
-import { GameOverBanner } from "./GameOverBanner";
-import type { GamePageFrameProps } from "./GamePageFrame.types";
-import { GameTopBar } from "./GameTopBar";
+import { DesktopSidebarToggles } from "../panels/DesktopSidebarToggles";
+import { GameOverBanner, type GameOverBannerProps } from "./GameOverBanner";
+import { GameTopBar, type GameTopBarProps } from "./GameTopBar";
 import { MobileBottomBar } from "../panels/MobileBottomBar";
-import { ReplayBar } from "./ReplayBar";
+import { ReplayBar, type ReplayBarProps } from "./ReplayBar";
 import { SheetDialog } from "../shell/SheetDialog";
+
+export interface GamePageGuideConfig {
+  title: string;
+  ariaLabel?: string;
+  tooltip?: string;
+  render: () => ReactNode;
+}
+
+export type GamePageTopBarConfig = Omit<
+  GameTopBarProps,
+  "trailing" | "onOpenGuide" | "guideAriaLabel" | "guideTooltip"
+>;
+
+export interface GamePageFrameProps {
+  dataGame: string;
+  /** Set to `false` for centered single-column layouts without `DesktopSidebar`, keeping `MobileBottomBar` visible on desktop. */
+  desktopSidebar?: boolean;
+  uiPrefs?: Partial<GameUiPreferences>;
+  seedLabel?: string;
+  storageAvailable: boolean;
+  historyCount: number;
+  getShareSummary: () => string | SharePayload;
+  topBar: GamePageTopBarConfig;
+  guide: GamePageGuideConfig;
+  board: ReactNode;
+  gameOverBanner?: GameOverBannerProps;
+  actionBar: ReactNode;
+  replay: ReplayBarProps;
+  inspector?: ReactNode;
+  renderSettings: () => ReactNode;
+  renderHistory: (closeSheet: () => void) => ReactNode;
+  liveAnnouncement: string;
+}
 
 /**
  * Shared game-page skeleton owning TopBar, uniform play column (board stage, GameOverBanner,
@@ -36,7 +70,7 @@ export function GamePageFrame({
   liveAnnouncement,
 }: GamePageFrameProps) {
   const { activeSheet, setActiveSheet, sidebarOpen, setSidebarOpen, sidebarTab, toggleSidebarTab } =
-    useGamePageLayout({ desktopSidebar });
+    useGamePageLayout({ desktopSidebar, storageAvailable });
   const [guideOpen, setGuideOpen] = useState(false);
   const t = useT();
   const shareState = useShare<"summary">(getShareSummary, { preferNativeShare: true });
@@ -46,19 +80,12 @@ export function GamePageFrame({
     setSidebarOpen(false);
     window.requestAnimationFrame(() => {
       const selector =
-        tab === "history" && storageAvailableRef.current
-          ? '[data-sidebar-toggle="history"]'
-          : '[data-sidebar-toggle="settings"]';
+        tab === "history" ? '[data-sidebar-toggle="history"]' : '[data-sidebar-toggle="settings"]';
       document.querySelector<HTMLElement>(selector)?.focus();
     });
   }, [setSidebarOpen]);
   const sidebarTabRef = useRef(sidebarTab);
   sidebarTabRef.current = sidebarTab;
-  const storageAvailableRef = useRef(storageAvailable);
-  storageAvailableRef.current = storageAvailable;
-
-  const effectiveSidebarTab =
-    !storageAvailable && sidebarTab === "history" ? "settings" : sidebarTab;
 
   const showDaily = topBar.showDaily ?? uiPrefs?.showDailyButton ?? true;
   const showActionBar = uiPrefs?.showActionBar ?? true;
@@ -87,12 +114,17 @@ export function GamePageFrame({
         guideAriaLabel={guide.ariaLabel}
         guideTooltip={guide.tooltip}
         onOpenGuide={() => setGuideOpen(true)}
-        showDesktopSidebarToggles={desktopSidebar}
-        storageAvailable={storageAvailable}
-        historyCount={historyCount}
-        sidebarOpen={sidebarOpen}
-        sidebarTab={effectiveSidebarTab}
-        onToggleSidebarTab={toggleSidebarTab}
+        trailing={
+          desktopSidebar ? (
+            <DesktopSidebarToggles
+              storageAvailable={storageAvailable}
+              historyCount={historyCount}
+              sidebarOpen={sidebarOpen}
+              sidebarTab={sidebarTab}
+              onToggleSidebarTab={toggleSidebarTab}
+            />
+          ) : undefined
+        }
       />
 
       <div
@@ -127,12 +159,11 @@ export function GamePageFrame({
               id="game-desktop-sidebar"
               className="lg:absolute lg:inset-0"
               open={sidebarOpen}
-              tab={effectiveSidebarTab}
+              tab={sidebarTab}
               onClose={closeDesktopSidebar}
-              storageAvailable={storageAvailable}
               historyCount={historyCount}
-              settingsContent={effectiveSidebarTab === "settings" ? renderSettingsContent() : null}
-              historyContent={effectiveSidebarTab === "history" ? renderHistory(closeSheet) : null}
+              settingsContent={sidebarTab === "settings" ? renderSettingsContent() : null}
+              historyContent={sidebarTab === "history" ? renderHistory(closeSheet) : null}
             />
           </div>
         )}

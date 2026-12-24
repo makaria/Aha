@@ -1,13 +1,9 @@
 import { versionedAssetPath } from "./assetVersion.ts";
+import { normalizeBasePath } from "./basePath.ts";
 import type { GameMeta } from "./games.types.ts";
 import type { GameManifestCopy, RootManifestCopy, WebAppManifest } from "./manifest.types.ts";
 
 export const AHA_THEME_COLOR = "#defbed";
-
-function normalizeManifestBase(base: string): string {
-  const withLeading = base.startsWith("/") ? base : `/${base}`;
-  return withLeading.endsWith("/") ? withLeading : `${withLeading}/`;
-}
 
 function versionedManifestAsset(
   normalizedBase: string,
@@ -27,7 +23,7 @@ export function buildRootManifest(
   copy?: RootManifestCopy,
   base = "/",
 ): WebAppManifest {
-  const normalizedBase = normalizeManifestBase(base);
+  const normalizedBase = normalizeBasePath(base);
   const gameList = games.map((g) => g.title).join(", ");
   return {
     id: normalizedBase,
@@ -102,7 +98,7 @@ export function buildGameManifest(
   copy?: GameManifestCopy,
   base = "/",
 ): WebAppManifest {
-  const normalizedBase = normalizeManifestBase(base);
+  const normalizedBase = normalizeBasePath(base);
   const routePath = `${normalizedBase}${game.to.replace(/^\//, "")}`;
   return {
     id: routePath,

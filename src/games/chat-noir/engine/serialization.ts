@@ -1,6 +1,7 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
-import { buildSearchUrl } from "@/lib/searchParams";
+import { ParseError } from "@/lib/parse";
+import { buildSearchUrl, hasAnySearchParam, searchParamsEqual } from "@/lib/searchParams";
 import {
   CHAT_NOIR_SEARCH_KEYS,
   difficultyToShort,
@@ -26,7 +27,7 @@ import {
   getInitialCatIndex,
   getStateCatPath,
 } from "./state";
-import type { ChatNoirState, HexCoord } from "./types";
+import type { ChatNoirState } from "./types";
 
 export {
   difficultyToShort,
@@ -104,14 +105,13 @@ export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
   if (safe.w !== undefined) {
     initialBlocked = decodeWalls(safe.w, totalCells);
   } else {
-    const center: HexCoord = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
-    initialBlocked = generateStartBlocked(rows, cols, center, difficulty, seed);
+    initialBlocked = generateStartBlocked(rows, cols, difficulty, seed);
   }
 
   if (safe.k !== undefined) {
     const fullPath = decodeCatMoves(safe.k, rows, cols, startCat);
     if (fullPath.length - 1 !== moves.length) {
-      throw new Error("Cat trajectory length does not match move count");
+      throw new ParseError("search.k", "Cat trajectory length does not match move count");
     }
     return createChatNoirGameFromSnapshot({
       rows,
@@ -153,31 +153,11 @@ export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
 }
 
 export function searchEquals(a: ChatNoirSearch, b: ChatNoirSearch): boolean {
-  return (
-    a.r === b.r &&
-    a.c === b.c &&
-    a.d === b.d &&
-    a.w === b.w &&
-    a.m === b.m &&
-    a.k === b.k &&
-    a.s === b.s &&
-    a.cat === b.cat &&
-    a.t === b.t
-  );
+  return searchParamsEqual(a, b, CHAT_NOIR_SEARCH_KEYS);
 }
 
 export function hasSearchParams(search: ChatNoirSearch): boolean {
-  return (
-    search.s !== undefined ||
-    search.d !== undefined ||
-    search.r !== undefined ||
-    search.c !== undefined ||
-    search.w !== undefined ||
-    search.m !== undefined ||
-    search.k !== undefined ||
-    search.cat !== undefined ||
-    search.t !== undefined
-  );
+  return hasAnySearchParam(search, CHAT_NOIR_SEARCH_KEYS);
 }
 
 function formatOutcome(state: ChatNoirState, translate: Translate): string {

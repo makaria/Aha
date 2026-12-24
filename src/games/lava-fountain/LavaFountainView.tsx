@@ -1,11 +1,10 @@
 import { useCallback, useState } from "react";
 import { Button, GamePageFrame, SheetDialog } from "@/components";
+import { useBoardFocusRequest } from "@/hooks/useBoardFocusRequest";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
-import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { UrlSyncAdapter } from "@/hooks/useGameSession";
 import { useShareMeta } from "@/hooks/useShareMeta";
-import { useGameCopy } from "@/i18n/gameCopy";
-import { useT } from "@/i18n/react";
+import { useGameCopy, useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import { TotemBoard } from "./components/board/TotemBoard";
 import { ActionBar } from "./components/controls/ActionBar";
@@ -15,9 +14,9 @@ import { HistoryPanel } from "./components/panels/HistoryPanel";
 import { SettingsPanel } from "./components/panels/SettingsPanel";
 import { TotemMindPanel } from "./components/panels/TotemMindPanel";
 import {
-  buildLavaFountainShareUrl,
   CAMPAIGN_LEVELS,
   findCampaignLevel,
+  formatLavaFountainShareSummary,
   type GameMode,
   type LavaFountainSearchParams,
   type LavaFountainState,
@@ -29,7 +28,7 @@ import { useLavaFountainSession } from "./hooks/useLavaFountainSession";
 import "./lava-fountain.css";
 
 export interface LavaFountainViewProps {
-  urlAdapter: UrlSyncAdapter<LavaFountainSearchParams>;
+  urlAdapter?: UrlSyncAdapter<LavaFountainSearchParams>;
   standalone?: boolean;
 }
 
@@ -147,7 +146,6 @@ function LavaFountainBoardsButton({
 export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountainViewProps) {
   const t = useT();
   const gameCopy = useGameCopy(gameConfig);
-  useDocumentTitle(t("game.lavaFountain.documentTitle", { title: gameCopy.title }));
 
   const {
     state,
@@ -190,31 +188,21 @@ export function LavaFountainView({ urlAdapter, standalone = false }: LavaFountai
 
   const getShareSummary = useCallback(() => {
     const href = typeof window !== "undefined" ? window.location.href : "";
-    const shareUrl = buildLavaFountainShareUrl(state, href);
-    const parPart =
-      state.parMoves !== null ? t("game.lavaFountain.share.parPart", { par: state.parMoves }) : "";
-    return t("game.lavaFountain.share.summary", {
-      title: gameCopy.title,
-      rows: state.config.rows,
-      cols: state.config.cols,
-      moves: state.cursor,
-      parPart,
-      url: shareUrl,
-    }).trim();
-  }, [state, t, gameCopy.title]);
+    return formatLavaFountainShareSummary(state, href, t);
+  }, [state, t]);
 
   useShareMeta({
     title: t("game.lavaFountain.documentTitle", { title: gameCopy.title }),
     description: t("game.lavaFountain.meta.description"),
   });
 
-  const [focusRequest, setFocusRequest] = useState<{ idx: number; nonce: number } | null>(null);
-  const requestFocus = useCallback((idx: number) => {
-    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
-  }, []);
+  const { focusRequest, requestFocus } = useBoardFocusRequest();
 
   useGameShortcuts(
     {
+      n: () => startNewRandomGame(),
+      r: handleReset,
+      h: cycleOptimalHint,
       d: describeBoard,
       j: () => {
         const solution =

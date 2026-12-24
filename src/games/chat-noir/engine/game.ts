@@ -1,12 +1,11 @@
-import { chooseCatMove, computeEscapeField, computeMinVertexCut } from "./cat";
-import { generateVerifiedBoard, getTargetWallCount as getGeneratorTargetWallCount } from "./board";
-import { fromIndex, isBorder, isInBounds, toIndex } from "./hex";
 import { randomSeed } from "@/lib/prng";
+import { generateVerifiedBoard, getTargetWallCount as getGeneratorTargetWallCount } from "./board";
+import { chooseCatMove, computeEscapeField, computeMinVertexCut } from "./cat";
+import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE } from "./constants";
+import { fromIndex, isBorder, isInBounds, toIndex } from "./hex";
 import type { ChatNoirState, Difficulty, HexCoord, HistoryEntry } from "./types";
 
-export const MIN_GRID_SIZE = 7;
-export const MAX_GRID_SIZE = 100;
-export const DEFAULT_GRID_SIZE = 11;
+export { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE };
 
 export interface CreateGameOptions {
   rows?: number;
@@ -19,6 +18,22 @@ export interface CreateGameOptions {
 
 export function clampGridSize(n: number): number {
   return Math.max(MIN_GRID_SIZE, Math.min(MAX_GRID_SIZE, Math.round(n)));
+}
+
+/** Returns the cat's previous cell index before the last played move, or undefined on move 0. */
+export function getPrevCatIdxFromHistory(
+  history: readonly HistoryEntry[],
+  cols: number,
+  cursor = history.length,
+): number | undefined {
+  if (cursor <= 0 || cursor > history.length) return undefined;
+  const entry = history[cursor - 1];
+  return entry ? toIndex(entry.catBefore.x, entry.catBefore.y, cols) : undefined;
+}
+
+/** Returns the cat's previous cell index for the current cursor of `state`. */
+export function getPrevCatIdx(state: ChatNoirState): number | undefined {
+  return getPrevCatIdxFromHistory(state.history, state.cols, state.cursor);
 }
 
 export function getTargetWallCount(rows: number, cols: number, difficulty: Difficulty): number {
@@ -40,11 +55,9 @@ export function mayAddExtraWalls(rows: number, cols: number): boolean {
 export function generateStartBlocked(
   rows: number,
   cols: number,
-  cat: HexCoord,
   difficulty: Difficulty,
   seed: number,
 ): Uint8Array {
-  void cat;
   const result = generateVerifiedBoard({
     rows,
     cols,
@@ -166,14 +179,7 @@ function replayMoves(
       continue;
     }
 
-    const prevCatIdx =
-      history.length > 0
-        ? toIndex(
-            history[history.length - 1].catBefore.x,
-            history[history.length - 1].catBefore.y,
-            cols,
-          )
-        : undefined;
+    const prevCatIdx = getPrevCatIdxFromHistory(history, cols);
     const nextCatIdx = chooseCatMove(
       cat,
       rows,
@@ -215,9 +221,7 @@ export function createChatNoirGame(options: CreateGameOptions = {}): ChatNoirSta
   const cols = clampGridSize(options.cols ?? DEFAULT_GRID_SIZE);
   const difficulty = options.difficulty ?? "normal";
   const seed = options.seed ?? randomSeed();
-  const cat: HexCoord = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
-
-  const initialBlocked = generateStartBlocked(rows, cols, cat, difficulty, seed);
+  const initialBlocked = generateStartBlocked(rows, cols, difficulty, seed);
   const moves = options.moves ?? [];
   const cursor = options.cursor ?? moves.length;
 
@@ -328,14 +332,7 @@ export function playTurn(state: ChatNoirState, x: number, y: number): ChatNoirSt
     };
   }
 
-  const prevCatIdx =
-    baseHistory.length > 0
-      ? toIndex(
-          baseHistory[baseHistory.length - 1].catBefore.x,
-          baseHistory[baseHistory.length - 1].catBefore.y,
-          state.cols,
-        )
-      : undefined;
+  const prevCatIdx = getPrevCatIdxFromHistory(baseHistory, state.cols);
   const nextCatIdx = chooseCatMove(
     state.cat,
     state.rows,
@@ -388,6 +385,7 @@ export function seekStep(state: ChatNoirState, step: number): ChatNoirState {
     state.moves,
     state.history,
     target,
+    state.history[0]?.catBefore,
   );
 }
 
@@ -406,5 +404,6 @@ export function undoTurn(state: ChatNoirState): ChatNoirState {
     state.moves.slice(0, nextCursor),
     state.history.slice(0, nextCursor),
     nextCursor,
+    state.history[0]?.catBefore,
   );
 }

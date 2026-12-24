@@ -21,17 +21,23 @@
 
 @layer components {
   /* Screen-reader-only skip link that reveals itself on keyboard focus */
-  .skip-link {
+  .skip-link:where(:not(:focus-within, :active)) {
     position: absolute;
-    left: -9999px;
-    top: 0;
-    z-index: 100;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
   }
 
-  .skip-link:focus {
+  .skip-link:where(:focus-within, :active) {
     position: fixed;
     left: 0.75rem;
     top: 0.75rem;
+    z-index: 100;
     padding: 0.5rem 0.75rem;
     border-radius: 0.5rem;
     border: 2px solid var(--aha-brand);

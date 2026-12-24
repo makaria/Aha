@@ -1,4 +1,4 @@
-import type { GameConfigModule, GameMeta } from "./games.types";
+import { sortGames, type GameConfigModule, type GameMeta } from "./games.types";
 
 export type { GameConfigModule, GameMeta, GameRoutePath } from "./games.types";
 export { AHA_THEME_COLOR, buildGameManifest, buildRootManifest } from "./manifest.ts";
@@ -13,9 +13,9 @@ const discoveredModules = import.meta.glob<GameConfigModule>("../games/*/game.co
   eager: true,
 });
 
-export const GAMES: readonly GameMeta[] = Object.values(discoveredModules)
-  .map((mod) => mod.gameConfig)
-  .sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.title.localeCompare(b.title));
+export const GAMES: readonly GameMeta[] = sortGames(
+  Object.values(discoveredModules).map((mod) => mod.gameConfig),
+);
 
 export function findGameByPath(pathname: string): GameMeta | undefined {
   const normalized =

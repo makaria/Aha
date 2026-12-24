@@ -53,14 +53,6 @@ export function HistoryPanel({
   onReplaySeed,
 }: HistoryPanelProps) {
   const t = useT();
-  const corruptedItems = unreadableHistory.map((entry) => ({
-    id: entry.id,
-    title: t("app.history.corruptedEntry"),
-    subtitle: t("app.history.corruptedSubtitle"),
-    actionLabel: "",
-    disabled: true,
-    hideActionLabel: true,
-  }));
   const optimalWins = history.filter(
     (item) => item.parMoves !== null && item.moves <= item.parMoves,
   ).length;
@@ -81,29 +73,27 @@ export function HistoryPanel({
         },
         { label: t("game.lavaFountain.history.dailyStreak"), value: dailyStreak, tone: "warn" },
       ]}
-      items={[
-        ...history.map((item) => {
-          const parText =
-            item.parMoves !== null
-              ? item.moves <= item.parMoves
-                ? t("game.lavaFountain.history.parOptimal")
-                : t("game.lavaFountain.history.parLabel", { par: item.parMoves })
-              : "";
-          const replayable = isReplayable(item);
-          const title = `${item.rows}×${item.cols} · ${t(TOPOLOGY_NAME_KEY[item.topology])}${item.wrap ? t("game.lavaFountain.history.wrapSuffix") : ""} · ${t(MODE_KEY[item.mode])}`;
-          const subtitle = `${t("game.lavaFountain.history.movesCount", { moves: item.moves })}${parText ? ` (${parText})` : ""} · ${(item.elapsedMs / 1000).toFixed(1)}s`;
-          return {
-            id: item.id,
-            title,
-            subtitle,
-            actionLabel: replayable
-              ? t("game.lavaFountain.history.replay")
-              : t("game.lavaFountain.history.unavailable"),
-            disabled: !replayable,
-          };
-        }),
-        ...corruptedItems,
-      ]}
+      items={history.map((item) => {
+        const parText =
+          item.parMoves !== null
+            ? item.moves <= item.parMoves
+              ? t("game.lavaFountain.history.parOptimal")
+              : t("game.lavaFountain.history.parLabel", { par: item.parMoves })
+            : "";
+        const replayable = isReplayable(item);
+        const title = `${item.rows}×${item.cols} · ${t(TOPOLOGY_NAME_KEY[item.topology])}${item.wrap ? t("game.lavaFountain.history.wrapSuffix") : ""} · ${t(MODE_KEY[item.mode])}`;
+        const subtitle = `${t("game.lavaFountain.history.movesCount", { moves: item.moves })}${parText ? ` (${parText})` : ""} · ${(item.elapsedMs / 1000).toFixed(1)}s`;
+        return {
+          id: item.id,
+          title,
+          subtitle,
+          actionLabel: replayable
+            ? t("game.lavaFountain.history.replay")
+            : t("game.lavaFountain.history.unavailable"),
+          disabled: !replayable,
+        };
+      })}
+      unreadableHistory={unreadableHistory}
       emptyMessage={t("game.lavaFountain.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((item) => item.id === id);

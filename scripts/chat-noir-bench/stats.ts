@@ -20,7 +20,7 @@ function round(n: number, digits = 2): number {
 
 function summarizeLatency(values: number[]): LatencySummary {
   if (values.length === 0) return { avg: 0, p50: 0, p95: 0, max: 0 };
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = values.toSorted((a, b) => a - b);
   const sum = sorted.reduce((acc, v) => acc + v, 0);
   const pick = (p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
   return {

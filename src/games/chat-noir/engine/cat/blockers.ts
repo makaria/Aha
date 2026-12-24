@@ -1,3 +1,4 @@
+import { hexIndexDistance } from "../hex";
 import {
   type BoardTopology,
   type FieldWorkspace,
@@ -30,21 +31,7 @@ export interface SimulationResult {
   readonly blockerMoves: number[];
 }
 
-/** Converts odd-r offset coordinates to cube hex distance. */
-export function hexDistance(cols: number, a: number, b: number): number {
-  const ar = Math.floor(a / cols);
-  const ac = a - ar * cols;
-  const br = Math.floor(b / cols);
-  const bc = b - br * cols;
-
-  const aq = ac - ((ar - (ar & 1)) >> 1);
-  const bq = bc - ((br - (br & 1)) >> 1);
-  const dq = aq - bq;
-  const dr = ar - br;
-  const ds = -dq - dr;
-
-  return Math.max(Math.abs(dq), Math.abs(dr), Math.abs(ds));
-}
+export const hexDistance = hexIndexDistance;
 
 function computeWallSynergy(topo: BoardTopology, blocked: Uint8Array, cell: number): number {
   const { neighbors, neighborCount, isBorder } = topo;
