@@ -11,10 +11,6 @@ export interface CandidateEval {
   dist: number;
   routes: number;
   mobility: number;
-  /** For Hard (2-ply Minimax): the player's strongest simulated counter-block cell. */
-  worstCounterBlockIdx?: number;
-  worstCounterBlockCoord?: HexCoord;
-  postBlockDist?: number;
   chosen: boolean;
 }
 
@@ -127,9 +123,9 @@ export function traceCatThought(
     seed,
     step,
     precomputedField,
-    { collectTrace: true, prevCatIdx },
+    { prevCatIdx },
   );
-  const { field, chosenMove, minimaxReports } = evaluation;
+  const { field, chosenMove } = evaluation;
   const catIdx = toIndex(cat.x, cat.y, cols);
   const catDist = field.dist[catIdx];
 
@@ -149,26 +145,14 @@ export function traceCatThought(
 
   const neighbors = getNeighborIndices(catIdx, rows, cols).filter((n) => !blocked[n]);
 
-  const candidates: CandidateEval[] = neighbors.map((nIdx) => {
-    const coord = fromIndex(nIdx, cols);
-    const base: CandidateEval = {
-      cellIdx: nIdx,
-      coord,
-      dist: field.dist[nIdx],
-      routes: field.routes[nIdx],
-      mobility: countOpenNeighbors(nIdx, rows, cols, blocked),
-      chosen: nIdx === chosenMove,
-    };
-
-    const report = minimaxReports?.get(nIdx);
-    if (report?.worstCounterBlockIdx !== undefined) {
-      base.worstCounterBlockIdx = report.worstCounterBlockIdx;
-      base.worstCounterBlockCoord = fromIndex(report.worstCounterBlockIdx, cols);
-      base.postBlockDist = report.postBlockDist;
-    }
-
-    return base;
-  });
+  const candidates: CandidateEval[] = neighbors.map((nIdx) => ({
+    cellIdx: nIdx,
+    coord: fromIndex(nIdx, cols),
+    dist: field.dist[nIdx],
+    routes: field.routes[nIdx],
+    mobility: countOpenNeighbors(nIdx, rows, cols, blocked),
+    chosen: nIdx === chosenMove,
+  }));
 
   candidates.sort((a, b) => {
     if (a.chosen !== b.chosen) return a.chosen ? -1 : 1;

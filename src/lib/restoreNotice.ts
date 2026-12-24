@@ -19,7 +19,9 @@ function notify(): void {
 export function reportRestoreIssue(source: RestoreIssue["source"]): void {
   if (issues.some((issue) => issue.source === source)) return;
   issues = [...issues, { id: nextId++, source }];
-  notify();
+  if (listeners.size > 0) {
+    queueMicrotask(() => notify());
+  }
 }
 
 export function dismissRestoreIssues(): void {

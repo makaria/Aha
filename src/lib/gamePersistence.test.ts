@@ -26,7 +26,7 @@ describe("shared searchParams & gamePersistence", () => {
     });
 
     expect(await persistence.isAvailable()).toBe(false);
-    expect(await persistence.loadConfig()).toEqual({ level: 1 });
+    expect(persistence.getConfig()).toEqual({ level: 1 });
     expect(await persistence.loadActiveSession()).toBeNull();
     expect(await persistence.loadHistory()).toEqual({ entries: [], unreadable: [] });
     expect(await persistence.recordGame({ done: false, score: 0 })).toBeNull();
@@ -46,10 +46,10 @@ describe("shared searchParams & gamePersistence", () => {
     });
 
     expect(await persistence.isAvailable()).toBe(false);
-    expect(await persistence.loadConfig()).toEqual({ level: 1 });
+    expect(persistence.getConfig()).toEqual({ level: 1 });
 
-    await persistence.saveConfig({ level: 5 });
-    expect(await persistence.loadConfig()).toEqual({ level: 5 });
+    persistence.saveConfig({ level: 5 });
+    expect(persistence.getConfig()).toEqual({ level: 5 });
 
     // Active sessions and history still depend on IndexedDB.
     await persistence.saveActiveSession({ seed: 1 });
@@ -69,10 +69,10 @@ describe("shared searchParams & gamePersistence", () => {
     });
 
     expect(await persistence.isAvailable()).toBe(true);
-    expect(await persistence.loadConfig()).toEqual({ level: 1 });
+    expect(persistence.getConfig()).toEqual({ level: 1 });
 
-    await persistence.saveConfig({ level: 3 });
-    expect(await persistence.loadConfig()).toEqual({ level: 3 });
+    persistence.saveConfig({ level: 3 });
+    expect(persistence.getConfig()).toEqual({ level: 3 });
 
     expect(await persistence.loadActiveSession()).toBeNull();
     await persistence.saveActiveSession({ seed: 123, moves: [1, 2] });

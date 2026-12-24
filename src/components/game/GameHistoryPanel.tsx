@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useInlineDeleteConfirm } from "@/hooks/useInlineDeleteConfirm";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
+import type { UnreadableHistoryEntry } from "@/lib/gamePersistence";
 
 export interface HistoryStatItem {
   label: string;
@@ -22,6 +24,7 @@ export interface HistoryListItem {
 export interface GameHistoryPanelProps {
   stats: readonly HistoryStatItem[];
   items: readonly HistoryListItem[];
+  unreadableHistory?: readonly UnreadableHistoryEntry[];
   emptyMessage: string;
   onSelectItem: (id: number) => void;
   onDeleteItem: (id: number) => void;
@@ -43,21 +46,40 @@ const STAT_TONE: Record<NonNullable<HistoryStatItem["tone"]>, string> = {
 export function GameHistoryPanel({
   stats,
   items,
+  unreadableHistory = [],
   emptyMessage,
   onSelectItem,
   onDeleteItem,
   onClearAll,
 }: GameHistoryPanelProps) {
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const headingId = useId();
   const confirmRef = useRef<HTMLButtonElement | null>(null);
   const clearRef = useRef<HTMLButtonElement | null>(null);
-  const confirmDeleteRef = useRef<HTMLButtonElement | null>(null);
-  const deleteRefs = useRef<Record<number, HTMLButtonElement | null>>({});
-  const previousConfirmDeleteIdRef = useRef<number | null>(null);
   const wasConfirmingRef = useRef(false);
   const t = useT();
+  const {
+    confirmDeleteId,
+    setConfirmDeleteId,
+    confirmRef: confirmDeleteRef,
+    clearAfterDelete,
+    setTriggerRef,
+  } = useInlineDeleteConfirm<number>();
+
+  const allItems: HistoryListItem[] =
+    unreadableHistory.length === 0
+      ? [...items]
+      : [
+          ...items,
+          ...unreadableHistory.map((entry) => ({
+            id: entry.id,
+            title: t("app.history.corruptedEntry"),
+            subtitle: t("app.history.corruptedSubtitle"),
+            actionLabel: "",
+            disabled: true,
+            hideActionLabel: true,
+          })),
+        ];
 
   useEffect(() => {
     if (confirmingClear) {
@@ -67,15 +89,6 @@ export function GameHistoryPanel({
     }
     wasConfirmingRef.current = confirmingClear;
   }, [confirmingClear]);
-
-  useEffect(() => {
-    if (confirmDeleteId !== null) {
-      confirmDeleteRef.current?.focus();
-    } else if (previousConfirmDeleteIdRef.current !== null) {
-      deleteRefs.current[previousConfirmDeleteIdRef.current]?.focus();
-    }
-    previousConfirmDeleteIdRef.current = confirmDeleteId;
-  }, [confirmDeleteId]);
 
   return (
     <div
@@ -112,7 +125,7 @@ export function GameHistoryPanel({
         >
           {t("app.history.recentGames")}
         </h3>
-        {items.length > 0 && !confirmingClear && (
+        {allItems.length > 0 && !confirmingClear && (
           <button
             ref={clearRef}
             type="button"
@@ -122,7 +135,7 @@ export function GameHistoryPanel({
             {t("app.history.clearAll")}
           </button>
         )}
-        {items.length > 0 && confirmingClear && (
+        {allItems.length > 0 && confirmingClear && (
           <div
             role="group"
             aria-label={t("app.history.confirmClearLabel")}
@@ -150,13 +163,13 @@ export function GameHistoryPanel({
         )}
       </div>
 
-      {items.length === 0 ? (
+      {allItems.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line-strong py-8 text-center text-xs text-ink-muted">
           {emptyMessage}
         </p>
       ) : (
         <ul aria-labelledby={headingId} className="flex flex-col gap-1.5">
-          {items.map((item) => {
+          {allItems.map((item) => {
             const isConfirming = confirmDeleteId === item.id;
             const rowBody = (
               <>
@@ -209,8 +222,7 @@ export function GameHistoryPanel({
                           ref={confirmDeleteRef}
                           type="button"
                           onClick={() => {
-                            previousConfirmDeleteIdRef.current = null;
-                            setConfirmDeleteId(null);
+                            clearAfterDelete();
                             onDeleteItem(item.id);
                           }}
                           className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg border border-warn-line bg-warn-soft px-2 text-xs font-medium whitespace-nowrap text-warn-ink hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -227,9 +239,7 @@ export function GameHistoryPanel({
                       </>
                     ) : (
                       <button
-                        ref={(el) => {
-                          deleteRefs.current[item.id] = el;
-                        }}
+                        ref={setTriggerRef(item.id)}
                         type="button"
                         onClick={() => setConfirmDeleteId(item.id)}
                         aria-label={t("app.history.deleteNamed", { title: item.title })}

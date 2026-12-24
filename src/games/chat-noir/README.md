@@ -16,7 +16,7 @@ Trap the black cat on a pointy-top odd-r hex board (`7×7`–`100×100`, default
 - `components/board/` — `HexBoard`, `HexBoardSvg`, `HexBoardCanvas`, `RainingWallsOverlay`, `ChatNoirPlayColumn`, `boardModel` (shared cell styles, `shouldUseCanvas`), `boardGeometry` (`BoardGeometry` context).
 - `components/cat/` — `CatSprite`, `CatMindOverlay`, `catAnimation`, `catDraw`, `catFrames`, `catColors`, `canvasCat`, `useCatMotion`, `useCatReveal`.
 - `components/{controls,dialogs,panels}/` — `ActionBar`, `ShareMenu`, `GuideDialog`, `CatMindPanel`, `HistoryPanel`, `SettingsPanel`.
-- `engine/` — `game.ts` (state, `createChatNoirGameFromBlocked`, `createChatNoirGameFromSnapshot`), `analysis.ts`, `controller.ts`, `daily.ts`, `hex.ts`, `serialization.ts`, `storage.ts`, `a11y.ts`, `sound.ts`, `types.ts`, plus `board/`, `cat/`, `state/`, `tests/`.
+- `engine/` — `game.ts` (state, `createChatNoirGameFromBlocked`, `createChatNoirGameFromSnapshot`), `analysis.ts`, `constants.ts`, `daily.ts`, `hex.ts`, `serialization.ts`, `storage.ts`, `a11y.ts` (`buildMoveAnnouncement`), `sound.ts`, `types.ts`, plus `board/` (`generatorRunner.ts`), `cat/`, `state/`, `tests/`.
 - `assets/` (cat paw SVG, meow SFX) and `styles/` (theme, cell, animation CSS).
 
 Engine deep dives:

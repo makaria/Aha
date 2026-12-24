@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useRef } from "react";
 import { Button } from "@/components";
+import { usePopoverState } from "@/hooks/usePopoverState";
 import { useShare, type ShareMode } from "@/hooks/useShare";
 import { useT } from "@/i18n/react";
 
@@ -17,22 +18,10 @@ function supportsNativeShare(): boolean {
  * with CSS Anchor Positioning and native light-dismiss / Esc handling.
  */
 export function ShareMenu({ getShareText }: ShareMenuProps) {
-  const popoverId = useId();
-  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const { popoverId, popoverRef, open: expanded } = usePopoverState();
   const t = useT();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const [expanded, setExpanded] = useState(false);
   const { copiedMode, share } = useShare<ShareMode>(getShareText, { preferNativeShare: true });
-
-  useEffect(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    const onToggle = (event: Event) => {
-      setExpanded((event as ToggleEvent).newState === "open");
-    };
-    el.addEventListener("toggle", onToggle);
-    return () => el.removeEventListener("toggle", onToggle);
-  }, [supportsNativeShare()]);
 
   const label = (
     <span className="inline-grid items-center justify-items-center">

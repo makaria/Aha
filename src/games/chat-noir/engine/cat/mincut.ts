@@ -220,33 +220,3 @@ export function canOptimalPlayerCatchCat(
 
   return solvePlayerTurn(cat, maxPlies);
 }
-
-/**
- * Recommends a strong blocking cell index for the player using Menger's min-cut:
- * prioritizes a minimum-cut cell lying on Neko's shortest-path DAG closest to the cat.
- */
-export function computeHintCell(
-  cat: HexCoord,
-  rows: number,
-  cols: number,
-  blocked: Uint8Array,
-): number | null {
-  const catIdx = toIndex(cat.x, cat.y, cols);
-  const field = computeEscapeField(rows, cols, blocked);
-  if (!Number.isFinite(field.dist[catIdx])) return null;
-
-  const dag = getShortestPathDagCells(catIdx, field, blocked);
-  const minCut = computeMinVertexCut(cat, rows, cols, blocked);
-  const pool = minCut.cutCells.length > 0 ? minCut.cutCells : Array.from(dag);
-  const valid = pool.filter((idx) => idx !== catIdx && !blocked[idx]);
-  if (valid.length === 0) return null;
-
-  valid.sort((a, b) => {
-    const aOnDag = dag.has(a) ? 0 : 1;
-    const bOnDag = dag.has(b) ? 0 : 1;
-    if (aOnDag !== bOnDag) return aOnDag - bOnDag;
-    return hexDistance(cat, fromIndex(a, cols)) - hexDistance(cat, fromIndex(b, cols));
-  });
-
-  return valid[0];
-}

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { parseLavaFountainSearch } from "../search";
-import { createNoopUrlAdapter, useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
+import { useGameSession, type UrlSyncAdapter } from "@/hooks/useGameSession";
 import { getSoundEnabled } from "@/hooks/useSoundPreference";
 import { useT } from "@/i18n/react";
 import {
+  buildSavedForgedBoardList,
   buildTotemPressAnnouncement,
   CAMPAIGN_LEVELS,
   computeDailyStreak,
   describeTotemHintSolution,
+  detectGridPreset,
   summarizeTotemBoard,
   configFromPreset,
   countLitTotems,
@@ -18,11 +19,11 @@ import {
   createGameFromSavedBoard,
   createRandomGame,
   DEFAULT_LAVA_FOUNTAIN_PREFS,
-  findCampaignLevel,
   gameFromConfig,
   gameFromSearch,
   hasReplayParams,
   hasSearchParams,
+  isDailyLavaFountainState,
   lavaFountainPersistence,
   loadSavedForgedBoards,
   persistSavedForgedBoards,
@@ -30,6 +31,7 @@ import {
   playShamanTriumphSound,
   playTotemToggleSound,
   preloadLavaSounds,
+  prepareEditInForge,
   replayFromHistory,
   resetSamePuzzle,
   resizeForgeBoard,
@@ -53,16 +55,13 @@ import {
 
 export type HintOverlayMode = "off" | "optimal";
 
-export const NOOP_URL_ADAPTER: UrlSyncAdapter<LavaFountainSearchParams> =
-  createNoopUrlAdapter<LavaFountainSearchParams>();
-
 export interface UseLavaFountainSessionOptions {
   urlAdapter?: UrlSyncAdapter<LavaFountainSearchParams>;
   persistence?: LavaFountainPersistence;
 }
 
 export function useLavaFountainSession({
-  urlAdapter = NOOP_URL_ADAPTER,
+  urlAdapter,
   persistence = lavaFountainPersistence,
 }: UseLavaFountainSessionOptions = {}) {
   const t = useT();
@@ -92,6 +91,7 @@ export function useLavaFountainSession({
     gameFromConfig,
     canHydrateState: (cur) => cur.moves.length === 0,
     isInProgress: (s) => s.mode !== "forge" && s.moves.length > 0 && s.status === "playing",
+    isReviewing: (s) => s.mode !== "forge" && s.cursor < s.moves.length,
     onExternalSync: () => {
       setHintMode("off");
       setHintSolutionIndex(0);
@@ -108,6 +108,7 @@ export function useLavaFountainSession({
     history,
     unreadableHistory,
     commitState,
+    commitMove,
     updateConfig: updatePrefsBase,
     recordCompletedGame,
     deleteHistoryEntry,
@@ -158,7 +159,6 @@ export function useLavaFountainSession({
   const handleToggleCell = useCallback(
     (index: number) => {
       const cur = stateRef.current;
-      const wasReviewing = cur.mode !== "forge" && cur.cursor < cur.moves.length;
       const wasFire = cur.board[index] === 1;
       const next = toggleTotem(cur, index);
       if (next === cur) return;
@@ -171,12 +171,10 @@ export function useLavaFountainSession({
         setHintSolutionIndex(0);
         recordCompletedGame(next);
       }
-      // Keep live play URLs clean (in-progress state persists locally in IndexedDB; Share lazily
-      // builds move-encoded URLs). Only sync the URL mid-play when branching out of a replay scrub.
-      commitState(next, cur.mode === "forge" ? false : wasReviewing);
+      commitMove(next);
       setAnnouncement(buildTotemPressAnnouncement(cur, next, index, t));
     },
-    [t, commitState, recordCompletedGame, stateRef],
+    [t, commitMove, recordCompletedGame, stateRef],
   );
 
   const handleSeek = useCallback(
@@ -295,11 +293,7 @@ export function useLavaFountainSession({
       setHintSolutionIndex(0);
       setReplayMode(false);
       setForgeBaseName(suggestedName ?? null);
-      const isSquarePreset =
-        boardConfig.rows === boardConfig.cols && boardConfig.rows >= 3 && boardConfig.rows <= 7;
-      const preset: GridPreset = isSquarePreset
-        ? (`${boardConfig.rows}x${boardConfig.rows}` as GridPreset)
-        : "custom";
+      const preset = detectGridPreset(boardConfig.rows, boardConfig.cols);
       updatePrefs({
         preset,
         customRows: boardConfig.rows,
@@ -341,87 +335,22 @@ export function useLavaFountainSession({
 
   const saveCurrentForgedBoard = useCallback(
     (rawName: string) => {
-      const targetBoard =
-        state.mode === "forge"
-          ? state.board
-          : state.status === "won"
-            ? state.initialBoard
-            : state.board;
-      const hasLit = targetBoard.some((cell) => cell === 1);
-      if (!hasLit) return;
-
-      let parMoves: number | null = null;
-      if (state.mode === "forge") {
-        if (!solverResult?.solvable) return;
-        parMoves = solverResult.optimalMoves;
-      } else if (targetBoard === state.initialBoard && state.parMoves !== null) {
-        parMoves = state.parMoves;
-      } else {
-        const res = solveLightsOutGF2(targetBoard, state.config, {
-          includeNullspaceBasis: false,
-        });
-        if (!res.solvable) return;
-        parMoves = res.optimalMoves;
-      }
-
-      // Store only raw user input; an empty name means "render the localized default".
-      const name = rawName.trim();
-      const entry: SavedForgedBoard = {
-        id: `forge-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        name,
-        config: { ...state.config },
-        board: targetBoard.slice(),
-        parMoves,
-        createdAt: Date.now(),
-      };
-      setForgeBaseName(name || null);
-      const next = [entry, ...savedForgedBoardsRef.current].slice(0, 50);
-      savedForgedBoardsRef.current = next;
-      setSavedForgedBoards(next);
-      void persistSavedForgedBoards(next);
+      const saved = buildSavedForgedBoardList(state, rawName, savedForgedBoardsRef.current, {
+        forgeSolverPar: state.mode === "forge" ? (solverResult?.optimalMoves ?? null) : undefined,
+      });
+      if (!saved) return;
+      setForgeBaseName(saved.forgeBaseName);
+      savedForgedBoardsRef.current = saved.nextBoards;
+      setSavedForgedBoards(saved.nextBoards);
+      void persistSavedForgedBoards(saved.nextBoards);
     },
-    [
-      solverResult,
-      state.board,
-      state.config,
-      state.initialBoard,
-      state.mode,
-      state.parMoves,
-      state.status,
-    ],
+    [solverResult, state],
   );
 
   const editCurrentBoard = useCallback(() => {
-    const sourceBoard = state.status === "won" ? state.initialBoard : state.board;
-    const campaignLevel =
-      state.mode === "campaign" && state.campaignId
-        ? findCampaignLevel(state.campaignId)
-        : undefined;
-    const baseName =
-      forgeBaseName ??
-      (campaignLevel
-        ? t(campaignLevel.nameKey)
-        : state.mode === "daily" && state.dailyDate
-          ? t("game.lavaFountain.saveName.daily", { date: state.dailyDate })
-          : null);
-    const editName = baseName
-      ? baseName.endsWith("(Forged)") || baseName.endsWith("(Copy)")
-        ? baseName
-        : t("game.lavaFountain.saveName.forgedNamed", { name: baseName })
-      : undefined;
+    const { sourceBoard, forgeBaseName: editName } = prepareEditInForge(state, forgeBaseName, t);
     editBoardInForge(state.config, sourceBoard, editName);
-  }, [
-    editBoardInForge,
-    forgeBaseName,
-    state.board,
-    state.campaignId,
-    state.config,
-    state.dailyDate,
-    state.initialBoard,
-    state.mode,
-    state.status,
-    t,
-  ]);
+  }, [editBoardInForge, forgeBaseName, state, t]);
 
   const deleteSavedForgedBoard = useCallback((id: string) => {
     const next = savedForgedBoardsRef.current.filter((item) => item.id !== id);
@@ -526,15 +455,6 @@ export function useLavaFountainSession({
     stateRef,
   ]);
 
-  useGameShortcuts(
-    {
-      n: () => startNewRandomGame(),
-      r: handleReset,
-      h: cycleOptimalHint,
-    },
-    { enabled: prefs.keyboardShortcuts !== false },
-  );
-
   const describeBoard = useCallback(() => {
     setAnnouncement(summarizeTotemBoard(stateRef.current, t));
   }, [t, stateRef]);
@@ -547,6 +467,7 @@ export function useLavaFountainSession({
   const litCount = useMemo(() => countLitTotems(state.board), [state.board]);
 
   const dailyStreak = useMemo(() => computeDailyStreak(history), [history]);
+  const isDaily = isDailyLavaFountainState(state);
   const isReviewing = state.mode !== "forge" && state.cursor < state.moves.length;
   const showReplayAction = state.mode !== "forge" && (isReviewing || replayMode);
   const replayHighlightIdx =
@@ -561,6 +482,7 @@ export function useLavaFountainSession({
     forgeBaseName,
     suggestedSaveName,
     storageAvailable: base.storageAvailable,
+    isDaily,
     dailyStreak,
     litCount,
     isReviewing,

@@ -7,6 +7,7 @@ import {
   decodeMineSweeperReplay,
   encodeMineSweeperReplay,
   gameFromSearch,
+  hasSearchParams,
   parseMineSweeperConfig,
   parseMineSweeperHistoryPayload,
   parseMineSweeperSearch,
@@ -322,21 +323,21 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
     expect(parseMineSweeperHistoryPayload(validHistory)).toEqual(validHistory);
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, preset: "bogus" })).toThrow();
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, g: "bad!" })).toThrow();
+    expect(() => parseMineSweeperHistoryPayload({ ...validHistory, g: "AAAA" })).toThrow();
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, outcome: "playing" })).toThrow();
     expect(() => parseMineSweeperHistoryPayload({ ...validHistory, rows: 2 })).toThrow();
   });
 
-  it("rejects corrupted replay strings gracefully and falls back in gameFromSearch", () => {
+  it("rejects corrupted replay strings strictly in gameFromSearch and detects t in hasSearchParams", () => {
     expect(decodeMineSweeperReplay("")).toBeNull();
     expect(decodeMineSweeperReplay("not!valid!base64")).toBeNull();
     expect(decodeMineSweeperReplay("AAAA")).toBeNull();
     expect(decodeMineSweeperReplay("I")).toBeNull();
 
-    const fallback = gameFromSearch({ g: "invalid!", p: "beginner", s: 123456 });
-    expect(fallback.preset).toBe("beginner");
-    expect(fallback.seed).toBe(123456);
-    expect(fallback.status).toBe("ready");
+    expect(() => gameFromSearch({ g: "invalid!", p: "beginner", s: 123456 })).toThrow();
     expect(() => gameFromSearch({ g: "invalid!" })).toThrow();
+    expect(hasSearchParams({ t: 2 })).toBe(true);
+    expect(hasSearchParams({})).toBe(false);
   });
 
   it("throws in parseMineSweeperSearchParams on invalid known params while ignoring unknown keys", () => {

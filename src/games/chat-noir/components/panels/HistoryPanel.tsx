@@ -36,14 +36,6 @@ export function HistoryPanel({
   unreadableHistory,
 }: HistoryPanelProps) {
   const t = useT();
-  const corruptedItems = unreadableHistory.map((entry) => ({
-    id: entry.id,
-    title: t("app.history.corruptedEntry"),
-    subtitle: t("app.history.corruptedSubtitle"),
-    actionLabel: "",
-    disabled: true,
-    hideActionLabel: true,
-  }));
   const wins = history.filter((e) => e.outcome === "win").length;
 
   return (
@@ -58,22 +50,20 @@ export function HistoryPanel({
         },
         { label: t("game.chatNoir.history.dailyStreak"), value: dailyStreak, tone: "warn" },
       ]}
-      items={[
-        ...history.map((entry) => ({
-          id: entry.id,
-          title:
-            entry.outcome === "win"
-              ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
-              : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
-          subtitle: t("game.chatNoir.history.itemSubtitle", {
-            seed: entry.seed,
-            difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
-            grid: `${entry.rows}×${entry.cols}`,
-          }),
-          actionLabel: t("game.chatNoir.history.replay"),
-        })),
-        ...corruptedItems,
-      ]}
+      items={history.map((entry) => ({
+        id: entry.id,
+        title:
+          entry.outcome === "win"
+            ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
+            : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
+        subtitle: t("game.chatNoir.history.itemSubtitle", {
+          seed: entry.seed,
+          difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
+          grid: `${entry.rows}×${entry.cols}`,
+        }),
+        actionLabel: t("game.chatNoir.history.replay"),
+      }))}
+      unreadableHistory={unreadableHistory}
       emptyMessage={t("game.chatNoir.history.empty")}
       onSelectItem={(id) => {
         const entry = history.find((e) => e.id === id);

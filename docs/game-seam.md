@@ -8,10 +8,10 @@ Offline HTML (offline-main.tsx +             ├─→ <Game>View.tsx → use<Ga
   OfflineGameShell + NOOP_URL_ADAPTER) ──────┘
 ```
 
-## Session Hook (`src/hooks/useGameSession.ts`)
+## Session Controller (`src/lib/gameSessionController.ts` & `src/hooks/useGameSession.ts`)
 
 - `useRouteUrlAdapter` passes `resetScroll: false` on search-param updates so moves never reset scroll when zoomed/scrolled.
-- `useGameSession` handles: queued URL-sync echo suppression (bounded URL push queue); browser Back/Forward sync; safe async persistence hydration with hydration-gated serialized config writes; local active-session persistence across reloads (live play URLs stay move-free while Share lazily encodes full replay URLs via `buildSearchUrl`, not raw `window.location.href`); strict `parseRestoredSearch` validation; history capping (`DEFAULT_HISTORY_LIMIT = 100`).
+- `createGameSessionController` (bound to React by `useGameSession`) handles: synchronous `persistence.getConfig()`/`saveConfig()` initialization so bare-route loads build the right board on render 1 even when IndexedDB is unavailable; `commitMove` live-vs-review URL-sync policy (`isReviewing`); queued URL-sync echo suppression (bounded URL push queue); browser Back/Forward sync; async IndexedDB history/active-session hydration; local active-session persistence across reloads (live play URLs stay move-free while Share lazily encodes full replay URLs via `buildSearchUrl`, not raw `window.location.href`); strict `parseRestoredSearch` validation; history capping (`DEFAULT_HISTORY_LIMIT = 100`).
 
 ## Snapshot Codecs
 

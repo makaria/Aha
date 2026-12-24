@@ -3,8 +3,7 @@ import { useEffect, useRef } from "react";
 import { AHA_THEME_COLOR, findGameByPath, GAMES } from "@/config/games";
 import { normalizeRoutePath, usePWAInstall, useRouteManifest } from "@/hooks/usePWAInstall";
 import { manifestPathFor } from "@/i18n/artifactPaths";
-import { getGameCopy, useGameCopy } from "@/i18n/gameCopy";
-import { useLocale, useT } from "@/i18n/react";
+import { getGameCopy, useGameCopy, useLocale, useT } from "@/i18n/react";
 import { announce } from "@/lib/announcer";
 import { A11yAnnouncer } from "../primitives/A11yAnnouncer";
 import { Footer } from "./Footer";
@@ -25,7 +24,7 @@ export function Layout() {
     ? GAMES.find((game) => game.slug === standaloneGameSlug)
     : undefined;
   const currentGame = lockedGame ?? findGameByPath(pathname);
-  const gameCopy = useGameCopy(currentGame ?? GAMES[0]);
+  const gameCopy = useGameCopy(currentGame);
 
   useEffect(() => {
     if (!lockedGame) return;
@@ -36,7 +35,7 @@ export function Layout() {
   }, [lockedGame, navigate, pathname]);
 
   useRouteManifest(
-    currentGame
+    currentGame && gameCopy
       ? {
           manifestPath: manifestPathFor("game", currentGame, locale),
           iconPath: currentGame.iconPath,

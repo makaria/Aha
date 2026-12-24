@@ -2,6 +2,7 @@ import { createGamePersistence, type PersistenceAdapter } from "@/lib/gamePersis
 import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
 import {
+  ParseError,
   parseArray,
   parseBoolean,
   parseEnum,
@@ -137,25 +138,28 @@ export function parseLavaFountainHistoryPayload(raw: unknown): LavaFountainHisto
   const cells = rows * cols;
   const board = parseNonEmptyString(source.board, "history.board");
   if (!decodeBoardBits(board, cells)) {
-    throw new Error("invalid board snapshot");
+    throw new ParseError("history.board", "invalid board snapshot");
   }
+  let decodedMoves: number[] = [];
   const mv =
     parseOptional(
       source.mv,
       (v, p) => {
         const encoded = parseString(v, p);
-        if (encoded.length > 0 && !decodeMoveIndices(encoded, cells)) {
-          throw new Error("invalid move encoding");
+        if (encoded.length > 0) {
+          const decoded = decodeMoveIndices(encoded, cells);
+          if (!decoded) {
+            throw new ParseError(p, "invalid move encoding");
+          }
+          decodedMoves = decoded;
         }
         return encoded;
       },
       "history.mv",
     ) ?? "";
-  const decodedMoves = mv ? decodeMoveIndices(mv, cells) : [];
-  if (!decodedMoves) throw new Error("invalid move encoding");
   const moveCount = parseNonNegInt(source.moves, "history.moves");
   if (moveCount !== decodedMoves.length) {
-    throw new Error("history.moves does not match move encoding");
+    throw new ParseError("history.moves", "does not match move encoding");
   }
   const parMoves =
     source.parMoves === null ? null : parseNonNegInt(source.parMoves, "history.parMoves");
@@ -215,7 +219,7 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
 });
 
 const FORGED_BOARDS_KEY = "lava-fountain:forged-boards";
-const MAX_SAVED_FORGED_BOARDS = 50;
+export const MAX_SAVED_FORGED_BOARDS = 50;
 
 /** Strict parser for a saved forged board entry. Throws ParseError if corrupt. */
 export function parseSavedForgedBoard(raw: unknown): SavedForgedBoard {
@@ -229,9 +233,9 @@ export function parseSavedForgedBoard(raw: unknown): SavedForgedBoard {
     (cell, p) => parseIntegerInRange(cell, 0, 1, p),
     "forgedBoard.board",
   );
-  if (board.length !== total) throw new Error("forgedBoard.board: wrong length");
+  if (board.length !== total) throw new ParseError("forgedBoard.board", "wrong length");
   const createdAt = parseFiniteNumber(source.createdAt, "forgedBoard.createdAt");
-  if (createdAt < 0) throw new Error("forgedBoard.createdAt: must be non-negative");
+  if (createdAt < 0) throw new ParseError("forgedBoard.createdAt", "must be non-negative");
   return {
     id: parseNonEmptyString(source.id, "forgedBoard.id"),
     name: parseString(source.name, "forgedBoard.name"),

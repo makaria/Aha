@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n/react";
 import { announce } from "@/lib/announcer";
-import type { ShareMode, ShareOutcome, SharePayload, UseShareOptions } from "./useShare.types";
 
-export type { ShareMode, ShareOutcome, SharePayload, UseShareOptions };
+export type ShareMode = "link" | "summary";
+
+export interface SharePayload {
+  title?: string;
+  text?: string;
+  url?: string;
+}
+
+export interface UseShareOptions {
+  resetMs?: number;
+  preferNativeShare?: boolean;
+}
+
+export type ShareOutcome = "shared" | "copied" | "aborted" | "failed";
 
 const HTTP_URL_RE = /^https?:\/\//i;
 

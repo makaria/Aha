@@ -166,14 +166,14 @@ export function createDailyGame(dateStr = getDailyDateString()): LavaFountainSta
   };
 }
 
+export function detectGridPreset(rows: number, cols: number): GridPreset {
+  return rows === cols && rows >= 3 && rows <= 7 ? (`${rows}x${rows}` as GridPreset) : "custom";
+}
+
 export function createCampaignGame(campaignId: string): LavaFountainState {
   const level = findCampaignLevel(campaignId) ?? CAMPAIGN_LEVELS[0];
   const initialBoard = level.board.slice();
-  const size = level.config.rows;
-  const preset: GridPreset =
-    level.config.rows === level.config.cols && size >= 3 && size <= 7
-      ? (`${size}x${size}` as GridPreset)
-      : "custom";
+  const preset = detectGridPreset(level.config.rows, level.config.cols);
   return {
     mode: "campaign",
     preset,
@@ -200,10 +200,7 @@ export function createForgeGame(config: TotemBoardConfig, seedBoard?: number[]):
     seedBoard && seedBoard.length === total
       ? seedBoard.slice()
       : Array.from<number>({ length: total }).fill(0);
-  const preset: GridPreset =
-    config.rows === config.cols && config.rows >= 3 && config.rows <= 7
-      ? (`${config.rows}x${config.rows}` as GridPreset)
-      : "custom";
+  const preset = detectGridPreset(config.rows, config.cols);
   return {
     mode: "forge",
     preset,
@@ -261,11 +258,7 @@ export function createGameFromBoardSnapshot(
 
 export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainState {
   const initialBoard = saved.board.slice();
-  const size = saved.config.rows;
-  const preset: GridPreset =
-    saved.config.rows === saved.config.cols && size >= 3 && size <= 7
-      ? (`${size}x${size}` as GridPreset)
-      : "custom";
+  const preset = detectGridPreset(saved.config.rows, saved.config.cols);
   return {
     mode: "random",
     preset,
@@ -284,4 +277,46 @@ export function createGameFromSavedBoard(saved: SavedForgedBoard): LavaFountainS
     finishedAt: null,
     elapsedMs: 0,
   };
+}
+
+/**
+ * Shared board-snapshot vs mode-fallback rehydration used by both URL restore (`serialization.ts`)
+ * and history replay (`controller.ts`).
+ */
+export function rehydrateLavaFountainBoard(spec: {
+  mode: GameMode;
+  preset: GridPreset;
+  config: TotemBoardConfig;
+  board: number[] | null;
+  seed?: number;
+  dailyDate?: string | null;
+  campaignId?: string | null;
+}): LavaFountainState {
+  const { mode, preset, config, board } = spec;
+  if (mode === "forge") {
+    return createForgeGame(config, board ?? undefined);
+  }
+  if (board && board.some((cell) => cell === 1)) {
+    return createGameFromBoardSnapshot(config, board, {
+      mode,
+      preset,
+      seed: mode === "random" ? (spec.seed ?? 0) : 0,
+      dailyDate: mode === "daily" ? (spec.dailyDate ?? getDailyDateString()) : null,
+      campaignId: mode === "campaign" ? (spec.campaignId ?? CAMPAIGN_LEVELS[0].id) : null,
+    });
+  }
+  if (mode === "daily") {
+    return createDailyGame(spec.dailyDate ?? getDailyDateString());
+  }
+  if (mode === "campaign") {
+    return createCampaignGame(spec.campaignId ?? CAMPAIGN_LEVELS[0].id);
+  }
+  return createRandomGame({
+    preset,
+    customRows: config.rows,
+    customCols: config.cols,
+    topology: config.topology,
+    wrap: config.wrap,
+    seed: spec.seed && spec.seed > 0 ? spec.seed : undefined,
+  });
 }

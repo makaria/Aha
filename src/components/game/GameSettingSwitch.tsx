@@ -1,6 +1,13 @@
 import { useId } from "react";
 import { cn } from "@/lib";
-import type { GameSettingSwitchProps } from "./GameSettingSwitch.types";
+
+export interface GameSettingSwitchProps {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  className?: string;
+}
 
 /**
  * Shared labeled switch row for per-game Settings panels and the shared Interface section.

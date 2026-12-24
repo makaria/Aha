@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { usePopoverState } from "@/hooks/usePopoverState";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { SUPPORTED_LOCALES } from "@/i18n/catalogRegistry";
 import { setLocale } from "@/i18n/localeStore";
@@ -29,19 +29,7 @@ export function LanguageSwitcher() {
   const { isInstalled, isOfflineFile } = usePWAInstall();
   const locale = useLocale();
   const t = useT();
-  const popoverId = useId();
-  const popoverRef = useRef<HTMLDivElement | null>(null);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    const onToggle = (event: Event) => {
-      setOpen((event as ToggleEvent).newState === "open");
-    };
-    el.addEventListener("toggle", onToggle);
-    return () => el.removeEventListener("toggle", onToggle);
-  }, []);
+  const { popoverId, popoverRef, open } = usePopoverState();
 
   if (SUPPORTED_LOCALES.length < 2 || isInstalled || isOfflineFile) {
     return null;

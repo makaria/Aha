@@ -118,3 +118,51 @@ export function summarizeHexBoard(
   }
   return parts.join(" ");
 }
+
+/** Builds the aria-live announcement for a wall placement, so phrasing lives in pure code. */
+export function buildMoveAnnouncement(
+  next: ChatNoirState,
+  x: number,
+  y: number,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const row = y + 1;
+  const col = x + 1;
+  if (next.status === "win") {
+    return translate.t("game.chatNoir.announce.placedTrapped", { row, col, moves: next.cursor });
+  }
+  const lastEntry = next.cursor > 0 ? next.history[next.cursor - 1] : undefined;
+  if (next.status === "lose") {
+    return translate.t("game.chatNoir.announce.placedEscaped", {
+      row,
+      col,
+      catRow: next.cat.y + 1,
+      catCol: next.cat.x + 1,
+    });
+  }
+  const dist = computeEscapeField(next.rows, next.cols, next.blocked).dist[
+    toIndex(next.cat.x, next.cat.y, next.cols)
+  ];
+  const moved =
+    lastEntry !== undefined &&
+    (next.cat.x !== lastEntry.catBefore.x || next.cat.y !== lastEntry.catBefore.y);
+  const params = {
+    row,
+    col,
+    catRow: next.cat.y + 1,
+    catCol: next.cat.x + 1,
+  };
+  if (moved) {
+    const dir = translate.t(
+      directionKey(next.cat.x - lastEntry.catBefore.x, next.cat.y - lastEntry.catBefore.y),
+    );
+    if (Number.isFinite(dist)) {
+      return translate.t("game.chatNoir.announce.placedHoppedDir", { ...params, dir, dist });
+    }
+    return translate.t("game.chatNoir.announce.placedHoppedDirEnclosed", { ...params, dir });
+  }
+  if (Number.isFinite(dist)) {
+    return translate.t("game.chatNoir.announce.placedHopped", { ...params, dist });
+  }
+  return translate.t("game.chatNoir.announce.placedHoppedEnclosed", params);
+}

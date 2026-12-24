@@ -1,4 +1,5 @@
 import {
+  ParseError,
   parseEnum,
   parseIntegerInRange,
   parseNonEmptyString,
@@ -7,7 +8,7 @@ import {
   parseRecord,
   parseString,
 } from "@/lib/parse";
-import { parseUrlNonNegInt } from "@/lib/searchParams";
+import { parseBase64UrlParam, parseUrlNonNegInt } from "@/lib/searchParams";
 import type { GameMode, GridPreset, LavaFountainSearchParams, Topology } from "./engine/types";
 
 export const LAVA_FOUNTAIN_SEARCH_KEYS = [
@@ -82,7 +83,7 @@ export function parseLavaFountainSearch(raw: unknown): LavaFountainSearchParams 
     source.d,
     (v, path) => {
       const value = parseString(v, path);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("expected YYYY-MM-DD");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ParseError(path, "expected YYYY-MM-DD");
       return value;
     },
     "search.d",
@@ -90,25 +91,9 @@ export function parseLavaFountainSearch(raw: unknown): LavaFountainSearchParams 
   if (d !== undefined) result.d = d;
   const lvl = parseOptional(source.lvl, parseNonEmptyString, "search.lvl");
   if (lvl !== undefined) result.lvl = lvl;
-  const b = parseOptional(
-    source.b,
-    (v, path) => {
-      const value = parseString(v, path);
-      if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("expected base64url bitboard");
-      return value;
-    },
-    "search.b",
-  );
+  const b = parseOptional(source.b, parseBase64UrlParam, "search.b");
   if (b !== undefined) result.b = b;
-  const mv = parseOptional(
-    source.mv,
-    (v, path) => {
-      const value = parseString(v, path);
-      if (!/^[A-Za-z0-9_-]+$/.test(value)) throw new Error("expected base64url");
-      return value;
-    },
-    "search.mv",
-  );
+  const mv = parseOptional(source.mv, parseBase64UrlParam, "search.mv");
   if (mv !== undefined) result.mv = mv;
   const step = parseOptional(source.step, parseNonNegInt, "search.step");
   if (step !== undefined) result.step = step;

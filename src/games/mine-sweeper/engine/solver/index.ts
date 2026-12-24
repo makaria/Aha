@@ -276,3 +276,25 @@ export function diagnoseLoss(stateBeforeClick: MineSweeperState): LossDiagnosis 
     summary: msg("game.mineSweeper.solver.loss.forcedGuess", { pct: bestSurvivalPct }),
   };
 }
+
+/**
+ * Computes the next hint for either a ready board (center opening) or an active playing board.
+ */
+export function computeMineSweeperHint(
+  state: MineSweeperState,
+  precomputed?: SolverAnalysis | null,
+): SolverHint | null {
+  if (state.status === "ready") {
+    const centerIdx = Math.floor(state.rows / 2) * state.cols + Math.floor(state.cols / 2);
+    return {
+      cellIdx: centerIdx,
+      action: "reveal",
+      probability: 0,
+      stage: 1,
+      reason: msg("game.mineSweeper.hint.firstClick"),
+    };
+  }
+  if (state.status !== "playing") return null;
+  const analysis = precomputed ?? analyzeBoard(state);
+  return analysis.hint;
+}

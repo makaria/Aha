@@ -1,19 +1,14 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { GamePageFrame } from "@/components";
+import { useBoardFocusRequest } from "@/hooks/useBoardFocusRequest";
 import type { SharePayload } from "@/hooks/useShare";
 import { useGameShortcuts } from "@/hooks/useGameShortcuts";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useShareMeta } from "@/hooks/useShareMeta";
-import { useGameCopy } from "@/i18n/gameCopy";
-import { useMessage, useT } from "@/i18n/react";
+import { useGameCopy, useMessage, useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import "./mine-sweeper.css";
-import {
-  MineBoard,
-  shouldUseCanvas,
-  type BoardFocusRequest,
-  type MineBoardProps,
-} from "./components/board/MineBoard";
+import { MineBoard, shouldUseCanvas, type MineBoardProps } from "./components/board/MineBoard";
 import { ActionBar } from "./components/controls/ActionBar";
 import {
   CabinetPressingProvider,
@@ -36,11 +31,7 @@ import {
   formatMineSweeperShareMeta,
   type MineSweeperSearch,
 } from "./engine";
-import {
-  NOOP_URL_ADAPTER,
-  useMineSweeperSession,
-  type UrlSyncAdapter,
-} from "./hooks/useMineSweeperSession";
+import { useMineSweeperSession, type UrlSyncAdapter } from "./hooks/useMineSweeperSession";
 
 export interface MineSweeperViewProps {
   urlAdapter?: UrlSyncAdapter<MineSweeperSearch>;
@@ -53,10 +44,7 @@ function CabinetMineBoard(props: Omit<MineBoardProps, "onPressingChange">) {
   return <MineBoard {...props} onPressingChange={setPressing} />;
 }
 
-export function MineSweeperView({
-  urlAdapter = NOOP_URL_ADAPTER,
-  standalone = false,
-}: MineSweeperViewProps) {
+export function MineSweeperView({ urlAdapter, standalone = false }: MineSweeperViewProps) {
   const t = useT();
   const gameCopy = useGameCopy(gameConfig);
   const isDark = useMediaQuery("(prefers-color-scheme: dark)");
@@ -74,10 +62,7 @@ export function MineSweeperView({
   const { state, config } = session;
   const effectiveHint = config.showHintButton ? session.activeHint : null;
 
-  const [focusRequest, setFocusRequest] = useState<BoardFocusRequest | null>(null);
-  const requestFocus = useCallback((idx: number) => {
-    setFocusRequest((prev) => ({ idx, nonce: (prev?.nonce ?? 0) + 1 }));
-  }, []);
+  const { focusRequest, requestFocus } = useBoardFocusRequest();
 
   useGameShortcuts(
     {
@@ -97,11 +82,7 @@ export function MineSweeperView({
 
   const shareMeta = useMemo(() => formatMineSweeperShareMeta(state, t), [state, t]);
   useShareMeta(shareMeta);
-  const announcementMessage =
-    typeof session.announcement === "string" ? null : session.announcement;
-  const formattedAnnouncement = useMessage(announcementMessage);
-  const liveAnnouncement =
-    typeof session.announcement === "string" ? session.announcement : formattedAnnouncement;
+  const liveAnnouncement = useMessage(session.announcement);
   const lossSummary = useMessage(state.lossDiagnosis?.summary);
   const minesLeft = state.minesCount - state.flaggedCount;
   const isWin = state.status === "win";

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   applyCatDir,
   createChatNoirGame,
+  createChatNoirGameFromSnapshot,
   decodeCatMoves,
   decodeUserMoves,
   decodeWalls,
@@ -308,5 +309,29 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
     expect(playTurn(state, -1, 0)).toBe(state);
     expect(playTurn(state, 100, 0)).toBe(state);
     expect(playTurn(state, 0, 7)).toBe(state);
+  });
+
+  it("preserves non-center starting cat position when seeking or undoing to step 0", () => {
+    const customCat = toIndex(2, 2, 9);
+    const base = createChatNoirGameFromSnapshot({
+      rows: 9,
+      cols: 9,
+      difficulty: "normal",
+      seed: 123,
+      catStart: customCat,
+      initialBlocked: new Uint8Array(81),
+      moves: [],
+      catPath: [],
+    });
+    const played = playTurn(base, 0, 0);
+    expect(played.cursor).toBe(1);
+
+    const scrubbed = seekStep(played, 0);
+    expect(scrubbed.cursor).toBe(0);
+    expect(scrubbed.cat).toEqual({ x: 2, y: 2 });
+
+    const undone = undoTurn(played);
+    expect(undone.cursor).toBe(0);
+    expect(undone.cat).toEqual({ x: 2, y: 2 });
   });
 });

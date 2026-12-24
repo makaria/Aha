@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components";
+import { useInlineDeleteConfirm } from "@/hooks/useInlineDeleteConfirm";
 import { useT } from "@/i18n/react";
 import { cn } from "@/lib";
 import {
@@ -49,24 +50,12 @@ export function BoardsDialog({
 }: BoardsDialogProps) {
   const t = useT();
   const [tab, setTab] = useState<BoardsDialogTab>(initialTab);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const baseId = useId();
   const trialsTabId = `${baseId}-trials-tab`;
   const forgedTabId = `${baseId}-forged-tab`;
   const panelId = `${baseId}-panel`;
-  const confirmRef = useRef<HTMLButtonElement | null>(null);
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
-  const deleteRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const previousConfirmIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (confirmDeleteId) {
-      confirmRef.current?.focus();
-    } else if (previousConfirmIdRef.current) {
-      deleteRefs.current[previousConfirmIdRef.current]?.focus();
-    }
-    previousConfirmIdRef.current = confirmDeleteId;
-  }, [confirmDeleteId]);
+  const { confirmDeleteId, setConfirmDeleteId, confirmRef, clearAfterDelete, setTriggerRef } =
+    useInlineDeleteConfirm<string>();
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
@@ -219,6 +208,13 @@ export function BoardsDialog({
                 tabIndex={0}
                 className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
                 style={{ scrollbarGutter: "stable" }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && confirmDeleteId !== null) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setConfirmDeleteId(null);
+                  }
+                }}
               >
                 {savedForgedBoards.map((item, index) => {
                   const isConfirming = confirmDeleteId === item.id;
@@ -259,15 +255,13 @@ export function BoardsDialog({
                               variant="secondary"
                               className="h-8 border-warn-line bg-warn-soft px-2 py-0 text-xs text-warn-ink"
                               onClick={() => {
-                                previousConfirmIdRef.current = null;
-                                setConfirmDeleteId(null);
+                                clearAfterDelete();
                                 onDeleteSaved(item.id);
                               }}
                             >
                               {t("game.lavaFountain.boards.confirm")}
                             </Button>
                             <Button
-                              ref={cancelRef}
                               variant="ghost"
                               className="h-8 px-2 py-0 text-xs"
                               onClick={() => setConfirmDeleteId(null)}
@@ -298,9 +292,7 @@ export function BoardsDialog({
                               {t("game.lavaFountain.action.play")}
                             </Button>
                             <Button
-                              ref={(el) => {
-                                deleteRefs.current[item.id] = el;
-                              }}
+                              ref={setTriggerRef(item.id)}
                               variant="ghost"
                               className="h-8 px-2 py-0 text-xs text-ink-muted hover:text-warn-ink"
                               onClick={() => setConfirmDeleteId(item.id)}

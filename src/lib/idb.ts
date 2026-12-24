@@ -169,7 +169,7 @@ export async function idbAddHistory<T>(
 
 export async function idbListHistory<T>(
   game: string,
-  limit = 50,
+  limit = 100,
 ): Promise<Array<{ id: number; playedAt: number; data: T }>> {
   return runTx<Array<{ id: number; playedAt: number; data: T }>>(
     "history",
@@ -192,9 +192,10 @@ export async function idbListHistory<T>(
 
 export async function idbDeleteHistoryEntry(id: number): Promise<void> {
   await runTx<void>("history", "readwrite", undefined, (tx, resolve) => {
-    const req = tx.objectStore("history").delete(id);
-    req.onsuccess = () => resolve();
-    req.onerror = () => resolve();
+    tx.objectStore("history").delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => resolve();
+    tx.onabort = () => resolve();
   });
 }
 

@@ -1,11 +1,12 @@
 import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
+import { ParseError } from "@/lib/parse";
+import { buildSearchUrl, hasAnySearchParam, searchParamsEqual } from "@/lib/searchParams";
 import {
   MINE_SWEEPER_SEARCH_KEYS,
   parseMineSweeperSearch,
   type MineSweeperSearch,
 } from "../search";
-import { ParseError } from "@/lib/parse";
 import { detectPreset, maxMinesForBoard, PRESETS } from "./board";
 import { createMineSweeperGame, revealCell } from "./game";
 import {
@@ -18,16 +19,7 @@ import type { MineSweeperState } from "./types";
 export type { MineSweeperSearch };
 
 export function hasSearchParams(search: MineSweeperSearch): boolean {
-  return (
-    search.p !== undefined ||
-    search.r !== undefined ||
-    search.c !== undefined ||
-    search.m !== undefined ||
-    search.s !== undefined ||
-    search.ng !== undefined ||
-    search.f !== undefined ||
-    search.g !== undefined
-  );
+  return hasAnySearchParam(search, MINE_SWEEPER_SEARCH_KEYS);
 }
 
 export function hasReplayParams(search: MineSweeperSearch): boolean {
@@ -35,17 +27,7 @@ export function hasReplayParams(search: MineSweeperSearch): boolean {
 }
 
 export function searchEquals(a: MineSweeperSearch, b: MineSweeperSearch): boolean {
-  return (
-    a.p === b.p &&
-    a.r === b.r &&
-    a.c === b.c &&
-    a.m === b.m &&
-    a.s === b.s &&
-    a.ng === b.ng &&
-    a.f === b.f &&
-    a.g === b.g &&
-    a.t === b.t
-  );
+  return searchParamsEqual(a, b, MINE_SWEEPER_SEARCH_KEYS);
 }
 
 export function stateToSearch(
@@ -88,17 +70,7 @@ export function gameFromSearch(search: MineSweeperSearch): MineSweeperState {
   if (safe.g) {
     const decoded = decodeMineSweeperReplay(safe.g, safe.t);
     if (decoded) return decoded;
-    const hasFallbackBoardParams =
-      safe.p !== undefined ||
-      safe.r !== undefined ||
-      safe.c !== undefined ||
-      safe.m !== undefined ||
-      safe.s !== undefined ||
-      safe.ng !== undefined ||
-      safe.f !== undefined;
-    if (!hasFallbackBoardParams) {
-      throw new ParseError("search.g", "invalid replay code");
-    }
+    throw new ParseError("search.g", "invalid replay code");
   }
 
   const presetSpec = safe.p && safe.p !== "custom" ? PRESETS[safe.p] : undefined;
@@ -210,30 +182,11 @@ export function formatMineSweeperShareMeta(
  * Lazily builds a compact shareable URL (encoding in-progress, completed, or scrubbed replays).
  */
 export function buildMineSweeperShareUrl(state: MineSweeperState, currentHref: string): string {
-  const search = stateToSearch(state, { includeReplay: true });
-  try {
-    const url = new URL(currentHref);
-    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
-      url.searchParams.delete(key);
-    }
-    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
-      const val = search[key];
-      if (val !== undefined) {
-        url.searchParams.set(key, String(val));
-      }
-    }
-    return url.toString();
-  } catch {
-    const params = new URLSearchParams();
-    for (const key of MINE_SWEEPER_SEARCH_KEYS) {
-      const val = search[key];
-      if (val !== undefined) {
-        params.set(key, String(val));
-      }
-    }
-    const qs = params.toString();
-    return qs ? `${currentHref}?${qs}` : currentHref;
-  }
+  return buildSearchUrl(
+    currentHref,
+    stateToSearch(state, { includeReplay: true }),
+    MINE_SWEEPER_SEARCH_KEYS,
+  );
 }
 
 export function buildMineSweeperSummaryText(

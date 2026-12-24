@@ -12,9 +12,9 @@ Quell the Shaman's burning totems by flipping a totem and its neighbours (Lights
 ## Module Map
 
 - `LavaFountain.tsx` / `LavaFountainView.tsx` / `offline-main.tsx` — router wrapper, router-free UI root (`GamePageFrame`), offline entry.
-- `hooks/useLavaFountainSession.ts` — `useGameSession` wiring, timer, sound/haptics, forged boards sync, daily streak.
+- `hooks/useLavaFountainSession.ts` — `useGameSession` wiring, sound/haptics, forged boards sync, daily streak.
 - `components/board/TotemBoard.tsx`, `components/controls/ActionBar.tsx`, `components/dialogs/{BoardsDialog,GuideDialog}.tsx`, `components/panels/{HistoryPanel,SettingsPanel,TotemMindPanel}.tsx`.
-- `engine/` — `board.ts` (presets, generators, toggle/solve helpers), `campaign.ts`, `controller.ts` (`replayFromHistory`), `daily.ts`, `game.ts`, `serialization.ts`, `topology.ts`, `storage.ts`, `a11y.ts`, `sound.ts`, `types.ts`, plus `solver/`, `state/`, `tests/`.
+- `engine/` — `board.ts` (presets, `detectGridPreset`, `rehydrateLavaFountainBoard`, generators, toggle/solve helpers), `campaign.ts`, `controller.ts` (`replayFromHistory`, `buildSavedForgedBoardList`, `prepareEditInForge`), `daily.ts`, `game.ts`, `serialization.ts`, `topology.ts`, `storage.ts`, `a11y.ts`, `sound.ts`, `types.ts`, plus `solver/`, `state/`, `tests/`.
 - `styles/` (cell, theme CSS), `lava-fountain.css`, `assets/` (SFX + totem SVGs).
 
 Engine deep dives:

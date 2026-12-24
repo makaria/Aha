@@ -1,26 +1,16 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { findGameByPath, GAMES, type GameMeta } from "@/config/games";
 import { versionedPublicAsset } from "@/config/publicAssets";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useGameCopy } from "@/i18n/gameCopy";
-import { useT } from "@/i18n/react";
+import { useNativeDialog } from "@/hooks/useNativeDialog";
+import { useGameCopy, useT } from "@/i18n/react";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { OfflineMenu } from "./OfflineMenu";
 import { SoundToggleButton } from "../primitives/SoundToggleButton";
 
 export interface NavbarProps {
   lockedGame?: GameMeta;
-}
-
-function isPointerOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
-  const rect = dialog.getBoundingClientRect();
-  return (
-    e.clientX < rect.left ||
-    e.clientX > rect.right ||
-    e.clientY < rect.top ||
-    e.clientY > rect.bottom
-  );
 }
 
 const DESKTOP_LINK_BASE =
@@ -125,39 +115,7 @@ export function Navbar({ lockedGame }: NavbarProps = {}) {
     setMenuOpen(false);
   }
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (menuOpen && !dialog.open) {
-      dialog.showModal();
-    } else if (!menuOpen && dialog.open) {
-      dialog.close();
-    }
-  }, [menuOpen]);
-
-  // Fallback light-dismiss for browsers without native `closedby="any"` (e.g. Safari).
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
-
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isPointerOutsideDialog(e, dialog);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isPointerOutsideDialog(e, dialog)) {
-        dialog.close();
-      }
-      pressedOutside = false;
-    };
-
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, []);
+  useNativeDialog(dialogRef, menuOpen);
 
   if (lockedGame) {
     return <LockedNavbar game={lockedGame} />;

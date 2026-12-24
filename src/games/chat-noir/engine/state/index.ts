@@ -2,17 +2,6 @@ import { toIndex } from "../hex";
 import type { ChatNoirState } from "../types";
 
 export * from "./codec";
-export {
-  applyCatDir,
-  bitsPerCell,
-  decodeCatMoves,
-  decodeUserMoves,
-  decodeWalls,
-  encodeCatMoves,
-  encodeUserMoves,
-  encodeWalls,
-  stepToCatDir,
-} from "./codec";
 
 /** Returns the index of the starting cat cell (history[0].catBefore, or current cat at cursor 0). */
 export function getStateStartCatIndex(state: ChatNoirState): number {

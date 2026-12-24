@@ -9,12 +9,18 @@ export type GamePageSheet = "settings" | "history";
  * sheet, the desktop sidebar open/tab, the `lg` hand-off from modal sheet to sidebar, and the
  * toggle behaviour. Each game view keeps its own game-specific dialogs and slots.
  */
-export function useGamePageLayout(options: { desktopSidebar?: boolean } = {}) {
+export function useGamePageLayout(
+  options: { desktopSidebar?: boolean; storageAvailable?: boolean } = {},
+) {
   const desktopSidebar = options.desktopSidebar ?? true;
+  const storageAvailable = options.storageAvailable ?? true;
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [activeSheet, setActiveSheet] = useState<GamePageSheet | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("settings");
+
+  const effectiveSidebarTab: SidebarTab =
+    !storageAvailable && sidebarTab === "history" ? "settings" : sidebarTab;
 
   // Close the mobile modal sheet cleanly when resizing across `lg` so `<dialog>` isn't hidden while modal.
   useEffect(() => {
@@ -26,7 +32,7 @@ export function useGamePageLayout(options: { desktopSidebar?: boolean } = {}) {
   }, [desktopSidebar, isDesktop, activeSheet]);
 
   const toggleSidebarTab = (tab: SidebarTab) => {
-    if (sidebarOpen && sidebarTab === tab) {
+    if (sidebarOpen && effectiveSidebarTab === tab) {
       setSidebarOpen(false);
     } else {
       setSidebarTab(tab);
@@ -39,7 +45,7 @@ export function useGamePageLayout(options: { desktopSidebar?: boolean } = {}) {
     setActiveSheet,
     sidebarOpen,
     setSidebarOpen,
-    sidebarTab,
+    sidebarTab: effectiveSidebarTab,
     setSidebarTab,
     toggleSidebarTab,
   };

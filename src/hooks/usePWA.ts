@@ -15,23 +15,13 @@ import {
  */
 export function usePWA() {
   const state = useSyncExternalStore(subscribePWA, getPWASnapshot, getPWAServerSnapshot);
-
   const checkForUpdates = useCallback(() => checkForPWAUpdates("manual"), []);
-  const setAutoCheckUpdates = useCallback((enabled: boolean) => {
-    setAutoCheckPWAUpdates(enabled);
-  }, []);
-  const applyUpdate = useCallback(() => {
-    applyPWAUpdate();
-  }, []);
-  const dismissUpdatePrompt = useCallback(() => {
-    dismissPWAUpdatePrompt();
-  }, []);
 
   return {
     ...state,
     checkForUpdates,
-    setAutoCheckUpdates,
-    applyUpdate,
-    dismissUpdatePrompt,
+    setAutoCheckUpdates: setAutoCheckPWAUpdates,
+    applyUpdate: applyPWAUpdate,
+    dismissUpdatePrompt: dismissPWAUpdatePrompt,
   };
 }

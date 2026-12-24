@@ -1,24 +1,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-function walkPublicFiles(dir: string, baseDir: string, out: Record<string, string>): void {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-
-  for (const entry of entries) {
-    if (entry.name === ".DS_Store") continue;
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      walkPublicFiles(fullPath, baseDir, out);
-    } else if (entry.isFile()) {
-      const relPosix = path.relative(baseDir, fullPath).split(path.sep).join("/");
-      const content = fs.readFileSync(fullPath);
-      out[relPosix] = createHash("sha256").update(content).digest("hex").slice(0, 8);
-    }
-  }
-}
+import { normalizeBasePath } from "./basePath.ts";
+import { walkFilesSync } from "./buildUtils.node.ts";
 
 /**
  * Computes deterministic 8-char SHA-256 content hashes for every file under `public/`.
@@ -27,8 +11,9 @@ export function computePublicAssetVersions(
   publicDir = fileURLToPath(new URL("../../public", import.meta.url)),
 ): Record<string, string> {
   const versions: Record<string, string> = {};
-  if (fs.existsSync(publicDir)) {
-    walkPublicFiles(publicDir, publicDir, versions);
+  for (const { fullPath, relPosix } of walkFilesSync(publicDir)) {
+    const content = fs.readFileSync(fullPath);
+    versions[relPosix] = createHash("sha256").update(content).digest("hex").slice(0, 8);
   }
   return versions;
 }
@@ -41,7 +26,7 @@ export function versionHtmlPublicUrls(
   base: string,
   versions: Readonly<Record<string, string>>,
 ): string {
-  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const normalizedBase = normalizeBasePath(base);
   return html.replace(
     /\b(href|content)="([^"?#]+)(?:\?([^"#]*))?"/g,
     (full, attr: string, rawPath: string, rawQuery?: string) => {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildSearchUrl, parseOptionalNonNegInt, parseUrlNonNegInt } from "./searchParams";
+import {
+  buildSearchUrl,
+  hasAnySearchParam,
+  parseBase64UrlParam,
+  parseOptionalNonNegInt,
+  parseUrlNonNegInt,
+  searchParamsEqual,
+} from "./searchParams";
 
 describe("parseOptionalNonNegInt", () => {
   it("rejects empty, whitespace-only, negative, and non-integer values", () => {
@@ -43,5 +50,27 @@ describe("buildSearchUrl", () => {
       ["d", "s", "r", "c", "m", "t"],
     );
     expect(out).toBe("https://example.com/Chat-Noir?utm_source=test&d=hard&s=99");
+  });
+
+  it("strips existing query on relative fallback href", () => {
+    expect(buildSearchUrl("/Mine-Sweeper?p=beginner&s=1", { p: "expert" }, ["p", "s"])).toBe(
+      "/Mine-Sweeper?p=expert",
+    );
+  });
+});
+
+describe("hasAnySearchParam & searchParamsEqual & parseBase64UrlParam", () => {
+  it("checks presence and equality across declared keys", () => {
+    const keys = ["a", "b", "t"] as const;
+    expect(hasAnySearchParam({}, keys)).toBe(false);
+    expect(hasAnySearchParam({ t: 0 }, keys)).toBe(true);
+    expect(searchParamsEqual({ a: 1, t: 2 }, { a: 1, t: 2 }, keys)).toBe(true);
+    expect(searchParamsEqual({ a: 1, t: 2 }, { a: 1, t: 3 }, keys)).toBe(false);
+  });
+
+  it("parses valid base64url strings and rejects invalid ones", () => {
+    expect(parseBase64UrlParam("abc_123-XYZ", "search.g")).toBe("abc_123-XYZ");
+    expect(() => parseBase64UrlParam("bad!char", "search.g")).toThrow();
+    expect(() => parseBase64UrlParam(123, "search.g")).toThrow();
   });
 });

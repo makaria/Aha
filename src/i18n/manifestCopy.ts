@@ -1,7 +1,7 @@
 import type { GameMeta } from "../config/games.types.ts";
 import type { GameManifestCopy, RootManifestCopy } from "../config/manifest.types.ts";
 import type { LocaleMeta, Translate } from "./catalog.types.ts";
-import { getGameCopy } from "./gameCopyCore.ts";
+import { getGameCopy } from "./gameCopy.ts";
 
 export function getRootManifestCopy(
   games: readonly GameMeta[],

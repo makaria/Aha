@@ -1,6 +1,14 @@
 import { useT } from "@/i18n/react";
 import { Button } from "../primitives/Button";
-import type { DesktopSidebarTogglesProps } from "./DesktopSidebarToggles.types";
+import type { SidebarTab } from "./DesktopSidebar";
+
+export interface DesktopSidebarTogglesProps {
+  storageAvailable: boolean;
+  historyCount: number;
+  sidebarOpen: boolean;
+  sidebarTab: SidebarTab;
+  onToggleSidebarTab: (tab: SidebarTab) => void;
+}
 
 /**
  * Always-visible desktop TopBar toggles for the collapsible History / Settings sidebar

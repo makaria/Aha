@@ -8,7 +8,7 @@ import {
   parseRecord,
 } from "@/lib/parse";
 import { parseUrlNonNegInt } from "@/lib/searchParams";
-import { MAX_DIM, maxMinesForBoard, MIN_DIM, PRESETS } from "./engine/board";
+import { MAX_DIM, maxMinesForBoard, MIN_DIM, PRESETS } from "./engine/constants";
 import type { PresetId } from "./engine/types";
 
 export const MINE_SWEEPER_SEARCH_KEYS = ["p", "r", "c", "m", "s", "ng", "f", "g", "t"] as const;

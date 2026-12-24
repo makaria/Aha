@@ -1,3 +1,4 @@
+import { normalizeBasePath } from "@/config/basePath";
 import { localStorageKeyValueStore } from "./kvStore";
 import type {
   PWAManagerDeps,
@@ -399,8 +400,9 @@ export function createPWAManager(deps: PWAManagerDeps = {}) {
     initPromise = (async () => {
       try {
         hadController = Boolean(serviceWorker.controller);
-        const reg = await serviceWorker.register(`${baseUrl}sw.js`, {
-          scope: baseUrl,
+        const normalizedBase = normalizeBasePath(baseUrl);
+        const reg = await serviceWorker.register(`${normalizedBase}sw.js`, {
+          scope: normalizedBase,
           updateViaCache: "none",
         });
         attachRegistration(reg);

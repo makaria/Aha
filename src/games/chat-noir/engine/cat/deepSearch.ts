@@ -1,3 +1,4 @@
+import { createRng } from "@/lib/prng";
 import {
   type BoardTopology,
   type EscapeField1Cut,
@@ -84,21 +85,12 @@ class TranspositionTable {
 const zobristCache = new Map<number, ZobristTable>();
 const sharedTT = new TranspositionTable();
 
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return (t ^ (t >>> 14)) >>> 0;
-  };
-}
-
 function getZobristTable(size: number): ZobristTable {
   const cached = zobristCache.get(size);
   if (cached) return cached;
 
-  const nextU32 = mulberry32(0x51a7_c0de ^ size);
+  const rng = createRng(0x51a7_c0de ^ size);
+  const nextU32 = () => Math.floor(rng() * 0x1_0000_0000) >>> 0;
   const wallHi = new Uint32Array(size);
   const wallLo = new Uint32Array(size);
   const catHi = new Uint32Array(size);

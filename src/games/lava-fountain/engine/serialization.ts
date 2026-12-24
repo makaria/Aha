@@ -1,14 +1,8 @@
-import { getDailyDateString } from "@/lib/prng";
-import { buildSearchUrl } from "@/lib/searchParams";
-import { CAMPAIGN_LEVELS } from "./campaign";
-import {
-  configFromPreset,
-  createCampaignGame,
-  createDailyGame,
-  createForgeGame,
-  createGameFromBoardSnapshot,
-  createRandomGame,
-} from "./board";
+import type { Translate } from "@/i18n/catalog.types";
+import { getEnglishTranslator } from "@/i18n/translate";
+import { ParseError } from "@/lib/parse";
+import { buildSearchUrl, hasAnySearchParam, searchParamsEqual } from "@/lib/searchParams";
+import { configFromPreset, rehydrateLavaFountainBoard } from "./board";
 import { applyMoveIndices } from "./game";
 import { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
 import { LAVA_FOUNTAIN_SEARCH_KEYS, parseLavaFountainSearch } from "../search";
@@ -24,20 +18,7 @@ export { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices 
  * tested without React and so the hook can build on the shared `useGameSession` seam.
  */
 export function hasSearchParams(search: LavaFountainSearchParams): boolean {
-  return (
-    search.m !== undefined ||
-    search.p !== undefined ||
-    search.r !== undefined ||
-    search.c !== undefined ||
-    search.t !== undefined ||
-    search.w !== undefined ||
-    search.s !== undefined ||
-    search.d !== undefined ||
-    search.lvl !== undefined ||
-    search.b !== undefined ||
-    search.mv !== undefined ||
-    search.step !== undefined
-  );
+  return hasAnySearchParam(search, LAVA_FOUNTAIN_SEARCH_KEYS);
 }
 
 export function hasReplayParams(search: LavaFountainSearchParams): boolean {
@@ -45,20 +26,7 @@ export function hasReplayParams(search: LavaFountainSearchParams): boolean {
 }
 
 export function searchEquals(a: LavaFountainSearchParams, b: LavaFountainSearchParams): boolean {
-  return (
-    a.m === b.m &&
-    a.p === b.p &&
-    a.r === b.r &&
-    a.c === b.c &&
-    a.t === b.t &&
-    a.w === b.w &&
-    a.s === b.s &&
-    a.d === b.d &&
-    a.lvl === b.lvl &&
-    a.b === b.b &&
-    a.mv === b.mv &&
-    a.step === b.step
-  );
+  return searchParamsEqual(a, b, LAVA_FOUNTAIN_SEARCH_KEYS);
 }
 
 export function stateToSearch(
@@ -111,6 +79,28 @@ export function buildLavaFountainShareUrl(state: LavaFountainState, currentHref:
   );
 }
 
+export function formatLavaFountainShareSummary(
+  state: LavaFountainState,
+  currentHref: string,
+  translate: Translate = getEnglishTranslator(),
+): string {
+  const shareUrl = buildLavaFountainShareUrl(state, currentHref);
+  const parPart =
+    state.parMoves !== null
+      ? translate.t("game.lavaFountain.share.parPart", { par: state.parMoves })
+      : "";
+  return translate
+    .t("game.lavaFountain.share.summary", {
+      title: translate.t("game.lavaFountain.meta.title"),
+      rows: state.config.rows,
+      cols: state.config.cols,
+      moves: state.cursor,
+      parPart,
+      url: shareUrl,
+    })
+    .trim();
+}
+
 function buildBaseStateFromSearch(
   search: LavaFountainSearchParams,
   prefs: LavaFountainPreferences,
@@ -125,34 +115,14 @@ function buildBaseStateFromSearch(
   const decodedBoard = search.b ? decodeBoardBits(search.b, totalCells) : null;
   const mode = search.m ?? "random";
 
-  if (mode === "forge") {
-    return createForgeGame(config, decodedBoard ?? undefined);
-  }
-
-  if (decodedBoard && decodedBoard.some((cell) => cell === 1)) {
-    return createGameFromBoardSnapshot(config, decodedBoard, {
-      mode,
-      preset,
-      seed: mode === "random" ? (search.s ?? 0) : 0,
-      dailyDate: mode === "daily" ? (search.d ?? getDailyDateString()) : null,
-      campaignId: mode === "campaign" ? (search.lvl ?? CAMPAIGN_LEVELS[0].id) : null,
-    });
-  }
-
-  // Fallback for seed-only/mode-only links without a wall snapshot.
-  if (mode === "daily") {
-    return createDailyGame(search.d ?? getDailyDateString());
-  }
-  if (mode === "campaign") {
-    return createCampaignGame(search.lvl ?? CAMPAIGN_LEVELS[0].id);
-  }
-  return createRandomGame({
+  return rehydrateLavaFountainBoard({
+    mode,
     preset,
-    customRows: rows,
-    customCols: cols,
-    topology,
-    wrap,
+    config,
+    board: decodedBoard,
     seed: search.s,
+    dailyDate: search.d,
+    campaignId: search.lvl,
   });
 }
 
@@ -164,7 +134,7 @@ function buildStateFromSearch(
   if (search.m !== "forge" && search.mv) {
     const totalCells = baseState.config.rows * baseState.config.cols;
     const decoded = decodeMoveIndices(search.mv, totalCells);
-    if (decoded === null) throw new Error("Invalid move encoding");
+    if (decoded === null) throw new ParseError("search.mv", "Invalid move encoding");
     if (decoded.length > 0) {
       return applyMoveIndices(baseState, decoded, { cursor: search.step });
     }

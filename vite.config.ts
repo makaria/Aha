@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite-plus";
+import { normalizeBasePath } from "./src/config/basePath";
 import { buildGameManifest, buildRootManifest, discoverGamesInNode } from "./src/config/games.node";
 import type { GameMeta } from "./src/config/games.types";
 import { computePublicAssetVersions, versionHtmlPublicUrls } from "./src/config/publicAssets.node";
@@ -66,7 +67,7 @@ function gameManifestsPlugin(
   locales: readonly LocaleMeta[],
   catalogs: Readonly<Record<string, Catalog>>,
 ): Plugin {
-  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  const normalizedBase = normalizeBasePath(base);
   type ManifestAsset = {
     relPath: string;
     build: (versions: Readonly<Record<string, string>>) => string;

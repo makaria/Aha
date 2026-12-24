@@ -9,6 +9,7 @@ import {
   getShortestPathDagCells,
   tracePrimaryEscapePath,
 } from "./cat";
+import { getPrevCatIdx } from "./game";
 import { fromIndex, isBorder, toIndex } from "./hex";
 import type { ChatNoirState, EscapeField, HexCoord } from "./types";
 
@@ -55,14 +56,7 @@ export function computeWhatIfPreview(
     };
   }
 
-  const prevCatIdx =
-    state.cursor > 0 && state.history[state.cursor - 1]
-      ? toIndex(
-          state.history[state.cursor - 1].catBefore.x,
-          state.history[state.cursor - 1].catBefore.y,
-          state.cols,
-        )
-      : undefined;
+  const prevCatIdx = getPrevCatIdx(state);
 
   const nextCatIdx = chooseCatMove(
     state.cat,
@@ -124,14 +118,7 @@ export function computeBoardHint(state: ChatNoirState, field: EscapeField): numb
     if (move >= 0) return move;
   }
 
-  const prevCatIdx =
-    state.cursor > 0 && state.history[state.cursor - 1]
-      ? toIndex(
-          state.history[state.cursor - 1].catBefore.x,
-          state.history[state.cursor - 1].catBefore.y,
-          state.cols,
-        )
-      : undefined;
+  const prevCatIdx = getPrevCatIdx(state);
 
   return computeBestHintCell({
     cat: state.cat,

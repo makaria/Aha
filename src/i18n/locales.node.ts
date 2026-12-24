@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Catalog, LocaleMeta } from "./catalog.types.ts";
+import { sortLocaleMetas, validateLocaleMeta } from "./localeMeta.ts";
 
 interface LocaleMetaModule {
   readonly meta?: LocaleMeta;
@@ -14,19 +15,26 @@ interface CatalogModule {
 /** Discovers `src/i18n/catalogs/*.meta.ts` locale metadata at build time (Node fs, no Vite). */
 export async function discoverLocalesInNode(): Promise<readonly LocaleMeta[]> {
   const dir = fileURLToPath(new URL("./catalogs", import.meta.url));
+  const seen = new Set<string>();
   const locales: LocaleMeta[] = [];
   if (fs.existsSync(dir)) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith(".meta.ts")) continue;
+      const fileCode = entry.name.slice(0, -".meta.ts".length);
       const mod = (await import(
         pathToFileURL(path.join(dir, entry.name)).href
       )) as LocaleMetaModule;
-      if (mod.meta) locales.push(mod.meta);
+      if (mod.meta) {
+        const meta = validateLocaleMeta(mod.meta, fileCode);
+        if (seen.has(meta.code)) {
+          throw new Error(`Duplicate locale metadata for "${meta.code}"`);
+        }
+        seen.add(meta.code);
+        locales.push(meta);
+      }
     }
   }
-  return locales.sort(
-    (a, b) => a.order - b.order || (a.code < b.code ? -1 : a.code > b.code ? 1 : 0),
-  );
+  return sortLocaleMetas(locales);
 }
 
 /** Loads one locale catalog module for build-time artifact generation. */

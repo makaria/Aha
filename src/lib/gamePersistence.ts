@@ -24,8 +24,8 @@ export interface LoadedHistory<THistory> {
 
 export interface PersistenceAdapter<TConfig, THistory, TState> {
   isAvailable: () => Promise<boolean>;
-  loadConfig: () => Promise<TConfig>;
-  saveConfig: (config: TConfig) => Promise<void>;
+  getConfig: () => TConfig;
+  saveConfig: (config: TConfig) => void;
   loadActiveSession: () => Promise<unknown | null>;
   saveActiveSession: (snapshot: unknown | null) => Promise<void>;
   loadHistory: (limit?: number) => Promise<LoadedHistory<THistory>>;
@@ -99,10 +99,10 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
 
   return {
     isAvailable: isIdbAvailable,
-    async loadConfig(): Promise<TConfig> {
+    getConfig(): TConfig {
       return configStore.getSnapshot();
     },
-    async saveConfig(config: TConfig): Promise<void> {
+    saveConfig(config: TConfig): void {
       configStore.set(config);
     },
     async loadActiveSession(): Promise<unknown | null> {
@@ -149,52 +149,104 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
   };
 }
 
+export interface InMemoryPersistenceInitial {
+  rawConfig?: unknown;
+  rawHistory?: Array<{ id: number; playedAt: number; data: unknown }>;
+  activeSession?: unknown | null;
+  available?: boolean;
+}
+
 /**
  * In-memory PersistenceAdapter. The second implementation behind the persistence seam, so
- * hydration/stats tests run without a browser and the seam is a real abstraction, not a singleton.
+ * hydration/stats/corrupt-restore tests run without a browser and the seam is a real abstraction.
  */
 export function createInMemoryPersistence<TConfig extends object, TPayload extends object, TState>(
   spec: GamePersistenceSpec<TConfig, TPayload, TState>,
+  initial?: InMemoryPersistenceInitial,
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
-  const { defaultConfig, maxHistory = 100, toHistoryPayload } = spec;
-  let config = defaultConfig;
-  let activeSession: unknown | null = null;
-  let history: Array<TPayload & { id: number; playedAt: number }> = [];
-  let nextId = 1;
+  const {
+    defaultConfig,
+    maxHistory = DEFAULT_HISTORY_LIMIT,
+    parseConfig,
+    parseHistoryPayload,
+    toHistoryPayload,
+  } = spec;
+  const available = initial?.available ?? true;
+  let configLoaded = false;
+  let config: TConfig = defaultConfig;
+  let activeSession: unknown | null = initial?.activeSession ?? null;
+  let rawHistory: Array<{ id: number; playedAt: number; data: unknown }> = initial?.rawHistory
+    ? [...initial.rawHistory]
+    : [];
+  let nextId = rawHistory.reduce((max, row) => Math.max(max, row.id), 0) + 1;
+
+  function ensureConfigLoaded(): void {
+    if (configLoaded) return;
+    configLoaded = true;
+    if (initial && "rawConfig" in initial && initial.rawConfig !== undefined) {
+      try {
+        config = parseConfig ? parseConfig(initial.rawConfig) : (initial.rawConfig as TConfig);
+      } catch (error) {
+        toParseError(error);
+        reportRestoreIssue("config");
+        config = defaultConfig;
+      }
+    }
+  }
 
   return {
     async isAvailable(): Promise<boolean> {
-      return true;
+      return available;
     },
-    async loadConfig(): Promise<TConfig> {
+    getConfig(): TConfig {
+      ensureConfigLoaded();
       return config;
     },
-    async saveConfig(next: TConfig): Promise<void> {
+    saveConfig(next: TConfig): void {
+      configLoaded = true;
       config = next;
     },
     async loadActiveSession(): Promise<unknown | null> {
-      return activeSession;
+      return available ? activeSession : null;
     },
     async saveActiveSession(snapshot: unknown | null): Promise<void> {
+      if (!available) return;
       activeSession = snapshot;
     },
     async loadHistory(
       limit = DEFAULT_HISTORY_LIMIT,
     ): Promise<LoadedHistory<TPayload & { id: number; playedAt: number }>> {
-      return { entries: history.slice(0, limit), unreadable: [] };
+      if (!available) return { entries: [], unreadable: [] };
+      const entries: Array<TPayload & { id: number; playedAt: number }> = [];
+      const unreadable: UnreadableHistoryEntry[] = [];
+      for (const row of rawHistory.slice(0, limit)) {
+        try {
+          const payload = parseHistoryPayload
+            ? parseHistoryPayload(row.data)
+            : (row.data as TPayload);
+          entries.push({ id: row.id, playedAt: row.playedAt, ...payload });
+        } catch (error) {
+          toParseError(error);
+          reportRestoreIssue("history");
+          unreadable.push({ id: row.id, playedAt: row.playedAt, unreadable: true });
+        }
+      }
+      return { entries, unreadable };
     },
     async recordGame(state: TState): Promise<(TPayload & { id: number; playedAt: number }) | null> {
+      if (!available) return null;
       const payload = toHistoryPayload(state);
       if (!payload) return null;
-      const entry = { id: nextId++, playedAt: Date.now(), ...payload };
-      history = [entry, ...history].slice(0, maxHistory);
-      return entry;
+      const id = nextId++;
+      const playedAt = Date.now();
+      rawHistory = [{ id, playedAt, data: payload }, ...rawHistory].slice(0, maxHistory);
+      return { id, playedAt, ...payload };
     },
     async deleteHistoryEntry(id: number): Promise<void> {
-      history = history.filter((entry) => entry.id !== id);
+      rawHistory = rawHistory.filter((entry) => entry.id !== id);
     },
     async clearHistory(): Promise<void> {
-      history = [];
+      rawHistory = [];
     },
   };
 }

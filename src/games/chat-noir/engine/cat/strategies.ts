@@ -1,4 +1,4 @@
-import { fromIndex, getNeighborIndices, toIndex } from "../hex";
+import { getNeighborIndices, toIndex } from "../hex";
 import type { Difficulty, EscapeField, HexCoord } from "../types";
 import { chooseApexCatMove } from "./apex/index";
 import { computeEscapeField } from "./bfs";
@@ -37,27 +37,9 @@ export interface CatMoveResult {
   readonly trace?: DeepSearchTrace;
 }
 
-export interface MinimaxMoveReport {
-  worstCounterBlockIdx?: number;
-  postBlockDist: number;
-  worstCaseScore: number;
-}
-
 export interface CatMoveEvaluation {
   chosenMove: number | null;
   field: EscapeField;
-  minimaxReports?: Map<number, MinimaxMoveReport>;
-}
-
-export interface StrategyContext {
-  rows: number;
-  cols: number;
-  blocked: Uint8Array;
-  field: EscapeField;
-  neighbors: number[];
-  seed: number;
-  step: number;
-  prevCatIdx?: number;
 }
 
 type AiStrategyCopyKey =
@@ -80,7 +62,6 @@ export interface CatStrategy {
   algorithmNameKey: AiStrategyCopyKey;
   summaryKey: AiStrategyCopyKey;
   howItWorksKey: AiStrategyCopyKey;
-  chooseMove: (ctx: StrategyContext) => number;
 }
 
 function deterministicHash(seed: number, turn: number, cell: number): number {
@@ -282,11 +263,10 @@ function runHardMoveSearch(
   cat: number,
   ws: FieldWorkspace,
   getMinCutCells: ((cat: number, blocked: Uint8Array) => number[]) | undefined,
-  collectReports: boolean,
   prevCat?: number,
-): { result: CatMoveResult; reports?: Map<number, MinimaxMoveReport> } {
+): CatMoveResult {
   const open = getOpenNeighbors(topo, blocked, cat);
-  if (open.length === 0) return { result: { move: -1, mode: "trapped" } };
+  if (open.length === 0) return { move: -1, mode: "trapped" };
 
   const baseF1 = compute1CutField(topo, blocked, ws);
   const baseF2 = compute2CutField(topo, blocked, ws);
@@ -294,19 +274,18 @@ function runHardMoveSearch(
 
   for (let i = 0; i < open.length; i++) {
     if (topo.isBorder[open[i]] === 1) {
-      return { result: { move: open[i], mode: "immediate_win" } };
+      return { move: open[i], mode: "immediate_win" };
     }
   }
   for (let i = 0; i < open.length; i++) {
     if (baseF2.v2[open[i]] === 1) {
-      return { result: { move: open[i], mode: "fork_win" } };
+      return { move: open[i], mode: "fork_win" };
     }
   }
 
   const maxDepth = topo.size > 900 ? 2 : 3;
   const maxReplies = topo.size > 900 ? 6 : 8;
   const replyWs = createFieldWorkspace(topo.size);
-  const reports = collectReports ? new Map<number, MinimaxMoveReport>() : undefined;
 
   let bestMove = open[0];
   let bestWorstCase = -Infinity;
@@ -334,12 +313,10 @@ function runHardMoveSearch(
     );
 
     if (replies.length === 0) {
-      return { result: { move: m, mode: "immediate_win" }, reports };
+      return { move: m, mode: "immediate_win" };
     }
 
     let worstForCat = Infinity;
-    let worstCounterBlockIdx: number | undefined;
-    let postBlockDist = baseF1.dist[m];
 
     for (let r = 0; r < replies.length; r++) {
       const blockCell = replies[r];
@@ -347,35 +324,22 @@ function runHardMoveSearch(
 
       const rf1 = compute1CutField(topo, blocked, replyWs);
       let val: number;
-      let distAfter: number;
       if (rf1.dist[m] === INF) {
         val = -1e9;
-        distAfter = Number.POSITIVE_INFINITY;
       } else {
         const rf2 = compute2CutField(topo, blocked, replyWs);
         val = evaluateCatState(topo, blocked, m, rf1, rf2, replyWs);
-        distAfter = rf1.dist[m];
       }
 
       blocked[blockCell] = 0;
 
       if (val < worstForCat) {
         worstForCat = val;
-        worstCounterBlockIdx = blockCell;
-        postBlockDist = distAfter;
-        if (!collectReports && worstForCat - backtrackPenalty <= bestWorstCase) break;
+        if (worstForCat - backtrackPenalty <= bestWorstCase) break;
       }
     }
 
     const adjustedWorst = worstForCat - backtrackPenalty;
-
-    if (reports) {
-      reports.set(m, {
-        worstCounterBlockIdx,
-        postBlockDist,
-        worstCaseScore: adjustedWorst,
-      });
-    }
 
     if (adjustedWorst > bestWorstCase) {
       bestWorstCase = adjustedWorst;
@@ -384,10 +348,10 @@ function runHardMoveSearch(
   }
 
   if (bestWorstCase <= -5e8) {
-    return { result: chooseSwindleMove(topo, blocked, cat, ws), reports };
+    return chooseSwindleMove(topo, blocked, cat, ws);
   }
 
-  return { result: { move: bestMove, mode: "normal" }, reports };
+  return { move: bestMove, mode: "normal" };
 }
 
 /** Two-ply minimax cat: used by the Hard board generator as a fast pre-screen. */
@@ -399,7 +363,7 @@ export function chooseMinimaxMove(
   getMinCutCells?: (cat: number, blocked: Uint8Array) => number[],
   prevCat?: number,
 ): CatMoveResult {
-  return runHardMoveSearch(topo, blocked, cat, ws, getMinCutCells, false, prevCat).result;
+  return runHardMoveSearch(topo, blocked, cat, ws, getMinCutCells, prevCat);
 }
 
 /** Node budgets for the synchronous in-game Apex Cat (Hard tier). */
@@ -436,7 +400,7 @@ export function chooseCatMoveOnTopology(
 
 /**
  * Single deep evaluator used by both gameplay (`chooseCatMove`) and Cat's Mind (`traceCatThought`),
- * ensuring the chosen move and Hard-mode simulated counter-blocks are computed by one code path.
+ * ensuring the chosen move and analysis are computed by one code path.
  */
 export function evaluateCatMove(
   cat: HexCoord,
@@ -447,7 +411,7 @@ export function evaluateCatMove(
   seed = 0,
   step = 0,
   precomputedField?: EscapeField,
-  options?: { collectTrace?: boolean; prevCatIdx?: number },
+  options?: { prevCatIdx?: number },
 ): CatMoveEvaluation {
   const field = precomputedField ?? computeEscapeField(rows, cols, blocked);
   const catIndex = toIndex(cat.x, cat.y, cols);
@@ -475,36 +439,6 @@ export function evaluateCatMove(
   };
 }
 
-function makeStrategyChoose(difficulty: Difficulty): (ctx: StrategyContext) => number {
-  return (ctx) => {
-    const topo = buildBoardTopology(ctx.rows, ctx.cols);
-    const catIdx = toIndex(ctx.field.cols > 0 ? 0 : 0, 0, ctx.cols);
-    void catIdx;
-    // Derive cat position from the common neighbor of `ctx.neighbors`.
-    const firstNb = ctx.neighbors[0];
-    const adjCounts = new Map<number, number>();
-    let bestCat = firstNb;
-    let bestCount = 0;
-    for (const n of ctx.neighbors) {
-      for (const cand of getNeighborIndices(n, ctx.rows, ctx.cols)) {
-        const c = (adjCounts.get(cand) ?? 0) + 1;
-        adjCounts.set(cand, c);
-        if (c > bestCount && !ctx.blocked[cand]) {
-          bestCount = c;
-          bestCat = cand;
-        }
-      }
-    }
-    const coord = fromIndex(bestCat, ctx.cols);
-    const res = chooseCatMoveOnTopology(topo, ctx.blocked, toIndex(coord.x, coord.y, ctx.cols), {
-      difficulty,
-      seed: ctx.seed,
-      turn: ctx.step,
-    });
-    return res.move >= 0 ? res.move : firstNb;
-  };
-}
-
 export const AI_STRATEGIES: Record<Difficulty, CatStrategy> = {
   easy: {
     id: "easy",
@@ -512,7 +446,6 @@ export const AI_STRATEGIES: Record<Difficulty, CatStrategy> = {
     algorithmNameKey: "game.chatNoir.ai.easy.algorithmName",
     summaryKey: "game.chatNoir.ai.easy.summary",
     howItWorksKey: "game.chatNoir.ai.easy.howItWorks",
-    chooseMove: makeStrategyChoose("easy"),
   },
   normal: {
     id: "normal",
@@ -520,7 +453,6 @@ export const AI_STRATEGIES: Record<Difficulty, CatStrategy> = {
     algorithmNameKey: "game.chatNoir.ai.normal.algorithmName",
     summaryKey: "game.chatNoir.ai.normal.summary",
     howItWorksKey: "game.chatNoir.ai.normal.howItWorks",
-    chooseMove: makeStrategyChoose("normal"),
   },
   hard: {
     id: "hard",
@@ -528,7 +460,6 @@ export const AI_STRATEGIES: Record<Difficulty, CatStrategy> = {
     algorithmNameKey: "game.chatNoir.ai.hard.algorithmName",
     summaryKey: "game.chatNoir.ai.hard.summary",
     howItWorksKey: "game.chatNoir.ai.hard.howItWorks",
-    chooseMove: makeStrategyChoose("hard"),
   },
 };
 

@@ -3,8 +3,9 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite-plus";
 import { viteSingleFile } from "vite-plugin-singlefile";
+import { escapeHtml } from "./src/config/buildUtils.node";
 import { offlineHtmlPathFor } from "./src/i18n/artifactPaths.ts";
-import { getGameCopy } from "./src/i18n/gameCopyCore.ts";
+import { getGameCopy } from "./src/i18n/gameCopy.ts";
 import { discoverLocalesInNode, loadLocaleCatalogInNode } from "./src/i18n/locales.node.ts";
 import { createTranslator } from "./src/i18n/translate.ts";
 import { discoverGamesInNode } from "./src/config/games.node";
@@ -36,14 +37,6 @@ const offlineDescription = translate.t("offline.html.description", {
 const virtualHtmlPath = fileURLToPath(
   new URL(`./${offlineHtmlPathFor(gameMeta, localeMeta.code)}`, import.meta.url),
 );
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 function buildOfflineHtml(game: GameMeta, locale: LocaleMeta): string {
   const dirAttr = locale.dir === "rtl" ? ' dir="rtl"' : "";
