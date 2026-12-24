@@ -111,8 +111,6 @@ export function SheetDialog({
         <div
           key={open ? "open" : "closed"}
           data-sheet-scroll=""
-          role="region"
-          aria-labelledby={titleId}
           tabIndex={0}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-6 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand sm:pb-5"
         >

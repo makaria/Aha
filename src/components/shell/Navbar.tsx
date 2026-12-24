@@ -90,6 +90,8 @@ function LockedNavbar({ game }: { game: GameMeta }) {
           <img
             src={`${import.meta.env.BASE_URL}${versionedPublicAsset(game.iconPath)}`}
             alt=""
+            width={20}
+            height={20}
             className="h-5 w-5 shrink-0 rounded-md"
           />
           <span className="truncate text-sm font-bold tracking-tight text-ink sm:text-base">

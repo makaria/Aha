@@ -58,7 +58,6 @@ export function LanguageSwitcher() {
         aria-expanded={open}
         aria-controls={popoverId}
         aria-label={t("app.language")}
-        title={t("app.language")}
         className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface px-2 py-1.5 text-xs font-semibold text-ink-secondary transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         <LanguageIcon />
@@ -67,7 +66,7 @@ export function LanguageSwitcher() {
         id={popoverId}
         ref={popoverRef}
         popover="auto"
-        role="menu"
+        role="group"
         aria-label={t("app.language")}
         className="aha-popover w-40"
       >
@@ -77,8 +76,7 @@ export function LanguageSwitcher() {
             <button
               key={meta.code}
               type="button"
-              role="menuitemradio"
-              aria-checked={active}
+              aria-pressed={active}
               onClick={() => {
                 closePopover();
                 if (!active) void setLocale(meta.code);
@@ -89,7 +87,7 @@ export function LanguageSwitcher() {
                   : "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-ink-secondary hover:bg-subtle hover:text-ink"
               }
             >
-              <span>{meta.name}</span>
+              <span lang={meta.code}>{meta.name}</span>
               {active && (
                 <svg
                   aria-hidden="true"
