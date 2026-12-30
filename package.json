@@ -34,7 +34,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite-plugin-singlefile": "^2.3.4",
-    "vite-plus": "^1.11.0"
+    "vite-plus": "^1.12.0"
   },
   "packageManager": "pnpm@12.30.0+sha512.a77d874c2d3622d4e852421af867fa7ef109383c24bf9616310218e8937d62c520d6aa1c20bd74c5b102d90fb0d0e5d3aefabab765aa5ec95376aee5cba0216c"
 }
