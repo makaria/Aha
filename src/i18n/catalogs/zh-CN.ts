@@ -305,8 +305,6 @@ export const zhCN = {
   "game.chatNoir.action.ready": "{{walls}} 面墙 · 距边 {{dist}}",
   "game.chatNoir.action.catOnBorder": "请将黑猫移离边缘",
   "game.chatNoir.action.catTrapped": "黑猫已经被围住了",
-  "game.chatNoir.action.autoTrap": "自动围猫",
-  "game.chatNoir.action.autoTrapTitle": "逐步演示算法如何尝试围住黑猫",
   "game.chatNoir.action.stopAutoTrap": "停止",
   "game.chatNoir.action.stopAutoTrapTitle": "停止自动围猫演示",
 
@@ -438,6 +436,12 @@ export const zhCN = {
   "game.chatNoir.settings.generationAnimation.label": "墙雨动画",
   "game.chatNoir.settings.generationAnimation.description":
     "生成较大或较难的棋盘时，观看墙块如代码雨般倾泻而下；关闭后只显示简洁的加载进度。",
+  "game.chatNoir.settings.autoTrap.label": "自动围猫",
+  "game.chatNoir.settings.autoTrap.description":
+    "失败时在结算横幅显示「自动围猫」按钮，观看算法如何围住黑猫。",
+  "game.chatNoir.settings.editMode.label": "编辑模式",
+  "game.chatNoir.settings.editMode.description":
+    "显示编辑、保存和自定义棋盘按钮，方便自制与分享棋盘。",
 
   "game.chatNoir.board.algoTag.easy": "直奔",
   "game.chatNoir.board.algoTag.normal": "绕路",

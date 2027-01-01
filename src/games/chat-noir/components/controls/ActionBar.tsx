@@ -20,8 +20,8 @@ export interface ActionBarProps {
   suggestedSaveName: string;
   canHint: boolean;
   showHint?: boolean;
+  showEdit?: boolean;
   isAutoTrapping: boolean;
-  isGenerating?: boolean;
   onEnterEdit: () => void;
   onExitEdit: () => void;
   onSelectForgeTool: (tool: ForgeTool) => void;
@@ -30,14 +30,13 @@ export interface ActionBarProps {
   onSaveCustomBoard: (name: string) => boolean;
   onUndo: () => void;
   onHint: () => void;
-  onAutoTrap: () => void;
   onStopAutoTrap: () => void;
   onRetry: () => void;
   getShareText: (mode: ShareMode) => string;
 }
 
 /**
- * Compact move, edit, save, auto-trap, and share strip directly under the Chat Noir board.
+ * Compact move, edit, save, and share strip directly under the Chat Noir board.
  */
 export function ActionBar({
   mode,
@@ -52,8 +51,8 @@ export function ActionBar({
   suggestedSaveName,
   canHint,
   showHint = true,
+  showEdit = true,
   isAutoTrapping,
-  isGenerating = false,
   onEnterEdit,
   onExitEdit,
   onSelectForgeTool,
@@ -62,7 +61,6 @@ export function ActionBar({
   onSaveCustomBoard,
   onUndo,
   onHint,
-  onAutoTrap,
   onStopAutoTrap,
   onRetry,
   getShareText,
@@ -124,47 +122,50 @@ export function ActionBar({
 
   return (
     <GameActionBar
+      rightClassName={!isForge && !showEdit ? "hidden lg:flex" : undefined}
       left={
         <>
-          <div
-            role="group"
-            aria-label={t("game.chatNoir.action.modeGroupLabel")}
-            className="inline-flex rounded-lg bg-subtle p-0.5"
-          >
-            <button
-              type="button"
-              aria-pressed={!isForge}
-              onClick={() => {
-                if (isForge) {
-                  setSaveOpen(false);
-                  onExitEdit();
-                }
-              }}
-              className={cn(
-                "min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                !isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
-              )}
+          {(isForge || showEdit) && (
+            <div
+              role="group"
+              aria-label={t("game.chatNoir.action.modeGroupLabel")}
+              className="inline-flex rounded-lg bg-subtle p-0.5"
             >
-              {t("game.chatNoir.action.play")}
-            </button>
-            <button
-              type="button"
-              aria-pressed={isForge}
-              title={t("game.chatNoir.action.editTitle")}
-              onClick={() => {
-                if (!isForge) {
-                  setSaveOpen(false);
-                  onEnterEdit();
-                }
-              }}
-              className={cn(
-                "min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
-              )}
-            >
-              {t("game.chatNoir.action.edit")}
-            </button>
-          </div>
+              <button
+                type="button"
+                aria-pressed={!isForge}
+                onClick={() => {
+                  if (isForge) {
+                    setSaveOpen(false);
+                    onExitEdit();
+                  }
+                }}
+                className={cn(
+                  "min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                  !isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                {t("game.chatNoir.action.play")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={isForge}
+                title={t("game.chatNoir.action.editTitle")}
+                onClick={() => {
+                  if (!isForge) {
+                    setSaveOpen(false);
+                    onEnterEdit();
+                  }
+                }}
+                className={cn(
+                  "min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                  isForge ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                {t("game.chatNoir.action.edit")}
+              </button>
+            </div>
+          )}
 
           {!isForge && (
             <>
@@ -183,43 +184,31 @@ export function ActionBar({
                 {t("game.chatNoir.action.undo")}
               </Button>
               {showHint && (
-                <>
-                  <Button
-                    variant="secondary"
-                    className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                    onClick={onHint}
-                    disabled={!canHint || isAutoTrapping}
-                    title={
-                      canHint
-                        ? t("game.chatNoir.action.hintTitle")
-                        : t("game.chatNoir.action.hintDisabledTitle")
-                    }
-                    aria-keyshortcuts="H"
-                  >
-                    {t("game.chatNoir.action.hint")}
-                  </Button>
-                  {isAutoTrapping ? (
-                    <Button
-                      variant="primary"
-                      aria-pressed="true"
-                      className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                      onClick={onStopAutoTrap}
-                      title={t("game.chatNoir.action.stopAutoTrapTitle")}
-                    >
-                      {t("game.chatNoir.action.stopAutoTrap")}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="secondary"
-                      className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                      onClick={onAutoTrap}
-                      disabled={status === "win" || isGenerating}
-                      title={t("game.chatNoir.action.autoTrapTitle")}
-                    >
-                      {t("game.chatNoir.action.autoTrap")}
-                    </Button>
-                  )}
-                </>
+                <Button
+                  variant="secondary"
+                  className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                  onClick={onHint}
+                  disabled={!canHint || isAutoTrapping}
+                  title={
+                    canHint
+                      ? t("game.chatNoir.action.hintTitle")
+                      : t("game.chatNoir.action.hintDisabledTitle")
+                  }
+                  aria-keyshortcuts="H"
+                >
+                  {t("game.chatNoir.action.hint")}
+                </Button>
+              )}
+              {isAutoTrapping && (
+                <Button
+                  variant="primary"
+                  aria-pressed="true"
+                  className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                  onClick={onStopAutoTrap}
+                  title={t("game.chatNoir.action.stopAutoTrapTitle")}
+                >
+                  {t("game.chatNoir.action.stopAutoTrap")}
+                </Button>
               )}
               {totalMoves > 0 && (
                 <Button
@@ -326,15 +315,17 @@ export function ActionBar({
           </>
         ) : (
           <>
-            <Button
-              variant="secondary"
-              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-              disabled={isAutoTrapping}
-              onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-              title={t("game.chatNoir.action.saveTitle")}
-            >
-              {justSaved ? t("game.chatNoir.action.saved") : t("game.chatNoir.action.save")}
-            </Button>
+            {showEdit && (
+              <Button
+                variant="secondary"
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                disabled={isAutoTrapping}
+                onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
+                title={t("game.chatNoir.action.saveTitle")}
+              >
+                {justSaved ? t("game.chatNoir.action.saved") : t("game.chatNoir.action.save")}
+              </Button>
+            )}
             <div className="hidden lg:flex">
               <ShareMenu getShareText={getShareText} />
             </div>

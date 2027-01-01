@@ -38,6 +38,8 @@ export interface GamePersistenceSpec<TConfig extends object, TPayload extends ob
   gameId: string;
   configKey: string;
   defaultConfig: TConfig;
+  /** Optional lazy default factory (e.g. device-aware defaults) used when storage is absent or unreadable. */
+  getDefaultConfig?: () => TConfig;
   maxHistory?: number;
   /** Strict parser for stored config JSON. Throwing falls back to defaults without touching storage. */
   parseConfig?: (raw: unknown) => TConfig;
@@ -84,6 +86,7 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
     gameId,
     configKey,
     defaultConfig,
+    getDefaultConfig,
     maxHistory = 100,
     parseConfig,
     parseHistoryPayload,
@@ -93,6 +96,7 @@ export function createGamePersistence<TConfig extends object, TPayload extends o
   const configStore = createLocalStore<TConfig>({
     key: configKey,
     defaultValue: defaultConfig,
+    getDefaultValue: getDefaultConfig,
     parse: parseConfig ?? ((raw: unknown) => raw as TConfig),
     onParseError: () => reportRestoreIssue("config"),
   });
@@ -166,11 +170,13 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
 ): PersistenceAdapter<TConfig, TPayload & { id: number; playedAt: number }, TState> {
   const {
     defaultConfig,
+    getDefaultConfig,
     maxHistory = DEFAULT_HISTORY_LIMIT,
     parseConfig,
     parseHistoryPayload,
     toHistoryPayload,
   } = spec;
+  const resolveDefaultConfig = () => (getDefaultConfig ? getDefaultConfig() : defaultConfig);
   const available = initial?.available ?? true;
   let configLoaded = false;
   let config: TConfig = defaultConfig;
@@ -189,8 +195,10 @@ export function createInMemoryPersistence<TConfig extends object, TPayload exten
       } catch (error) {
         toParseError(error);
         reportRestoreIssue("config");
-        config = defaultConfig;
+        config = resolveDefaultConfig();
       }
+    } else {
+      config = resolveDefaultConfig();
     }
   }
 

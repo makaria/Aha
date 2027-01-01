@@ -134,6 +134,8 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
 
   const { state, boardState, config, catDist } = session;
   const isForge = state.mode === "forge";
+  const showEditControls = config.showEditMode || isForge;
+  const effectiveShowHint = config.showActionBar && config.showHintButton;
 
   useGameShortcuts(
     {
@@ -211,7 +213,10 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
   return (
     <GamePageFrame
       dataGame="chat-noir"
-      uiPrefs={{ ...config, showActionBar: config.showActionBar || isForge }}
+      uiPrefs={{
+        ...config,
+        showActionBar: config.showActionBar || isForge || session.isAutoTrapping,
+      }}
       seedLabel={
         state.seed > 0
           ? `#${state.seed}${session.isDaily ? t("game.chatNoir.status.dailySuffix") : ""}`
@@ -256,7 +261,7 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
             </span>
           </>
         ),
-        extraActions: (
+        extraActions: showEditControls ? (
           <ChatNoirBoardsButton
             savedBoards={session.savedCustomBoards}
             storageAvailable={session.storageAvailable}
@@ -265,7 +270,7 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
             onDeleteSaved={session.deleteSavedCustomBoard}
             onStartFreshForge={session.startFreshForge}
           />
-        ),
+        ) : undefined,
       }}
       guide={{
         title: t("game.chatNoir.guide.title"),
@@ -283,7 +288,7 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
           dagCells={session.dagCells}
           thoughtTrace={useCanvas ? null : session.thoughtTrace}
           mindPhase={mindPhase}
-          hintCellIdx={config.showHintButton && !isForge ? session.hintCellIdx : null}
+          hintCellIdx={effectiveShowHint && !isForge ? session.hintCellIdx : null}
           onCellClick={session.playCell}
           focusRequest={focusRequest}
           isGenerating={session.isGenerating}
@@ -315,7 +320,7 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
           : t("game.chatNoir.announce.bannerLose", { moves: state.cursor }),
         getSharePayload: getShareSummary,
         extraActions:
-          !isWin && !session.autoTrapFailedFromStart
+          config.showAutoTrap && !isWin && !session.autoTrapFailedFromStart
             ? [{ label: t("game.chatNoir.banner.autoTrap"), onClick: session.startAutoTrap }]
             : undefined,
         secondaryAction:
@@ -340,9 +345,9 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
           forgeTool={session.forgeTool}
           suggestedSaveName={session.suggestedSaveName}
           canHint={state.status === "playing"}
-          showHint={config.showHintButton}
+          showHint={effectiveShowHint}
+          showEdit={showEditControls}
           isAutoTrapping={session.isAutoTrapping}
-          isGenerating={session.isGenerating}
           onEnterEdit={session.enterForge}
           onExitEdit={session.exitForgeToPlay}
           onSelectForgeTool={session.setForgeTool}
@@ -351,7 +356,6 @@ export function ChatNoirView({ urlAdapter, standalone = false }: ChatNoirViewPro
           onSaveCustomBoard={session.saveCurrentCustomBoard}
           onUndo={session.undo}
           onHint={session.requestHint}
-          onAutoTrap={session.startAutoTrap}
           onStopAutoTrap={() => session.stopAutoTrap(true)}
           onRetry={() => session.startNewGame({ seed: state.seed })}
           getShareText={getShareText}

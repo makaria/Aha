@@ -21,7 +21,7 @@ On `<Link>`, split idle/active styles via `inactiveProps` / `activeProps` (no id
 
 ## Native Primitives & Overlays
 
-- Prefer `<dialog closedby="any">` (with Safari backdrop-click fallback, `overscroll-behavior: contain`, focusable labelled scroll body), `popover="auto"` / `popover="manual"`, and `useSyncExternalStore` for `matchMedia` / shared stores.
+- Prefer `<dialog closedby="any">` (with Safari backdrop-click fallback, `overscroll-behavior: contain`, focusable labelled scroll body), `popover="auto"` / `popover="manual"`, and `useSyncExternalStore` for `matchMedia` / shared stores. `SheetDialog` supports `fixedHeight` (locks height across tab switches) and `flushTop` (omits top padding on `[data-sheet-scroll]` so `sticky top-0` headers sit flush with zero overlap); avoid nested scroll containers inside `SheetDialog` bodies.
 - Mount `[popover]` controls (e.g. `OfflineMenu`) once — never duplicate desktop/mobile instances — and guard `showPopover()` with `el.isConnected`.
 - Gate global shortcuts (`useGameShortcuts`) only on `dialog:modal` and light-dismiss popovers (`[popover="auto"]`, `[popover=""]`), never `popover="manual"` toasts.
 - `src/styles/overlays.css` styles `<dialog closedby="any">`, `.aha-popover` (CSS Anchor Positioning), `.aha-update-toast` (`popover="manual"`). `src/styles/a11y.css` holds skip links, sr-only helpers, reduced-motion, and focus-visible defaults.

@@ -22,7 +22,7 @@ Order of operations for adding or upgrading a game in `src/games/<slug>/`. Full 
 Reuse shared modules before writing game-local code: [references/shared-modules.md](references/shared-modules.md).
 Pre-code UX/a11y checklist: [references/ux-checklist.md](references/ux-checklist.md).
 
-Create `src/games/<slug>/` (exported types in dedicated `*.types.ts` / `types.ts`; details in [references/module-layout.md](references/module-layout.md)):
+Create `src/games/<slug>/` (colocate exported component props in each component file; keep shared engine/domain types in `types.ts` / `*.types.ts`; details in [references/module-layout.md](references/module-layout.md)):
 
 - `engine/` — pure TS state/AI, `daily.ts`, `controller.ts` / `inputIntent.ts`, `a11y.ts`, serialization, storage, sound, tests in `engine/tests/`. Split big engines into `engine/{state,board,cat,solver}/` with their own README.
 - `hooks/use<Game>Session.ts` — wraps `useGameSession` (lenient + strict search parsers, `UrlSyncAdapter`, `PersistenceAdapter`); side effects stay outside `setState` updaters.
@@ -30,7 +30,7 @@ Create `src/games/<slug>/` (exported types in dedicated `*.types.ts` / `types.ts
 - `search.ts` — lenient `parse<Game>SearchParams` (live URLs) + strict `parse<Game>Search` (restored snapshots).
 - `game.config.ts` — `gameConfig: GameMeta` (imports `../../config/games.types` without `@/`).
 - `README.md` — modes, module map, snapshot params, fragile invariants, verification entry points.
-- i18n — add `game.<camelSlug>.*` keys to every catalog (`en` values equal `game.config.ts` metadata) and map the slug in `GAME_COPY_KEYS` (`src/i18n/gameCopyCore.ts`).
+- i18n — add `game.<camelSlug>.*` keys to every catalog (`en` values equal `game.config.ts` metadata); `getGameCopy` (`src/i18n/gameCopy.ts`) derives `game.<camelSlug>.meta.*` dynamically from `game.slug`.
 - `<Game>View.tsx` (router-free, renders `GamePageFrame`), `<Game>.tsx` (router wrapper via `useRouteUrlAdapter`), `offline-main.tsx` (pins build locale, wraps `View` in `OfflineGameShell`).
 - `assets/`, `<slug>.css` + `styles/` (theme tokens scoped to `[data-game="<slug>"]`).
 

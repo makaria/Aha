@@ -519,6 +519,20 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.goto("Chat-Noir?r=9&d=n&s=123");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(81);
 
+    // Edit Mode controls are hidden by default until enabled in Settings
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open saved custom boards" })).toHaveCount(0);
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page.getByRole("switch", { name: /Edit Mode/ }).click();
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+
     // Switch to Edit mode
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("button", { name: "Play Board" })).toBeVisible();
@@ -617,7 +631,7 @@ test.describe("Chat Noir E2E smoke", () => {
     expect(errors).toEqual([]);
   });
 
-  test("gates Auto-Trap behind Hint setting, animates to win, and excludes from history", async ({
+  test("gates Auto-Trap behind Game Over Banner setting, animates to win, and excludes from history", async ({
     page,
   }) => {
     const errors = trackRuntimeErrors(page);
@@ -625,17 +639,59 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.goto("Chat-Noir?r=7&d=e&s=1");
     await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
 
-    // Hidden by default when Hint Button setting is off
-    await expect(page.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
-
-    // Enable Hint Button in Settings
+    // Auto-Trap is never shown in ActionBar (even when Hint Button is enabled)
     await page
       .locator('[data-game-slot="top-bar"]')
       .getByRole("button", { name: "Settings" })
       .click();
-    await page.getByRole("switch", { name: /Hint Button/ }).click();
+    const sidebar = page.locator("aside");
+    await sidebar.getByRole("switch", { name: /Hint Button/ }).click();
+    await expect(page.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
 
-    const autoTrapBtn = page.getByRole("button", { name: "Auto-Trap" });
+    // Hint Button switch hides when Action Bar is off; Auto-Trap hides when Game Over Banner is off
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toHaveCount(0);
+    await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toBeVisible();
+
+    await sidebar.getByRole("switch", { name: /Game Over Banner/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toHaveCount(0);
+    await sidebar.getByRole("switch", { name: /Game Over Banner/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toBeVisible();
+
+    // Close Settings and intentionally lose by clicking open hexes away from the cat
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+
+    const banner = page.locator("[data-game-over-banner]");
+    for (let i = 0; i < 12; i++) {
+      if (await banner.isVisible()) break;
+      const openCell = page.locator('svg [role="gridcell"][aria-label*=", open,"]').last();
+      await openCell.click();
+    }
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
+
+    // History records the loss (1)
+    const historyBtn = page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: /^History/ });
+    await expect(historyBtn).toContainText("(1)");
+
+    // Enable Auto-Trap in Settings → button appears on the Lose banner
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await sidebar.getByRole("switch", { name: /Auto-Trap/ }).click();
+
+    const autoTrapBtn = banner.getByRole("button", { name: "Auto-Trap" });
     await expect(autoTrapBtn).toBeVisible();
     await autoTrapBtn.click();
 
@@ -643,10 +699,8 @@ test.describe("Chat Noir E2E smoke", () => {
       timeout: 15000,
     });
 
-    // History stays at 0 because Auto-Trap games are excluded from stats
-    await expect(
-      page.locator('[data-game-slot="top-bar"]').getByRole("button", { name: /^History/ }),
-    ).not.toContainText("(1)");
+    // History stays at 1 because Auto-Trap games are excluded from stats
+    await expect(historyBtn).toContainText("(1)");
 
     expect(errors).toEqual([]);
   });

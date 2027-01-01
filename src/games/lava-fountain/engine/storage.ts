@@ -1,5 +1,5 @@
 import { createGamePersistence, type PersistenceAdapter } from "@/lib/gamePersistence";
-import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
+import { DEFAULT_GAME_UI_PREFS, getDefaultGameUiPrefs } from "@/lib/gameUiPrefs";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
 import {
   ParseError,
@@ -39,6 +39,13 @@ export const DEFAULT_LAVA_FOUNTAIN_PREFS: LavaFountainPreferences = {
   ...DEFAULT_GAME_UI_PREFS,
 };
 
+export function getDefaultLavaFountainPrefs(): LavaFountainPreferences {
+  return {
+    ...DEFAULT_LAVA_FOUNTAIN_PREFS,
+    ...getDefaultGameUiPrefs(),
+  };
+}
+
 export interface LavaFountainHistoryPayload {
   mode: GameMode;
   preset: GridPreset;
@@ -77,7 +84,7 @@ const GAME_MODES = ["random", "daily", "campaign", "forge"] as const;
 /** Strict parser for persisted Lava Fountain preferences. Missing fields use defaults; bad values throw. */
 export function parseLavaFountainPreferences(raw: unknown): LavaFountainPreferences {
   const source = parseRecord(raw, "config");
-  const defaults = DEFAULT_LAVA_FOUNTAIN_PREFS;
+  const defaults = getDefaultLavaFountainPrefs();
   return {
     preset: parseWithDefault(
       source.preset,
@@ -190,6 +197,7 @@ export const lavaFountainPersistence: LavaFountainPersistence = createGamePersis
   gameId: "lava-fountain",
   configKey: "lava-fountain:config",
   defaultConfig: DEFAULT_LAVA_FOUNTAIN_PREFS,
+  getDefaultConfig: getDefaultLavaFountainPrefs,
   maxHistory: 100,
   parseConfig: parseLavaFountainPreferences,
   parseHistoryPayload: parseLavaFountainHistoryPayload,

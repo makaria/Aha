@@ -1,6 +1,6 @@
 # Game Module Layout Details
 
-Organize `src/games/<slug>/` cleanly; exported types/interfaces go in dedicated `*.types.ts` / `types.ts` files.
+Organize `src/games/<slug>/` cleanly; colocate exported component props in each component file and keep shared engine/domain types in `types.ts` / `*.types.ts`.
 
 ## `engine/`
 
@@ -14,7 +14,7 @@ Session hook (`use<Game>Session.ts`) built on `useGameSession` (pure URL codec, 
 
 ## `components/`
 
-Group into `board/`, `controls/`, `panels/`, and `dialogs/` (Chat Noir adds `cat/` for sprites/animations and `board/boardGeometry.ts` for the shared SVG/Canvas cell-center context). Keep exported component props in a sibling `*.types.ts`.
+Group into `board/`, `controls/`, `panels/`, and `dialogs/` (Chat Noir adds `cat/` for sprites/animations and `board/boardGeometry.ts` for the shared SVG/Canvas cell-center context). Colocate exported component props in each component file.
 
 ## `assets/`, styles
 
@@ -37,7 +37,7 @@ Exports `gameConfig: GameMeta` imported from `../../config/games.types` (no `@/`
 
 ## i18n
 
-Put all user-facing copy in `src/i18n/catalogs/en.ts` (mirror keys/placeholders in `zh-CN`/`zh-TW`), render via `useT()` / `useMessage()`, return `Message` / `Translate` from pure engine code, and map the new slug's metadata keys in `GAME_COPY_KEYS` (`src/i18n/gameCopyCore.ts`).
+Put all user-facing copy in `src/i18n/catalogs/en.ts` (mirror keys/placeholders in `zh-CN`/`zh-TW`), render via `useT()` / `useMessage()`, and return `Message` / `Translate` from pure engine code; `getGameCopy` (`src/i18n/gameCopy.ts`) derives `game.<camelSlug>.meta.*` dynamically from `game.slug`.
 
 ## `<Game>View.tsx`
 

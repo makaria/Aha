@@ -263,7 +263,29 @@ export function SettingsPanel({
         )}
       </div>
 
-      <GameUiSettingsSection prefs={config} onUpdatePrefs={onUpdateConfig} />
+      <GameUiSettingsSection
+        prefs={config}
+        onUpdatePrefs={onUpdateConfig}
+        gameOverChildren={
+          <GameSettingSwitch
+            label={t("game.chatNoir.settings.autoTrap.label")}
+            description={t("game.chatNoir.settings.autoTrap.description")}
+            checked={config.showAutoTrap}
+            onChange={(next) => onUpdateConfig({ showAutoTrap: next })}
+          />
+        }
+      >
+        <GameSettingSwitch
+          label={t("game.chatNoir.settings.editMode.label")}
+          description={t("game.chatNoir.settings.editMode.description")}
+          checked={config.showEditMode}
+          onChange={(next) =>
+            onUpdateConfig(
+              next ? { showEditMode: true, showActionBar: true } : { showEditMode: false },
+            )
+          }
+        />
+      </GameUiSettingsSection>
     </div>
   );
 }

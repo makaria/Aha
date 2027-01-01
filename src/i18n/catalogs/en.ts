@@ -316,8 +316,6 @@ export const en = {
   "game.chatNoir.action.ready": "{{walls}} walls · d={{dist}}",
   "game.chatNoir.action.catOnBorder": "Move Neko off the border",
   "game.chatNoir.action.catTrapped": "Neko is already trapped",
-  "game.chatNoir.action.autoTrap": "Auto-Trap",
-  "game.chatNoir.action.autoTrapTitle": "Watch the algorithm try to trap Neko step by step",
   "game.chatNoir.action.stopAutoTrap": "Stop",
   "game.chatNoir.action.stopAutoTrapTitle": "Stop Auto-Trap playback",
 
@@ -455,6 +453,12 @@ export const en = {
   "game.chatNoir.settings.generationAnimation.label": "Raining Walls",
   "game.chatNoir.settings.generationAnimation.description":
     "Watch walls rain down the board while larger or harder boards are being set up. Turn off to show a simple loading bar instead.",
+  "game.chatNoir.settings.autoTrap.label": "Auto-Trap",
+  "game.chatNoir.settings.autoTrap.description":
+    "Show an Auto-Trap button on the loss banner to watch the solver trap Neko.",
+  "game.chatNoir.settings.editMode.label": "Edit Mode",
+  "game.chatNoir.settings.editMode.description":
+    "Show Edit, Save, and saved Boards controls to design and share custom boards.",
 
   "game.chatNoir.board.algoTag.easy": "Direct",
   "game.chatNoir.board.algoTag.normal": "Clever",

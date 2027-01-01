@@ -12,6 +12,8 @@ export interface LocalStoreOptions<T> {
   /** localStorage key holding the JSON-encoded value. */
   key: string;
   defaultValue: T;
+  /** Optional lazy default factory (e.g. device-aware defaults) used when storage is absent or unreadable. */
+  getDefaultValue?: () => T;
   /** Parses the decoded JSON into T. Throwing falls back to the default without touching stored data. */
   parse?: (raw: unknown) => T;
   /** Called when decoding or parsing the stored value fails; stored data is left untouched. */

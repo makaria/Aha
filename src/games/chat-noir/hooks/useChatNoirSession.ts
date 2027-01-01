@@ -792,6 +792,19 @@ export function useChatNoirSession({
     [commitState, cancelPendingGeneration, resetAutoTrapTracking],
   );
 
+  const updateChatNoirConfig = useCallback(
+    (patch: Partial<ChatNoirConfig>) => {
+      if (patch.showAutoTrap === false || patch.showGameOverBanner === false) {
+        stopAutoTrap(false);
+      }
+      updateConfig(patch);
+      if (patch.showEditMode === false && stateRef.current.mode === "forge") {
+        exitForgeToPlay();
+      }
+    },
+    [updateConfig, stateRef, exitForgeToPlay, stopAutoTrap],
+  );
+
   const isDaily = state.mode === "play" && isDailyState(state.seed, state.rows, state.cols);
 
   return {
@@ -842,7 +855,7 @@ export function useChatNoirSession({
     undo,
     seek,
     loadFromHistory,
-    updateConfig,
+    updateConfig: updateChatNoirConfig,
     deleteHistoryEntry: base.deleteHistoryEntry,
     clearHistory: base.clearHistory,
   };

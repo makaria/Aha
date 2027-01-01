@@ -164,7 +164,14 @@ describe("Lava Fountain serialization & URL codec", () => {
         keyboardShortcuts: true,
       }),
     ).toMatchObject({ preset: "5x5", topology: "cross" });
-    expect(parseLavaFountainPreferences({})).toMatchObject({ preset: "5x5" });
+    expect(parseLavaFountainPreferences({})).toMatchObject({
+      preset: "5x5",
+      showDailyButton: false,
+      showActionBar: true,
+      showHintButton: false,
+      showReplayBar: false,
+      showGameOverBanner: true,
+    });
     expect(() => parseLavaFountainPreferences({ preset: "bogus" })).toThrow();
     expect(() => parseLavaFountainPreferences({ customRows: 999 })).toThrow();
     expect(() => parseLavaFountainPreferences({ wrap: "yes" })).toThrow();

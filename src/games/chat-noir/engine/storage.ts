@@ -1,5 +1,9 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
-import { DEFAULT_GAME_UI_PREFS, type GameUiPreferences } from "@/lib/gameUiPrefs";
+import {
+  DEFAULT_GAME_UI_PREFS,
+  getDefaultGameUiPrefs,
+  type GameUiPreferences,
+} from "@/lib/gameUiPrefs";
 import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
 import {
   ParseError,
@@ -48,6 +52,8 @@ export interface ChatNoirConfig extends GameUiPreferences {
   showMindSteps: boolean;
   showCoords: boolean;
   showGenerationAnimation: boolean;
+  showAutoTrap: boolean;
+  showEditMode: boolean;
 }
 
 export interface ChatNoirHistoryPayload {
@@ -82,13 +88,22 @@ export const DEFAULT_CHAT_NOIR_CONFIG: ChatNoirConfig = {
   showMindSteps: false,
   showCoords: false,
   showGenerationAnimation: true,
+  showAutoTrap: false,
+  showEditMode: false,
   ...DEFAULT_GAME_UI_PREFS,
 };
+
+export function getDefaultChatNoirConfig(): ChatNoirConfig {
+  return {
+    ...DEFAULT_CHAT_NOIR_CONFIG,
+    ...getDefaultGameUiPrefs(),
+  };
+}
 
 /** Strict parser for persisted Chat Noir settings. Missing fields use defaults; bad values throw. */
 export function parseChatNoirConfig(raw: unknown): ChatNoirConfig {
   const source = parseRecord(raw, "config");
-  const defaults = DEFAULT_CHAT_NOIR_CONFIG;
+  const defaults = getDefaultChatNoirConfig();
   return {
     difficulty: parseWithDefault(
       source.difficulty,
@@ -143,6 +158,18 @@ export function parseChatNoirConfig(raw: unknown): ChatNoirConfig {
       parseBoolean,
       defaults.showGenerationAnimation,
       "config.showGenerationAnimation",
+    ),
+    showAutoTrap: parseWithDefault(
+      source.showAutoTrap,
+      parseBoolean,
+      defaults.showAutoTrap,
+      "config.showAutoTrap",
+    ),
+    showEditMode: parseWithDefault(
+      source.showEditMode,
+      parseBoolean,
+      defaults.showEditMode,
+      "config.showEditMode",
     ),
     ...parseUiPrefs(source, defaults, "config"),
   };
@@ -254,6 +281,7 @@ export const chatNoirPersistence = createGamePersistence<
   gameId: "chat-noir",
   configKey: "chat-noir:config",
   defaultConfig: DEFAULT_CHAT_NOIR_CONFIG,
+  getDefaultConfig: getDefaultChatNoirConfig,
   maxHistory: 100,
   parseConfig: parseChatNoirConfig,
   parseHistoryPayload: parseChatNoirHistoryPayload,

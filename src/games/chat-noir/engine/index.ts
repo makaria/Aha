@@ -106,6 +106,7 @@ export {
   chatNoirPersistence,
   computeBestMoves,
   DEFAULT_CHAT_NOIR_CONFIG,
+  getDefaultChatNoirConfig,
   loadSavedCustomBoards,
   MAX_SAVED_CUSTOM_BOARDS,
   parseChatNoirConfig,
