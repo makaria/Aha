@@ -1,7 +1,22 @@
 export const DIFFICULTIES = ["easy", "normal", "hard"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
+export type ChatNoirMode = "play" | "forge";
+export type ForgeTool = "wall" | "cat";
+
 export type GameStatus = "playing" | "win" | "lose";
+
+export interface SavedCustomBoard {
+  id: string;
+  name: string;
+  rows: number;
+  cols: number;
+  difficulty: Difficulty;
+  cat: number;
+  w: string;
+  wallCount: number;
+  createdAt: number;
+}
 
 export interface HexCoord {
   x: number;
@@ -24,6 +39,7 @@ export interface HistoryEntry {
 }
 
 export interface ChatNoirState {
+  mode: ChatNoirMode;
   rows: number;
   cols: number;
   seed: number;

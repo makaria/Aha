@@ -3,7 +3,7 @@ import { generateVerifiedBoard, getTargetWallCount as getGeneratorTargetWallCoun
 import { chooseCatMove, computeEscapeField, computeMinVertexCut } from "./cat";
 import { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE } from "./constants";
 import { fromIndex, isBorder, isInBounds, toIndex } from "./hex";
-import type { ChatNoirState, Difficulty, HexCoord, HistoryEntry } from "./types";
+import type { ChatNoirState, Difficulty, EscapeField, HexCoord, HistoryEntry } from "./types";
 
 export { DEFAULT_GRID_SIZE, MAX_GRID_SIZE, MIN_GRID_SIZE };
 
@@ -69,6 +69,36 @@ export function generateStartBlocked(
   return result.blocked;
 }
 
+export interface CustomBoardPlayability {
+  playable: boolean;
+  reason: "ok" | "cat-on-border" | "cat-trapped";
+}
+
+/** Counts the number of blocked wall cells on a board. */
+export function countWalls(blocked: Uint8Array): number {
+  let count = 0;
+  for (let i = 0; i < blocked.length; i++) {
+    if (blocked[i] !== 0) count++;
+  }
+  return count;
+}
+
+/** Checks whether a custom board has a valid starting position for play. */
+export function isPlayableCustomBoard(
+  state: ChatNoirState,
+  field?: EscapeField,
+): CustomBoardPlayability {
+  if (isBorder(state.cat.x, state.cat.y, state.rows, state.cols)) {
+    return { playable: false, reason: "cat-on-border" };
+  }
+  const escapeField = field ?? computeEscapeField(state.rows, state.cols, state.blocked);
+  const catIdx = toIndex(state.cat.x, state.cat.y, state.cols);
+  if (!Number.isFinite(escapeField.dist[catIdx])) {
+    return { playable: false, reason: "cat-trapped" };
+  }
+  return { playable: true, reason: "ok" };
+}
+
 function applyTimelineAtCursor(
   rows: number,
   cols: number,
@@ -93,6 +123,7 @@ function applyTimelineAtCursor(
 
   if (clampedCursor === 0) {
     return {
+      mode: "play",
       rows,
       cols,
       seed,
@@ -110,6 +141,7 @@ function applyTimelineAtCursor(
   const last = history[clampedCursor - 1];
   if (last.catAfter === null) {
     return {
+      mode: "play",
       rows,
       cols,
       seed,
@@ -126,6 +158,7 @@ function applyTimelineAtCursor(
 
   const escaped = isBorder(last.catAfter.x, last.catAfter.y, rows, cols);
   return {
+    mode: "play",
     rows,
     cols,
     seed,
@@ -148,8 +181,12 @@ function replayMoves(
   initialBlocked: Uint8Array,
   moves: number[],
   cursor: number,
+  startCatOverride?: HexCoord,
 ): ChatNoirState {
-  const startCat: HexCoord = { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+  const startCat: HexCoord = startCatOverride ?? {
+    x: Math.floor(cols / 2),
+    y: Math.floor(rows / 2),
+  };
   const blocked = initialBlocked.slice();
   let cat = startCat;
   let status: ChatNoirState["status"] = "playing";
@@ -213,6 +250,7 @@ function replayMoves(
     validMoves,
     history,
     cursor,
+    startCat,
   );
 }
 
@@ -237,10 +275,164 @@ export function createChatNoirGameFromBlocked(
   initialBlocked: Uint8Array,
   moves: readonly number[] = [],
   cursor: number = moves.length,
+  startCatOverride?: HexCoord,
 ): ChatNoirState {
   const safeRows = clampGridSize(rows);
   const safeCols = clampGridSize(cols);
-  return replayMoves(safeRows, safeCols, seed, difficulty, initialBlocked, moves.slice(), cursor);
+  return replayMoves(
+    safeRows,
+    safeCols,
+    seed,
+    difficulty,
+    initialBlocked,
+    moves.slice(),
+    cursor,
+    startCatOverride,
+  );
+}
+
+export interface CreateForgeGameOptions {
+  rows: number;
+  cols: number;
+  difficulty: Difficulty;
+  blocked?: Uint8Array;
+  cat?: HexCoord;
+}
+
+/** Creates an editable Forge state for designing a custom Chat Noir board. */
+export function createForgeGame(options: CreateForgeGameOptions): ChatNoirState {
+  const rows = clampGridSize(options.rows);
+  const cols = clampGridSize(options.cols);
+  const total = rows * cols;
+  const rawCat = options.cat ?? { x: Math.floor(cols / 2), y: Math.floor(rows / 2) };
+  const cat: HexCoord = {
+    x: Math.max(0, Math.min(cols - 1, rawCat.x)),
+    y: Math.max(0, Math.min(rows - 1, rawCat.y)),
+  };
+  const blocked =
+    options.blocked && options.blocked.length === total
+      ? options.blocked.slice()
+      : new Uint8Array(total);
+  blocked[toIndex(cat.x, cat.y, cols)] = 0;
+
+  return {
+    mode: "forge",
+    rows,
+    cols,
+    seed: 0,
+    difficulty: options.difficulty,
+    cat,
+    initialBlocked: blocked.slice(),
+    blocked,
+    status: "playing",
+    moves: [],
+    cursor: 0,
+    history: [],
+  };
+}
+
+/** Toggles a wall cell in Forge mode, refusing to overwrite the cat cell. */
+export function toggleForgeWall(state: ChatNoirState, x: number, y: number): ChatNoirState {
+  if (state.mode !== "forge") return state;
+  if (!isInBounds(x, y, state.rows, state.cols)) return state;
+  const idx = toIndex(x, y, state.cols);
+  const catIdx = toIndex(state.cat.x, state.cat.y, state.cols);
+  if (idx === catIdx) return state;
+
+  const nextBlocked = state.blocked.slice();
+  nextBlocked[idx] = nextBlocked[idx] === 1 ? 0 : 1;
+  return {
+    ...state,
+    blocked: nextBlocked,
+    initialBlocked: nextBlocked.slice(),
+  };
+}
+
+/** Moves the cat to an interior hex cell in Forge mode, clearing any wall at the destination. */
+export function moveForgeCat(state: ChatNoirState, x: number, y: number): ChatNoirState {
+  if (state.mode !== "forge") return state;
+  if (!isInBounds(x, y, state.rows, state.cols)) return state;
+  if (isBorder(x, y, state.rows, state.cols)) return state;
+  if (state.cat.x === x && state.cat.y === y) return state;
+
+  const idx = toIndex(x, y, state.cols);
+  const nextBlocked = state.blocked.slice();
+  nextBlocked[idx] = 0;
+  return {
+    ...state,
+    cat: { x, y },
+    blocked: nextBlocked,
+    initialBlocked: nextBlocked.slice(),
+  };
+}
+
+/** Clears all walls on a Forge board while preserving the cat position. */
+export function clearForgeBoard(state: ChatNoirState): ChatNoirState {
+  if (state.mode !== "forge") return state;
+  const empty = new Uint8Array(state.rows * state.cols);
+  return {
+    ...state,
+    blocked: empty,
+    initialBlocked: empty.slice(),
+  };
+}
+
+/** Resizes a Forge board while preserving overlapping walls and a valid cat position. */
+export function resizeForgeBoard(
+  state: ChatNoirState,
+  nextRowsRaw: number,
+  nextColsRaw: number,
+): ChatNoirState {
+  if (state.mode !== "forge") return state;
+  const nextRows = clampGridSize(nextRowsRaw);
+  const nextCols = clampGridSize(nextColsRaw);
+  const nextBlocked = new Uint8Array(nextRows * nextCols);
+  const copyRows = Math.min(state.rows, nextRows);
+  const copyCols = Math.min(state.cols, nextCols);
+  for (let y = 0; y < copyRows; y++) {
+    for (let x = 0; x < copyCols; x++) {
+      nextBlocked[toIndex(x, y, nextCols)] = state.blocked[toIndex(x, y, state.cols)];
+    }
+  }
+
+  const oldCentered =
+    state.cat.x === Math.floor(state.cols / 2) && state.cat.y === Math.floor(state.rows / 2);
+  const catInInterior =
+    state.cat.x > 0 && state.cat.x < nextCols - 1 && state.cat.y > 0 && state.cat.y < nextRows - 1;
+  const nextCat: HexCoord =
+    oldCentered || !catInInterior
+      ? { x: Math.floor(nextCols / 2), y: Math.floor(nextRows / 2) }
+      : { x: state.cat.x, y: state.cat.y };
+  nextBlocked[toIndex(nextCat.x, nextCat.y, nextCols)] = 0;
+
+  return {
+    ...state,
+    rows: nextRows,
+    cols: nextCols,
+    cat: nextCat,
+    blocked: nextBlocked,
+    initialBlocked: nextBlocked.slice(),
+    moves: [],
+    cursor: 0,
+    history: [],
+    status: "playing",
+  };
+}
+
+/** Converts a valid Forge board into a playable custom game (seed 0). */
+export function playFromForge(state: ChatNoirState): ChatNoirState {
+  if (!isPlayableCustomBoard(state).playable) return state;
+  return createChatNoirGameFromSnapshot({
+    rows: state.rows,
+    cols: state.cols,
+    difficulty: state.difficulty,
+    seed: 0,
+    catStart: toIndex(state.cat.x, state.cat.y, state.cols),
+    initialBlocked: state.initialBlocked.slice(),
+    moves: [],
+    catPath: [],
+    cursor: 0,
+  });
 }
 
 export interface SnapshotGameOptions {
@@ -307,7 +499,7 @@ export function createChatNoirGameFromSnapshot(options: SnapshotGameOptions): Ch
  * branches from that step (truncating future moves).
  */
 export function playTurn(state: ChatNoirState, x: number, y: number): ChatNoirState {
-  if (state.status !== "playing") return state;
+  if (state.mode !== "play" || state.status !== "playing") return state;
   if (!isInBounds(x, y, state.rows, state.cols)) return state;
 
   const targetIdx = toIndex(x, y, state.cols);

@@ -57,7 +57,7 @@ export function HistoryPanel({
             ? t("game.chatNoir.history.itemWin", { moves: entry.movesCount })
             : t("game.chatNoir.history.itemLose", { moves: entry.movesCount }),
         subtitle: t("game.chatNoir.history.itemSubtitle", {
-          seed: entry.seed,
+          seed: entry.seed > 0 ? `#${entry.seed}` : t("game.chatNoir.share.customSeed"),
           difficulty: t(DIFFICULTY_KEY[entry.difficulty]),
           grid: `${entry.rows}×${entry.cols}`,
         }),

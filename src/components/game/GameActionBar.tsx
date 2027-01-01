@@ -6,6 +6,7 @@ export interface GameActionBarProps {
   center?: ReactNode;
   right?: ReactNode;
   footer?: ReactNode;
+  rightClassName?: string;
   className?: string;
 }
 
@@ -13,7 +14,14 @@ export interface GameActionBarProps {
  * Shared full-width action strip directly under the game board,
  * ensuring consistent height, border, padding, and responsive alignment across all games.
  */
-export function GameActionBar({ left, center, right, footer, className }: GameActionBarProps) {
+export function GameActionBar({
+  left,
+  center,
+  right,
+  footer,
+  rightClassName,
+  className,
+}: GameActionBarProps) {
   return (
     <div
       data-game-slot="action-bar"
@@ -37,7 +45,12 @@ export function GameActionBar({ left, center, right, footer, className }: GameAc
               {center}
             </div>
             {right && (
-              <div className="order-2 flex shrink-0 flex-wrap items-center gap-1.5 sm:order-3">
+              <div
+                className={cn(
+                  "order-2 flex shrink-0 flex-wrap items-center gap-1.5 sm:order-3",
+                  rightClassName,
+                )}
+              >
                 {right}
               </div>
             )}
@@ -45,7 +58,11 @@ export function GameActionBar({ left, center, right, footer, className }: GameAc
         ) : (
           <>
             {left && <div className="flex flex-wrap items-center gap-1.5">{left}</div>}
-            {right && <div className="flex flex-wrap items-center gap-1.5">{right}</div>}
+            {right && (
+              <div className={cn("flex flex-wrap items-center gap-1.5", rightClassName)}>
+                {right}
+              </div>
+            )}
           </>
         )}
       </div>

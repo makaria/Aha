@@ -67,11 +67,12 @@ export function createRawLocalStorage(
  * and inside React via `useLocalStore`.
  */
 export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T> {
-  const { key, defaultValue } = options;
+  const { key, defaultValue, getDefaultValue } = options;
   const parse = options.parse ?? ((raw: unknown) => raw as T);
   const onParseError = options.onParseError;
   const { readRaw, writeRaw } = createRawLocalStorage(options.storage);
   const listeners = new Set<() => void>();
+  const resolveDefault = () => (getDefaultValue ? getDefaultValue() : defaultValue);
 
   let loaded = false;
   let cached: T = defaultValue;
@@ -82,19 +83,19 @@ export function createLocalStore<T>(options: LocalStoreOptions<T>): LocalStore<T
 
   function loadFromStorage(): T {
     const raw = readRaw(key);
-    if (raw === null) return defaultValue;
+    if (raw === null) return resolveDefault();
     let decoded: unknown;
     try {
       decoded = JSON.parse(raw);
     } catch (error) {
       onParseError?.(error);
-      return defaultValue;
+      return resolveDefault();
     }
     try {
       return parse(decoded);
     } catch (error) {
       onParseError?.(error);
-      return defaultValue;
+      return resolveDefault();
     }
   }
 

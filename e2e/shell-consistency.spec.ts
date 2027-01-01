@@ -144,7 +144,7 @@ test.describe("Cross-game unified skeleton consistency", () => {
         expect(metrics.overflow).toBeLessThanOrEqual(0);
 
         if (vp.width === 375) {
-          await expect(topBar.getByRole("button", { name: "Daily" }).locator("span")).toBeHidden();
+          await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
           await expect(
             topBar.getByRole("button", { name: "New Game", exact: true }).locator("span"),
           ).toBeHidden();
@@ -181,9 +181,10 @@ test.describe("Cross-game unified skeleton consistency", () => {
     await page.goto("Lava-Fountain?m=campaign&lvl=spark-3x3");
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
 
-    // Defaults: Hint Button and Replay Bar start hidden; Daily and Action Bar are visible
+    // Defaults: Action Bar, Game Over Banner, and Keyboard Shortcuts (desktop) start on;
+    // Daily, Hint Button, and Replay Bar start hidden.
     const topBar = page.locator('[data-game-slot="top-bar"]');
-    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
+    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
     await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
     await expect(page.getByRole("button", { name: /^Hint/ })).toHaveCount(0);
     await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
@@ -194,7 +195,7 @@ test.describe("Cross-game unified skeleton consistency", () => {
 
     await expect(sidebar.getByRole("switch", { name: /Daily Button/ })).toHaveAttribute(
       "aria-checked",
-      "true",
+      "false",
     );
     await expect(sidebar.getByRole("switch", { name: /Action Bar/ })).toHaveAttribute(
       "aria-checked",
@@ -212,8 +213,12 @@ test.describe("Cross-game unified skeleton consistency", () => {
       "aria-checked",
       "true",
     );
+    await expect(sidebar.getByRole("switch", { name: /Keyboard Shortcuts/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
 
-    // Toggle all 5: Daily OFF, Hint ON, Replay ON, Game Over Banner OFF, Action Bar OFF
+    // Toggle all 5: Daily ON, Hint ON, Replay ON, Game Over Banner OFF, Action Bar OFF
     for (const label of [
       "Daily Button",
       "Hint Button",
@@ -224,32 +229,69 @@ test.describe("Cross-game unified skeleton consistency", () => {
       await sidebar.getByRole("switch", { name: new RegExp(label) }).click();
     }
 
-    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
+    // Hint Button setting is hidden while Action Bar is off
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toHaveCount(0);
+    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
     await expect(page.locator('[data-game-slot="action-bar"]')).toHaveCount(0);
     await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
 
     // Reload and verify persistence + Game Over Banner suppression on win
     await page.reload();
-    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
+    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
     await expect(page.locator('[data-game-slot="action-bar"]')).toHaveCount(0);
     await expect(page.locator('[data-game-slot="replay-bar"]')).toBeVisible();
 
     await page.getByTestId("totem-1-1").click();
     await expect(page.locator("[data-game-over-banner]")).toHaveCount(0);
 
-    // Turning Action Bar back on reveals Hint Button (once puzzle is not won)
+    // Turning Action Bar back on restores Hint Button switch and button (once puzzle is not won)
     await topBar.getByRole("button", { name: "Settings" }).click();
     await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
     await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(page.getByRole("button", { name: /^Hint/ })).toBeVisible();
 
-    // Settings are per-game: Mine Sweeper still has defaults (Daily & Action Bar visible; Hint & Replay hidden)
+    // Settings are per-game: Mine Sweeper still has defaults (Daily hidden; Action Bar visible; Hint & Replay hidden)
     await page.goto("Mine-Sweeper");
-    await expect(topBar.getByRole("button", { name: "Daily" })).toBeVisible();
+    await expect(topBar.getByRole("button", { name: "Daily" })).toHaveCount(0);
     await expect(page.locator('[data-game-slot="action-bar"]')).toBeVisible();
     await expect(page.getByRole("button", { name: "Hint", exact: true })).toHaveCount(0);
     await expect(page.locator('[data-game-slot="replay-bar"]')).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("defaults Keyboard Shortcuts off on mobile and persists user opt-in", async ({ page }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("Chat-Noir?r=7&d=e&s=1");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
+
+    await page
+      .locator('[data-game-slot="bottom-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const shortcutsSwitch = dialog.getByRole("switch", { name: /Keyboard Shortcuts/ });
+    await expect(shortcutsSwitch).toHaveAttribute("aria-checked", "false");
+
+    await shortcutsSwitch.click();
+    await expect(shortcutsSwitch).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
+    await page
+      .locator('[data-game-slot="bottom-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Settings" }).getByRole("switch", {
+        name: /Keyboard Shortcuts/,
+      }),
+    ).toHaveAttribute("aria-checked", "true");
 
     expect(errors).toEqual([]);
   });

@@ -249,7 +249,18 @@ describe("chat-noir replay, undo, branching, and URL serialization", () => {
       rows: 11,
       cols: 11,
       showGenerationAnimation: true,
+      showDailyButton: false,
+      showActionBar: true,
+      showHintButton: false,
+      showReplayBar: false,
+      showGameOverBanner: true,
+      showAutoTrap: false,
+      showEditMode: false,
     });
+    expect(parseChatNoirConfig({ showAutoTrap: true })).toMatchObject({ showAutoTrap: true });
+    expect(() => parseChatNoirConfig({ showAutoTrap: 1 })).toThrow();
+    expect(parseChatNoirConfig({ showEditMode: true })).toMatchObject({ showEditMode: true });
+    expect(() => parseChatNoirConfig({ showEditMode: 1 })).toThrow();
     expect(() => parseChatNoirConfig({ difficulty: "expert" })).toThrow();
     expect(() => parseChatNoirConfig({ difficulty: "bogus" })).toThrow();
     expect(() => parseChatNoirConfig({ rows: "999" })).toThrow();

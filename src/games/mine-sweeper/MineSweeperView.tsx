@@ -60,7 +60,8 @@ export function MineSweeperView({ urlAdapter, standalone = false }: MineSweeperV
   }, [session.setMode]);
 
   const { state, config } = session;
-  const effectiveHint = config.showHintButton ? session.activeHint : null;
+  const effectiveShowHint = config.showActionBar && config.showHintButton;
+  const effectiveHint = effectiveShowHint ? session.activeHint : null;
 
   const { focusRequest, requestFocus } = useBoardFocusRequest();
 
@@ -68,7 +69,7 @@ export function MineSweeperView({ urlAdapter, standalone = false }: MineSweeperV
     {
       r: handleNewGame,
       h: () => {
-        if (config.showHintButton) session.requestHint();
+        if (effectiveShowHint) session.requestHint();
       },
       f: handleToggleMode,
       d: session.describeBoard,
@@ -208,7 +209,7 @@ export function MineSweeperView({ urlAdapter, standalone = false }: MineSweeperV
           activeHint={effectiveHint}
           showReplayAction={session.showReplayAction}
           isReviewing={session.isReviewing}
-          showHint={config.showHintButton}
+          showHint={effectiveShowHint}
           onChangeMode={session.setMode}
           onRequestHint={session.requestHint}
           onRetry={session.retry}

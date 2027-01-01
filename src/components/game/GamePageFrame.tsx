@@ -87,9 +87,9 @@ export function GamePageFrame({
   const sidebarTabRef = useRef(sidebarTab);
   sidebarTabRef.current = sidebarTab;
 
-  const showDaily = topBar.showDaily ?? uiPrefs?.showDailyButton ?? true;
+  const showDaily = topBar.showDaily ?? uiPrefs?.showDailyButton ?? false;
   const showActionBar = uiPrefs?.showActionBar ?? true;
-  const showReplayBar = uiPrefs?.showReplayBar ?? true;
+  const showReplayBar = uiPrefs?.showReplayBar ?? false;
   const showGameOverBanner = uiPrefs?.showGameOverBanner ?? true;
   const hasUnderBoardBars =
     (showActionBar && Boolean(actionBar)) || showReplayBar || Boolean(inspector);

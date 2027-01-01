@@ -117,7 +117,7 @@ export function useLavaFountainSession({
 
   const updatePrefs = useCallback(
     (patch: Partial<LavaFountainPreferences>) => {
-      if (patch.showHintButton === false) {
+      if (patch.showHintButton === false || patch.showActionBar === false) {
         setHintMode("off");
         setHintSolutionIndex(0);
       }
@@ -415,7 +415,7 @@ export function useLavaFountainSession({
   }, [handlePlayFromForge, solverResult?.solvable, solving, startNewRandomGame, stateRef]);
 
   const cycleOptimalHint = useCallback(() => {
-    if (!prefsRef.current.showHintButton) return;
+    if (!prefsRef.current.showActionBar || !prefsRef.current.showHintButton) return;
     if (state.status === "won" || state.mode === "forge") return;
     if (hintMode !== "optimal") {
       setHintMode("optimal");

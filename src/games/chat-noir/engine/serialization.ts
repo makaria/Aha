@@ -14,9 +14,12 @@ import {
   createChatNoirGame,
   createChatNoirGameFromBlocked,
   createChatNoirGameFromSnapshot,
+  createForgeGame,
   DEFAULT_GRID_SIZE,
   generateStartBlocked,
+  isPlayableCustomBoard,
 } from "./game";
+import { fromIndex } from "./hex";
 import {
   decodeCatMoves,
   decodeUserMoves,
@@ -46,6 +49,9 @@ export {
   encodeWalls,
 } from "./state";
 
+/** Base64url token encoding an empty wall set (sparse mode bit 0 + 5 zero padding bits). */
+export const EMPTY_WALLS_TOKEN = "A";
+
 export function stateToSearch(
   state: ChatNoirState,
   options?: { includeReplay?: boolean },
@@ -56,8 +62,10 @@ export function stateToSearch(
   const search: ChatNoirSearch = {
     r: state.rows,
     d: difficultyToShort(state.difficulty),
-    s: state.seed,
   };
+  if (state.seed > 0) {
+    search.s = state.seed;
+  }
   if (state.cols !== state.rows) {
     search.c = state.cols;
   }
@@ -67,6 +75,18 @@ export function stateToSearch(
   const walls = encodeWalls(state.initialBlocked);
   if (walls) {
     search.w = walls;
+  } else if (state.seed === 0 || state.mode === "forge") {
+    search.w = EMPTY_WALLS_TOKEN;
+  }
+  if (state.mode === "forge") {
+    if (options?.includeReplay === true) {
+      if (!isPlayableCustomBoard(state).playable) {
+        search.f = 1;
+      }
+    } else {
+      search.f = 1;
+    }
+    return search;
   }
   const shouldEncodeReplay =
     state.moves.length > 0 &&
@@ -96,16 +116,28 @@ export function gameFromSearch(search: ChatNoirSearch): ChatNoirState {
   const startCat = safe.cat ?? defaultCat;
   const moves = safe.m ? decodeUserMoves(safe.m, totalCells) : [];
 
-  // Bare route (no snapshot or seed): generate a fresh random board.
-  if (safe.w === undefined && safe.s === undefined) {
+  // Bare route (no snapshot, seed, or forge flag): generate a fresh random board.
+  if (safe.w === undefined && safe.s === undefined && safe.f === undefined) {
     return createChatNoirGame({ rows, cols, difficulty, moves, cursor: safe.t });
   }
 
   let initialBlocked: Uint8Array;
   if (safe.w !== undefined) {
     initialBlocked = decodeWalls(safe.w, totalCells);
-  } else {
+  } else if (safe.s !== undefined) {
     initialBlocked = generateStartBlocked(rows, cols, difficulty, seed);
+  } else {
+    initialBlocked = new Uint8Array(totalCells);
+  }
+
+  if (safe.f === 1) {
+    return createForgeGame({
+      rows,
+      cols,
+      difficulty,
+      blocked: initialBlocked,
+      cat: fromIndex(startCat, cols),
+    });
   }
 
   if (safe.k !== undefined) {
@@ -173,6 +205,10 @@ function formatOutcome(state: ChatNoirState, translate: Translate): string {
   return translate.t("game.chatNoir.share.outcome.inProgress", { move: state.cursor });
 }
 
+function formatSeedLabel(seed: number, translate: Translate): string {
+  return seed > 0 ? `#${seed}` : translate.t("game.chatNoir.share.customSeed");
+}
+
 export function formatChatNoirShareMeta(
   state: ChatNoirState,
   translate: Translate = getEnglishTranslator(),
@@ -184,6 +220,7 @@ export function formatChatNoirShareMeta(
   const difficulty = translate.t(AI_STRATEGIES[state.difficulty].labelKey);
   const grid = `${state.rows}×${state.cols}`;
   const outcome = formatOutcome(state, translate);
+  const seed = formatSeedLabel(state.seed, translate);
 
   if (state.status === "win" || state.status === "lose") {
     return {
@@ -196,7 +233,7 @@ export function formatChatNoirShareMeta(
         title,
         difficulty,
         grid,
-        seed: state.seed,
+        seed,
         outcome,
       }),
     };
@@ -208,7 +245,7 @@ export function formatChatNoirShareMeta(
       difficulty,
       grid,
       outcome,
-      seed: state.seed,
+      seed,
     }),
   };
 }
@@ -229,11 +266,12 @@ export function formatShareSummary(
   const title = translate.t("game.chatNoir.meta.title");
   const difficulty = translate.t(AI_STRATEGIES[state.difficulty].labelKey);
   const grid = `${state.rows}x${state.cols}`;
+  const seed = formatSeedLabel(state.seed, translate);
   return translate.t("game.chatNoir.share.summary", {
     title,
     difficulty,
     grid,
-    seed: state.seed,
+    seed,
     outcome: formatOutcome(state, translate),
     url: shareUrl,
   });

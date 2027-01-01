@@ -325,7 +325,7 @@ export function OfflineMenu({ currentGame, lockedSingleGame = false }: OfflineMe
           </>
         )}
 
-        {currentGame?.offlineHtmlPath && (
+        {!isInstalled && currentGame?.offlineHtmlPath && (
           <>
             <hr className="my-1.5 border-line" />
             <a

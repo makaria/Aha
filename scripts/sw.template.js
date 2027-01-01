@@ -7,7 +7,8 @@ const LOCALE_CHUNKS = /* __LOCALE_CHUNKS__ */ {};
 
 const PRECACHE_PREFIX = "aha-precache-";
 const PRECACHE_NAME = `${PRECACHE_PREFIX}${SW_REVISION}`;
-const RUNTIME_CACHE_NAME = "aha-runtime-v1";
+const RUNTIME_PREFIX = "aha-runtime-";
+const RUNTIME_CACHE_NAME = `${RUNTIME_PREFIX}${SW_REVISION}`;
 const PRECACHE_CONCURRENCY = 3;
 
 function normalizePath(pathname) {
@@ -236,6 +237,7 @@ self.addEventListener("activate", (event) => {
           .filter(
             (key) =>
               (key.startsWith(PRECACHE_PREFIX) && key !== PRECACHE_NAME) ||
+              (key.startsWith(RUNTIME_PREFIX) && key !== RUNTIME_CACHE_NAME) ||
               key.startsWith("aha-pwa-"),
           )
           .map((key) => caches.delete(key)),
@@ -275,7 +277,9 @@ self.addEventListener("fetch", (event) => {
   if (!isWithinScope(url, scope)) return;
 
   const relPath = getRelativePath(url, scope);
-  if (relPath === "sw.js" || relPath === "pwa-version.json") return;
+  if (relPath === "sw.js" || relPath === "pwa-version.json" || relPath?.startsWith("offline/")) {
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith(

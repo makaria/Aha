@@ -509,4 +509,199 @@ test.describe("Chat Noir E2E smoke", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("creates, saves, reloads, and shares a custom board with moved cat", async ({
+    page,
+    context,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("Chat-Noir?r=9&d=n&s=123");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(81);
+
+    // Edit Mode controls are hidden by default until enabled in Settings
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open saved custom boards" })).toHaveCount(0);
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page.getByRole("switch", { name: /Edit Mode/ }).click();
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+
+    // Switch to Edit mode
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Play Board" })).toBeVisible();
+
+    // Verify clean 2-row Edit toolbar on Mobile (375px)
+    await page.setViewportSize({ width: 375, height: 812 });
+    const rowTop = (label: string) =>
+      page
+        .locator('[data-game-slot="action-bar"]')
+        .getByRole("button", { name: label, exact: true })
+        .evaluate((el) => el.getBoundingClientRect().top);
+    const [editTop, saveTop, playBoardTop, wallsTop, moveCatTop, clearTop] = await Promise.all([
+      rowTop("Edit"),
+      rowTop("Save"),
+      rowTop("Play Board"),
+      rowTop("Walls"),
+      rowTop("Move Cat"),
+      rowTop("Clear"),
+    ]);
+    expect(
+      Math.max(editTop, saveTop, playBoardTop) - Math.min(editTop, saveTop, playBoardTop),
+    ).toBeLessThanOrEqual(4);
+    expect(
+      Math.max(wallsTop, moveCatTop, clearTop) - Math.min(wallsTop, moveCatTop, clearTop),
+    ).toBeLessThanOrEqual(4);
+    expect(wallsTop).toBeGreaterThan(playBoardTop + 20);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    // Move cat to Row 3, Column 3
+    await page.getByRole("button", { name: "Move Cat" }).click();
+    await page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]').click();
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+
+    // Switch to Walls tool and clear all, then place one custom wall at Row 2, Column 2
+    await page.getByRole("button", { name: "Walls", exact: true }).click();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]').click();
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
+    // Save custom board to IndexedDB library
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByLabel("Custom board name").fill("Corner Test");
+    await page.getByRole("button", { name: "Save Board" }).click();
+
+    // Verify Share link omits f=1 and opens in Play mode with exact wall + cat
+    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: /Copy Step Link/ }).click();
+    const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(shareUrl).not.toMatch(/[?&]f=1/);
+    expect(shareUrl).toMatch(/[?&]cat=/);
+
+    await page.goto(shareUrl);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
+    // Verify saved board is listed in Boards dialog and can be played
+    await page.getByRole("button", { name: "Open saved custom boards" }).click();
+    const dialog = page.getByRole("dialog", { name: "Custom Boards" });
+    await expect(dialog.getByText(/Corner Test/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Play Corner Test" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+
+    // Switching difficulty on a custom board keeps the custom cat and walls intact
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page
+      .getByRole("group", { name: "Difficulty" })
+      .getByRole("button", { name: "Hard" })
+      .click();
+    await expect(page).toHaveURL(/[?&]d=h/);
+    await expect(page).not.toHaveURL(/[?&]s=/);
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Hard");
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("gates Auto-Trap behind Game Over Banner setting, animates to win, and excludes from history", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("Chat-Noir?r=7&d=e&s=1");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
+
+    // Auto-Trap is never shown in ActionBar (even when Hint Button is enabled)
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    const sidebar = page.locator("aside");
+    await sidebar.getByRole("switch", { name: /Hint Button/ }).click();
+    await expect(page.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
+
+    // Hint Button switch hides when Action Bar is off; Auto-Trap hides when Game Over Banner is off
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toHaveCount(0);
+    await sidebar.getByRole("switch", { name: /Action Bar/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Hint Button/ })).toBeVisible();
+
+    await sidebar.getByRole("switch", { name: /Game Over Banner/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toHaveCount(0);
+    await sidebar.getByRole("switch", { name: /Game Over Banner/ }).click();
+    await expect(sidebar.getByRole("switch", { name: /Auto-Trap/ })).toBeVisible();
+
+    // Close Settings and intentionally lose by clicking open hexes away from the cat
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+
+    const banner = page.locator("[data-game-over-banner]");
+    for (let i = 0; i < 12; i++) {
+      if (await banner.isVisible()) break;
+      const openCell = page.locator('svg [role="gridcell"][aria-label*=", open,"]').last();
+      await openCell.click();
+    }
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
+
+    // History records the loss (1)
+    const historyBtn = page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: /^History/ });
+    await expect(historyBtn).toContainText("(1)");
+
+    // Enable Auto-Trap in Settings → button appears on the Lose banner
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await sidebar.getByRole("switch", { name: /Auto-Trap/ }).click();
+
+    const autoTrapBtn = banner.getByRole("button", { name: "Auto-Trap" });
+    await expect(autoTrapBtn).toBeVisible();
+    await autoTrapBtn.click();
+
+    await expect(page.getByText("Trapped by Auto-Trap (not counted in stats).")).toBeVisible({
+      timeout: 15000,
+    });
+
+    // History stays at 1 because Auto-Trap games are excluded from stats
+    await expect(historyBtn).toContainText("(1)");
+
+    expect(errors).toEqual([]);
+  });
 });

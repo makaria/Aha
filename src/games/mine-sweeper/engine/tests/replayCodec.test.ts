@@ -290,7 +290,16 @@ describe("Mine Sweeper compact replay codec & URL sharing", () => {
         keyboardShortcuts: true,
       }),
     ).toMatchObject({ preset: "beginner", rows: 9, cols: 9, mines: 10 });
-    expect(parseMineSweeperConfig({})).toMatchObject({ preset: "beginner", rows: 9, cols: 9 });
+    expect(parseMineSweeperConfig({})).toMatchObject({
+      preset: "beginner",
+      rows: 9,
+      cols: 9,
+      showDailyButton: false,
+      showActionBar: true,
+      showHintButton: false,
+      showReplayBar: false,
+      showGameOverBanner: true,
+    });
     expect(
       parseMineSweeperConfig({ preset: "custom", rows: 20, cols: 25, mines: 30 }),
     ).toMatchObject({

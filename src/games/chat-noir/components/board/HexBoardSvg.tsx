@@ -5,12 +5,14 @@ import {
   hexBoardSize,
   hexPolygonPoints,
   hexToPixel,
+  isBorder,
   pixelToHex,
   toIndex,
   type CatThoughtTrace,
   type ChatNoirState,
   type Difficulty,
   type EscapeField,
+  type ForgeTool,
   type GameStatus,
   type HexCoord,
   type WhatIfPreview,
@@ -43,6 +45,8 @@ export interface HexBoardSvgProps {
   catRevealKey?: number;
   hideCat?: boolean;
   wallsSnapKey?: number;
+  forgeTool?: ForgeTool;
+  isAutoTrapping?: boolean;
 }
 
 type AlgoTagKey =
@@ -128,10 +132,14 @@ export function HexBoardSvg({
   catRevealKey = 0,
   hideCat = false,
   wallsSnapKey = 1,
+  forgeTool = "wall",
+  isAutoTrapping = false,
 }: HexBoardSvgProps) {
   const boardGeometry = useBoardGeometry();
   const t = useT();
-  const { rows, cols, cat, blocked, status, difficulty, history, cursor } = state;
+  const { rows, cols, cat, blocked, status, difficulty, history, cursor, mode } = state;
+  const isForge = mode === "forge";
+  const interactive = !isAutoTrapping && (isForge || status === "playing");
   const radius = getHexRadius(cols);
   const gap = 2.2;
 
@@ -156,7 +164,7 @@ export function HexBoardSvg({
   const touchStartCoordRef = useRef<HexCoord | null>(null);
   const touchTipVisibleRef = useRef(false);
 
-  const focusBoardKey = `${state.seed}:${rows}x${cols}`;
+  const focusBoardKey = `${mode}:${state.seed}:${rows}x${cols}`;
   const [prevFocusBoardKey, setPrevFocusBoardKey] = useState(focusBoardKey);
   if (focusBoardKey !== prevFocusBoardKey) {
     setPrevFocusBoardKey(focusBoardKey);
@@ -202,6 +210,11 @@ export function HexBoardSvg({
     const coord = pixelToHex(local.x, local.y, rows, cols, radius, gap);
     if (!coord) return null;
     const idx = toIndex(coord.x, coord.y, cols);
+    if (isForge) {
+      if (forgeTool === "wall" && idx === catIdx) return null;
+      if (forgeTool === "cat" && isBorder(coord.x, coord.y, rows, cols)) return null;
+      return coord;
+    }
     if (blocked[idx] === 1 || idx === catIdx) return null;
     return coord;
   };
@@ -214,7 +227,7 @@ export function HexBoardSvg({
   };
 
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType !== "touch" || status !== "playing") return;
+    if (e.pointerType !== "touch" || !interactive) return;
     if (activeTouchPointerIdRef.current !== null) return;
     if (touchTimerRef.current !== null) {
       window.clearTimeout(touchTimerRef.current);
@@ -247,7 +260,7 @@ export function HexBoardSvg({
       e.pointerType !== "touch" ||
       !touchHandledRef.current ||
       activeTouchPointerIdRef.current !== e.pointerId ||
-      status !== "playing"
+      !interactive
     ) {
       return;
     }
@@ -286,7 +299,7 @@ export function HexBoardSvg({
     setTouchTarget(null);
     setTouchTipVisible(false);
     onCellLeave?.();
-    if (coord && status === "playing") {
+    if (coord && interactive) {
       onCellClick(coord.x, coord.y);
     }
     touchTimerRef.current = window.setTimeout(() => {
@@ -457,7 +470,13 @@ export function HexBoardSvg({
               }
               const ariaLabel =
                 overlayNotes.length > 0 ? `${baseLabel}, ${overlayNotes.join(", ")}` : baseLabel;
-              const clickable = status === "playing" && !isBlocked && !isCat;
+              const clickable = isAutoTrapping
+                ? false
+                : isForge
+                  ? forgeTool === "wall"
+                    ? !isCat
+                    : !isBorder(x, y, rows, cols)
+                  : status === "playing" && !isBlocked && !isCat;
 
               return (
                 <g

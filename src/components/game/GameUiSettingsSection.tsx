@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useT } from "@/i18n/react";
 import type { GameUiPreferences } from "@/lib/gameUiPrefs.types";
 import { GameSettingSwitch } from "./GameSettingSwitch";
@@ -5,65 +6,21 @@ import { GameSettingSwitch } from "./GameSettingSwitch";
 export interface GameUiSettingsSectionProps {
   prefs: GameUiPreferences;
   onUpdatePrefs: (patch: Partial<GameUiPreferences>) => void;
+  /** Optional game-specific toggles gated behind `showGameOverBanner`. */
+  gameOverChildren?: ReactNode;
+  /** Optional game-specific Interface toggles rendered inside the same switch list. */
+  children?: ReactNode;
 }
-
-type UiCopyKey =
-  | "app.settings.ui.daily.label"
-  | "app.settings.ui.daily.description"
-  | "app.settings.ui.actionBar.label"
-  | "app.settings.ui.actionBar.description"
-  | "app.settings.ui.hintButton.label"
-  | "app.settings.ui.hintButton.description"
-  | "app.settings.ui.replayBar.label"
-  | "app.settings.ui.replayBar.description"
-  | "app.settings.ui.gameOverBanner.label"
-  | "app.settings.ui.gameOverBanner.description"
-  | "app.settings.ui.keyboardShortcuts.label"
-  | "app.settings.ui.keyboardShortcuts.description";
-
-interface UiToggleOption {
-  key: keyof GameUiPreferences;
-  labelKey: UiCopyKey;
-  descriptionKey: UiCopyKey;
-}
-
-const UI_TOGGLE_OPTIONS: readonly UiToggleOption[] = [
-  {
-    key: "showDailyButton",
-    labelKey: "app.settings.ui.daily.label",
-    descriptionKey: "app.settings.ui.daily.description",
-  },
-  {
-    key: "showActionBar",
-    labelKey: "app.settings.ui.actionBar.label",
-    descriptionKey: "app.settings.ui.actionBar.description",
-  },
-  {
-    key: "showHintButton",
-    labelKey: "app.settings.ui.hintButton.label",
-    descriptionKey: "app.settings.ui.hintButton.description",
-  },
-  {
-    key: "showReplayBar",
-    labelKey: "app.settings.ui.replayBar.label",
-    descriptionKey: "app.settings.ui.replayBar.description",
-  },
-  {
-    key: "showGameOverBanner",
-    labelKey: "app.settings.ui.gameOverBanner.label",
-    descriptionKey: "app.settings.ui.gameOverBanner.description",
-  },
-  {
-    key: "keyboardShortcuts",
-    labelKey: "app.settings.ui.keyboardShortcuts.label",
-    descriptionKey: "app.settings.ui.keyboardShortcuts.description",
-  },
-];
 
 /**
  * Shared per-game Interface visibility toggles for hiding optional shell controls.
  */
-export function GameUiSettingsSection({ prefs, onUpdatePrefs }: GameUiSettingsSectionProps) {
+export function GameUiSettingsSection({
+  prefs,
+  onUpdatePrefs,
+  gameOverChildren,
+  children,
+}: GameUiSettingsSectionProps) {
   const t = useT();
   return (
     <div className="border-t border-line pt-3">
@@ -71,21 +28,52 @@ export function GameUiSettingsSection({ prefs, onUpdatePrefs }: GameUiSettingsSe
         {t("app.settings.ui.heading")}
       </div>
       <div className="flex flex-col gap-1.5">
-        {UI_TOGGLE_OPTIONS.map((opt) => (
-          <GameSettingSwitch
-            key={opt.key}
-            label={t(opt.labelKey)}
-            description={t(opt.descriptionKey)}
-            checked={prefs[opt.key]}
-            onChange={(next) =>
-              onUpdatePrefs(
-                opt.key === "showHintButton" && next
-                  ? { showHintButton: true, showActionBar: true }
-                  : { [opt.key]: next },
-              )
-            }
-          />
-        ))}
+        <GameSettingSwitch
+          label={t("app.settings.ui.daily.label")}
+          description={t("app.settings.ui.daily.description")}
+          checked={prefs.showDailyButton}
+          onChange={(next) => onUpdatePrefs({ showDailyButton: next })}
+        />
+        <GameSettingSwitch
+          label={t("app.settings.ui.actionBar.label")}
+          description={t("app.settings.ui.actionBar.description")}
+          checked={prefs.showActionBar}
+          onChange={(next) => onUpdatePrefs({ showActionBar: next })}
+        />
+        {prefs.showActionBar && (
+          <div className="ml-3 flex flex-col gap-1.5 border-l border-line pl-2.5">
+            <GameSettingSwitch
+              label={t("app.settings.ui.hintButton.label")}
+              description={t("app.settings.ui.hintButton.description")}
+              checked={prefs.showHintButton}
+              onChange={(next) => onUpdatePrefs({ showHintButton: next })}
+            />
+          </div>
+        )}
+        <GameSettingSwitch
+          label={t("app.settings.ui.replayBar.label")}
+          description={t("app.settings.ui.replayBar.description")}
+          checked={prefs.showReplayBar}
+          onChange={(next) => onUpdatePrefs({ showReplayBar: next })}
+        />
+        <GameSettingSwitch
+          label={t("app.settings.ui.gameOverBanner.label")}
+          description={t("app.settings.ui.gameOverBanner.description")}
+          checked={prefs.showGameOverBanner}
+          onChange={(next) => onUpdatePrefs({ showGameOverBanner: next })}
+        />
+        {prefs.showGameOverBanner && gameOverChildren && (
+          <div className="ml-3 flex flex-col gap-1.5 border-l border-line pl-2.5">
+            {gameOverChildren}
+          </div>
+        )}
+        <GameSettingSwitch
+          label={t("app.settings.ui.keyboardShortcuts.label")}
+          description={t("app.settings.ui.keyboardShortcuts.description")}
+          checked={prefs.keyboardShortcuts}
+          onChange={(next) => onUpdatePrefs({ keyboardShortcuts: next })}
+        />
+        {children}
       </div>
     </div>
   );

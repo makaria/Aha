@@ -66,7 +66,7 @@ describe("Lava Fountain serialization & URL codec", () => {
     expect(state.config.wrap).toBe(true);
   });
 
-  it("builds a fresh game from saved prefs via gameFromConfig", () => {
+  it("defaults to Shaman Trial I. Ember Spark via gameFromConfig", () => {
     const state = gameFromConfig({
       ...DEFAULT_LAVA_FOUNTAIN_PREFS,
       preset: "custom",
@@ -78,11 +78,12 @@ describe("Lava Fountain serialization & URL codec", () => {
       showHoverFootprint: false,
       showClickParity: false,
     });
-    expect(state.mode).toBe("random");
-    expect(state.config.rows).toBe(4);
-    expect(state.config.cols).toBe(6);
-    expect(state.config.topology).toBe("diagonal");
-    expect(state.config.wrap).toBe(true);
+    expect(state.mode).toBe("campaign");
+    expect(state.campaignId).toBe("spark-3x3");
+    expect(state.config.rows).toBe(3);
+    expect(state.config.cols).toBe(3);
+    expect(state.config.topology).toBe("cross");
+    expect(state.config.wrap).toBe(false);
   });
 
   it("compares search params field-wise", () => {
@@ -163,7 +164,14 @@ describe("Lava Fountain serialization & URL codec", () => {
         keyboardShortcuts: true,
       }),
     ).toMatchObject({ preset: "5x5", topology: "cross" });
-    expect(parseLavaFountainPreferences({})).toMatchObject({ preset: "5x5" });
+    expect(parseLavaFountainPreferences({})).toMatchObject({
+      preset: "5x5",
+      showDailyButton: false,
+      showActionBar: true,
+      showHintButton: false,
+      showReplayBar: false,
+      showGameOverBanner: true,
+    });
     expect(() => parseLavaFountainPreferences({ preset: "bogus" })).toThrow();
     expect(() => parseLavaFountainPreferences({ customRows: 999 })).toThrow();
     expect(() => parseLavaFountainPreferences({ wrap: "yes" })).toThrow();

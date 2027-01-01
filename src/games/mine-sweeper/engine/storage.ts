@@ -1,5 +1,5 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
-import { DEFAULT_GAME_UI_PREFS } from "@/lib/gameUiPrefs";
+import { DEFAULT_GAME_UI_PREFS, getDefaultGameUiPrefs } from "@/lib/gameUiPrefs";
 import {
   ParseError,
   parseBoolean,
@@ -36,12 +36,19 @@ export const DEFAULT_MINE_SWEEPER_CONFIG: MineSweeperConfig = {
   ...DEFAULT_GAME_UI_PREFS,
 };
 
+export function getDefaultMineSweeperConfig(): MineSweeperConfig {
+  return {
+    ...DEFAULT_MINE_SWEEPER_CONFIG,
+    ...getDefaultGameUiPrefs(),
+  };
+}
+
 const PRESET_IDS = ["beginner", "intermediate", "expert", "custom"] as const;
 
 /** Strict parser for persisted Mine Sweeper settings. Missing fields use defaults; bad values throw. */
 export function parseMineSweeperConfig(raw: unknown): MineSweeperConfig {
   const source = parseRecord(raw, "config");
-  const defaults = DEFAULT_MINE_SWEEPER_CONFIG;
+  const defaults = getDefaultMineSweeperConfig();
   const preset = parseWithDefault(
     source.preset,
     (v, p) => parseEnum(v, PRESET_IDS, p),
@@ -160,6 +167,7 @@ export const mineSweeperPersistence = createGamePersistence<
   gameId: "mine-sweeper",
   configKey: "mine-sweeper:config",
   defaultConfig: DEFAULT_MINE_SWEEPER_CONFIG,
+  getDefaultConfig: getDefaultMineSweeperConfig,
   maxHistory: 100,
   parseConfig: parseMineSweeperConfig,
   parseHistoryPayload: parseMineSweeperHistoryPayload,

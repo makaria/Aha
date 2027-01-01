@@ -9,7 +9,7 @@ import {
   getShortestPathDagCells,
   tracePrimaryEscapePath,
 } from "./cat";
-import { getPrevCatIdx } from "./game";
+import { getPrevCatIdx, playTurn } from "./game";
 import { fromIndex, isBorder, toIndex } from "./hex";
 import type { ChatNoirState, EscapeField, HexCoord } from "./types";
 
@@ -105,7 +105,7 @@ export function computeWhatIfPreview(
  * forward escape potential, and Menger's min-cut.
  */
 export function computeBoardHint(state: ChatNoirState, field: EscapeField): number | null {
-  if (state.status !== "playing") return null;
+  if (state.mode !== "play" || state.status !== "playing") return null;
   if (state.rows * state.cols <= 225) {
     const topo = buildBoardTopology(state.rows, state.cols);
     const ws = createFieldWorkspace(topo.size);
@@ -131,4 +131,22 @@ export function computeBoardHint(state: ChatNoirState, field: EscapeField): numb
     field,
     prevCatIdx,
   });
+}
+
+/**
+ * Advances the game by one algorithmic blocker move using the Hint engine.
+ * Returns `null` when not actively playing or no legal move exists.
+ */
+export function stepAutoTrap(
+  state: ChatNoirState,
+  field?: EscapeField,
+): { next: ChatNoirState; moveIdx: number } | null {
+  if (state.mode !== "play" || state.status !== "playing") return null;
+  const escapeField = field ?? computeEscapeField(state.rows, state.cols, state.blocked);
+  const moveIdx = computeBoardHint(state, escapeField);
+  if (moveIdx === null) return null;
+  const coord = fromIndex(moveIdx, state.cols);
+  const next = playTurn(state, coord.x, coord.y);
+  if (next === state) return null;
+  return { next, moveIdx };
 }

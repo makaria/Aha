@@ -2,7 +2,7 @@ import type { Translate } from "@/i18n/catalog.types";
 import { getEnglishTranslator } from "@/i18n/translate";
 import { ParseError } from "@/lib/parse";
 import { buildSearchUrl, hasAnySearchParam, searchParamsEqual } from "@/lib/searchParams";
-import { configFromPreset, rehydrateLavaFountainBoard } from "./board";
+import { configFromPreset, createCampaignGame, rehydrateLavaFountainBoard } from "./board";
 import { applyMoveIndices } from "./game";
 import { decodeBoardBits, decodeMoveIndices, encodeBoardBits, encodeMoveIndices } from "./state";
 import { LAVA_FOUNTAIN_SEARCH_KEYS, parseLavaFountainSearch } from "../search";
@@ -148,7 +148,10 @@ export function gameFromSearch(search: LavaFountainSearchParams): LavaFountainSt
   return buildStateFromSearch(safe, DEFAULT_LAVA_FOUNTAIN_PREFS);
 }
 
-/** Builds a fresh game from persisted preferences (parsed before use). */
+const DEFAULT_CAMPAIGN_LEVEL_ID = "spark-3x3";
+
+/** Builds the default initial game (Shaman Trial `I. Ember Spark`) after validating saved prefs. */
 export function gameFromConfig(prefs: LavaFountainPreferences): LavaFountainState {
-  return buildStateFromSearch({}, parseLavaFountainPreferences(prefs));
+  parseLavaFountainPreferences(prefs);
+  return createCampaignGame(DEFAULT_CAMPAIGN_LEVEL_ID);
 }

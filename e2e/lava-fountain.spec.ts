@@ -19,25 +19,25 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.goto("Lava-Fountain");
 
     const cells = page.locator('[role="grid"] [role="gridcell"]');
-    await expect(cells).toHaveCount(25);
+    await expect(cells).toHaveCount(9);
     await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Redo", exact: true })).toHaveCount(0);
 
-    const centerCell = page.getByTestId("totem-2-2");
-    const initialState = await centerCell.getAttribute("data-state");
-    await centerCell.click();
+    const cornerCell = page.getByTestId("totem-0-0");
+    const initialState = await cornerCell.getAttribute("data-state");
+    await cornerCell.click();
     await expect(page).not.toHaveURL(/[?&]mv=/);
-    await expect(centerCell).toHaveAttribute(
+    await expect(cornerCell).toHaveAttribute(
       "data-state",
       initialState === "fire" ? "water" : "fire",
     );
 
     // Clicking the same cell twice cancels out its effect
-    await centerCell.click();
-    await expect(centerCell).toHaveAttribute("data-state", initialState!);
+    await cornerCell.click();
+    await expect(cornerCell).toHaveAttribute("data-state", initialState!);
 
     await page.getByRole("button", { name: "Retry" }).click();
-    await expect(centerCell).toHaveAttribute("data-state", initialState!);
+    await expect(cornerCell).toHaveAttribute("data-state", initialState!);
 
     // Optimal GF(2) Hint (hidden by default; enable in Settings)
     await expect(page.getByRole("button", { name: /^Hint/ })).toHaveCount(0);
@@ -96,6 +96,61 @@ test.describe("Lava Fountain E2E smoke", () => {
     await page.getByRole("button", { name: /Open Shaman Trials and Forged Boards/ }).click();
     const boardsDialog = page.getByRole("dialog", { name: "Trials & Forged Boards" });
     await expect(boardsDialog).toBeVisible();
+
+    // Verify fixed dialog height across tabs, non-overlapping flush sticky tablist, and zero x-overflow
+    const scroller = boardsDialog.locator("[data-sheet-scroll]");
+    const trialsHeight = await boardsDialog.evaluate((el) => el.getBoundingClientRect().height);
+    const beforeMetrics = await boardsDialog.evaluate((dlg) => {
+      const s = dlg.querySelector("[data-sheet-scroll]")!;
+      const tl = dlg.querySelector("[role=tablist]")!;
+      const sticky = tl.parentElement!;
+      const firstCard = dlg.querySelector("[role=tabpanel] .rounded-xl")!;
+      return {
+        scrollTopEdge: s.getBoundingClientRect().top,
+        stickyTop: sticky.getBoundingClientRect().top,
+        stickyBottom: sticky.getBoundingClientRect().bottom,
+        tablistTop: tl.getBoundingClientRect().top,
+        firstCardTop: firstCard.getBoundingClientRect().top,
+      };
+    });
+    expect(Math.abs(beforeMetrics.stickyTop - beforeMetrics.scrollTopEdge)).toBeLessThanOrEqual(1);
+    expect(beforeMetrics.firstCardTop).toBeGreaterThanOrEqual(beforeMetrics.stickyBottom - 0.5);
+
+    await scroller.evaluate((el) => {
+      el.scrollTop = 200;
+    });
+    const afterMetrics = await boardsDialog.evaluate((dlg) => {
+      const s = dlg.querySelector("[data-sheet-scroll]")!;
+      const tl = dlg.querySelector("[role=tablist]")!;
+      const sticky = tl.parentElement!;
+      return {
+        scrollTop: s.scrollTop,
+        overflowX: s.scrollWidth - s.clientWidth,
+        stickyTop: sticky.getBoundingClientRect().top,
+        tablistTop: tl.getBoundingClientRect().top,
+      };
+    });
+    expect(afterMetrics.scrollTop).toBeGreaterThan(0);
+    expect(afterMetrics.overflowX).toBeLessThanOrEqual(0);
+    expect(Math.abs(afterMetrics.stickyTop - beforeMetrics.scrollTopEdge)).toBeLessThanOrEqual(1);
+    expect(Math.abs(afterMetrics.tablistTop - beforeMetrics.tablistTop)).toBeLessThanOrEqual(1);
+
+    await boardsDialog.getByRole("tab", { name: /Forged Boards/ }).click();
+    const forgedHeight = await boardsDialog.evaluate((el) => el.getBoundingClientRect().height);
+    const forgedMetrics = await boardsDialog.evaluate((dlg) => {
+      const tl = dlg.querySelector("[role=tablist]")!;
+      const sticky = tl.parentElement!;
+      const panelFirstChild = dlg.querySelector("[role=tabpanel] > div > div")!;
+      return {
+        stickyBottom: sticky.getBoundingClientRect().bottom,
+        forgedHeaderTop: panelFirstChild.getBoundingClientRect().top,
+      };
+    });
+    expect(Math.abs(forgedHeight - trialsHeight)).toBeLessThanOrEqual(1);
+    expect(forgedMetrics.forgedHeaderTop).toBeGreaterThanOrEqual(forgedMetrics.stickyBottom - 0.5);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
+    await boardsDialog.getByRole("tab", { name: /Shaman Trials/ }).click();
+
     await boardsDialog.getByRole("button", { name: "Play I. Ember Spark" }).click();
     await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
 
@@ -166,7 +221,7 @@ test.describe("Lava Fountain E2E smoke", () => {
     const offlinePath = path.resolve("dist/offline/lava-fountain.html");
     await page.goto(pathToFileURL(offlinePath).href);
     await expect(page.getByRole("heading", { level: 1, name: /Lava Fountain/ })).toBeVisible();
-    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
     await page.getByTestId("totem-0-0").click();
 
     expect(errors).toEqual([]);

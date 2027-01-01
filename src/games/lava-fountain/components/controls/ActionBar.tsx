@@ -157,118 +157,130 @@ export function ActionBar({
             </button>
           </div>
 
-          {isForge ? (
-            <>
-              <Button
-                variant="primary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={!canSaveForge}
-                title={!canSaveForge ? forgeDisabledReason : undefined}
-                onClick={onPlayFromForge}
-              >
-                {t("game.lavaFountain.action.playBoard")}
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={!canSaveForge}
-                title={!canSaveForge ? forgeDisabledReason : undefined}
-                onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-              >
-                {justSaved
-                  ? t("game.lavaFountain.action.saved")
-                  : t("game.lavaFountain.action.save")}
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                onClick={onReset}
-              >
-                {t("game.lavaFountain.action.clearAll")}
-              </Button>
-              <span
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                  solving
-                    ? "border-line bg-subtle text-ink-muted"
-                    : solverResult?.solvable
-                      ? "border-brand-line bg-brand-soft text-brand-ink"
-                      : "border-warn-line bg-warn-soft text-warn-ink",
-                )}
-              >
-                {solving
-                  ? t("game.lavaFountain.action.checking")
-                  : solverResult?.solvable
-                    ? t("game.lavaFountain.action.solvable", {
-                        moves: solverResult.optimalMoves,
-                      })
-                    : t("game.lavaFountain.action.unsolvable")}
-              </span>
-            </>
-          ) : (
-            state.moves.length > 0 && (
-              <Button
-                variant="primary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                onClick={onReset}
-                title={t("game.lavaFountain.action.retryTitle")}
-                aria-keyshortcuts="R"
-              >
-                {t("game.lavaFountain.action.retry")}
-              </Button>
-            )
+          {!isForge && state.moves.length > 0 && (
+            <Button
+              variant="primary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              onClick={onReset}
+              title={t("game.lavaFountain.action.retryTitle")}
+              aria-keyshortcuts="R"
+            >
+              {t("game.lavaFountain.action.retry")}
+            </Button>
           )}
         </>
       }
-      right={
-        <>
-          {!isForge && (
-            <>
-              {showHint && state.status !== "won" && (
-                <Button
-                  variant={hintMode === "optimal" ? "primary" : "secondary"}
-                  aria-pressed={hintMode === "optimal"}
-                  className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                  onClick={onCycleOptimalHint}
-                  title={t("game.lavaFountain.action.hintTitle")}
-                  aria-keyshortcuts="H"
-                >
-                  {optimalLabel}
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={!canSavePlay}
-                onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-                title={
-                  canSavePlay ? t("game.lavaFountain.action.saveTitle") : playSaveDisabledReason
-                }
-              >
-                {justSaved
-                  ? t("game.lavaFountain.action.saved")
-                  : t("game.lavaFountain.action.save")}
-              </Button>
-            </>
-          )}
-
-          <div className="hidden lg:block">
+      center={
+        isForge ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2 sm:justify-start sm:border-t-0 sm:border-l sm:border-line sm:pt-0 sm:pl-2.5">
             <Button
-              variant="ghost"
+              variant="secondary"
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-              onClick={() => void shareState.share("summary")}
+              onClick={onReset}
             >
-              <span className="inline-grid items-center justify-items-center">
-                <span className="invisible col-start-1 row-start-1">{t("app.share.copied")}</span>
-                <span className="col-start-1 row-start-1">
-                  {shareState.copiedMode === "summary"
-                    ? t("app.share.copied")
-                    : t("app.share.share")}
-                </span>
-              </span>
+              {t("game.lavaFountain.action.clearAll")}
             </Button>
+            <span
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                solving
+                  ? "border-line bg-subtle text-ink-muted"
+                  : solverResult?.solvable
+                    ? "border-brand-line bg-brand-soft text-brand-ink"
+                    : "border-warn-line bg-warn-soft text-warn-ink",
+              )}
+            >
+              {solving
+                ? t("game.lavaFountain.action.checking")
+                : solverResult?.solvable
+                  ? t("game.lavaFountain.action.solvable", {
+                      moves: solverResult.optimalMoves,
+                    })
+                  : t("game.lavaFountain.action.unsolvable")}
+            </span>
           </div>
-        </>
+        ) : undefined
+      }
+      right={
+        isForge ? (
+          <>
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              disabled={!canSaveForge}
+              title={!canSaveForge ? forgeDisabledReason : undefined}
+              onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
+            >
+              {justSaved ? t("game.lavaFountain.action.saved") : t("game.lavaFountain.action.save")}
+            </Button>
+            <Button
+              variant="primary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              disabled={!canSaveForge}
+              title={!canSaveForge ? forgeDisabledReason : undefined}
+              onClick={onPlayFromForge}
+            >
+              {t("game.lavaFountain.action.playBoard")}
+            </Button>
+            <div className="hidden lg:block">
+              <Button
+                variant="ghost"
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                onClick={() => void shareState.share("summary")}
+              >
+                <span className="inline-grid items-center justify-items-center">
+                  <span className="invisible col-start-1 row-start-1">{t("app.share.copied")}</span>
+                  <span className="col-start-1 row-start-1">
+                    {shareState.copiedMode === "summary"
+                      ? t("app.share.copied")
+                      : t("app.share.share")}
+                  </span>
+                </span>
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {showHint && state.status !== "won" && (
+              <Button
+                variant={hintMode === "optimal" ? "primary" : "secondary"}
+                aria-pressed={hintMode === "optimal"}
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                onClick={onCycleOptimalHint}
+                title={t("game.lavaFountain.action.hintTitle")}
+                aria-keyshortcuts="H"
+              >
+                {optimalLabel}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              disabled={!canSavePlay}
+              onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
+              title={canSavePlay ? t("game.lavaFountain.action.saveTitle") : playSaveDisabledReason}
+            >
+              {justSaved ? t("game.lavaFountain.action.saved") : t("game.lavaFountain.action.save")}
+            </Button>
+
+            <div className="hidden lg:block">
+              <Button
+                variant="ghost"
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                onClick={() => void shareState.share("summary")}
+              >
+                <span className="inline-grid items-center justify-items-center">
+                  <span className="invisible col-start-1 row-start-1">{t("app.share.copied")}</span>
+                  <span className="col-start-1 row-start-1">
+                    {shareState.copiedMode === "summary"
+                      ? t("app.share.copied")
+                      : t("app.share.share")}
+                  </span>
+                </span>
+              </Button>
+            </div>
+          </>
+        )
       }
       footer={
         saveOpen ? (
