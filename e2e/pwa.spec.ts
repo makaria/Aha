@@ -359,13 +359,20 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
         .getByRole("button", { name: /Update Now/ });
       await expect(updateNowInMenu).toBeVisible();
 
-      // Click "Update Now" -> activates new SW, cleans old precache, and reloads
+      // Seed a legacy unrevisioned runtime cache to confirm activate prunes stale runtime caches
+      await page.evaluate(async () => {
+        const legacyCache = await caches.open("aha-runtime-v1");
+        await legacyCache.put("./legacy-entry", new Response("stale"));
+      });
+
+      // Click "Update Now" -> activates new SW, cleans old precache + legacy runtime cache, and reloads
       await Promise.all([page.waitForEvent("load"), updateNowInMenu.click()]);
       await waitForServiceWorkerReady(page);
 
       const cacheKeys = await page.evaluate(async () => caches.keys());
       expect(cacheKeys).toContain(`aha-precache-${newRev}`);
       expect(cacheKeys).not.toContain(`aha-precache-${oldRev}`);
+      expect(cacheKeys).not.toContain("aha-runtime-v1");
 
       expect(errors).toEqual([]);
     } finally {
@@ -464,6 +471,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     const openSuiteLink = popover.getByRole("link", { name: /Open All Games in Browser/ });
     await expect(openSuiteLink).toBeVisible();
     await expect(openSuiteLink).toHaveAttribute("target", "_blank");
+    await expect(popover.getByRole("link", { name: /Save Local HTML File/i })).toHaveCount(0);
     await singlePage.keyboard.press("Escape");
 
     // Reload preserves single-game locked mode and fits cleanly on Mobile & iPad
@@ -530,6 +538,60 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
 
     expect(suiteErrors).toEqual([]);
     await suiteContext.close();
+  });
+
+  test("downloads standalone offline HTML without SW interception or runtime caching", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({ baseURL, acceptDownloads: true });
+    const page = await context.newPage();
+    const errors = trackRuntimeErrors(page);
+
+    await page.goto("Chat-Noir");
+    await waitForServiceWorkerReady(page);
+
+    await page.locator("header").getByRole("button", { name: "Offline" }).click();
+    const popover = page.locator("header [popover]:popover-open");
+    const saveLink = popover.getByRole("link", { name: /Save Local HTML File/i });
+    await expect(saveLink).toBeVisible();
+
+    const expectedOfflineHtml = await fs.readFile(
+      path.resolve("dist/offline/chat-noir.html"),
+      "utf8",
+    );
+
+    const [download] = await Promise.all([page.waitForEvent("download"), saveLink.click()]);
+    const downloadPath = await download.path();
+    expect(downloadPath).toBeTruthy();
+    const downloadedHtml = await fs.readFile(downloadPath!, "utf8");
+    expect(downloadedHtml).toBe(expectedOfflineHtml);
+    expect(downloadedHtml).not.toContain('<link rel="modulepreload"');
+    expect(downloadedHtml).not.toContain("/assets/");
+
+    // Ensure direct navigation to offline/*.html under active SW is not rewritten to ./index.html
+    const response = await page.goto("offline/chat-noir.html");
+    expect(response?.status()).toBe(200);
+    const navigatedHtml = await response!.text();
+    expect(navigatedHtml).toBe(expectedOfflineHtml);
+
+    const cachedOfflineUrls = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const hits: string[] = [];
+      for (const key of keys) {
+        if (!key.startsWith("aha-runtime-")) continue;
+        const cache = await caches.open(key);
+        const requests = await cache.keys();
+        for (const req of requests) {
+          if (req.url.includes("/offline/")) hits.push(req.url);
+        }
+      }
+      return hits;
+    });
+    expect(cachedOfflineUrls).toEqual([]);
+
+    expect(errors).toEqual([]);
+    await context.close();
   });
 
   test("prompts Safari reload-to-install after SPA navigation so fresh HTML carries game manifest", async ({
