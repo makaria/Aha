@@ -6,10 +6,12 @@ import { useT } from "@/i18n/react";
 import {
   hexBoardSize,
   hexToPixel,
+  isBorder,
   pixelToHex,
   toIndex,
   type ChatNoirState,
   type EscapeField,
+  type ForgeTool,
 } from "../../engine";
 import { spriteScale } from "../cat/catAnimation";
 import { drawCanvasCat, loadCatPawSprite } from "../cat/canvasCat";
@@ -28,6 +30,8 @@ export interface HexBoardCanvasProps {
   onCellClick: (x: number, y: number) => void;
   catRevealKey?: number;
   hideCat?: boolean;
+  forgeTool?: ForgeTool;
+  isAutoTrapping?: boolean;
 }
 
 const HEX_RADIUS = 16;
@@ -62,9 +66,13 @@ export function HexBoardCanvas({
   onCellClick,
   catRevealKey = 0,
   hideCat = false,
+  forgeTool = "wall",
+  isAutoTrapping = false,
 }: HexBoardCanvasProps) {
   const t = useT();
-  const { rows, cols, cat, blocked, status, history, cursor } = state;
+  const { rows, cols, cat, blocked, status, history, cursor, mode } = state;
+  const isForge = mode === "forge";
+  const interactive = !isAutoTrapping && (isForge || status === "playing");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const boardGeometry = useBoardGeometry();
@@ -320,7 +328,14 @@ export function HexBoardCanvas({
             maxDist,
             isDark,
           });
-          const isHovered = status === "playing" && hoveredIdx === idx && !isBlocked && !isCat;
+          const isHovered =
+            interactive &&
+            hoveredIdx === idx &&
+            (isForge
+              ? forgeTool === "wall"
+                ? !isCat
+                : !isBorder(x, y, rows, cols)
+              : !isBlocked && !isCat);
           ctx.fillStyle = fill;
           ctx.strokeStyle = isHovered ? (isDark ? "#f8fafc" : "#0f172a") : stroke;
           ctx.fill();
@@ -377,6 +392,9 @@ export function HexBoardCanvas({
     history,
     hoveredIdx,
     isDark,
+    isForge,
+    forgeTool,
+    interactive,
     rows,
     showHeatmap,
     showPaths,
@@ -470,7 +488,7 @@ export function HexBoardCanvas({
           }}
           onPointerMove={(e) => {
             if (!pointersRef.current.has(e.pointerId)) {
-              if (e.pointerType === "mouse" && status === "playing") {
+              if (e.pointerType === "mouse" && interactive) {
                 const pt = clientToCanvas(e.currentTarget, e.clientX, e.clientY);
                 const worldX = (pt.x - camera.x) / camera.zoom;
                 const worldY = (pt.y - camera.y) / camera.zoom;
@@ -514,7 +532,7 @@ export function HexBoardCanvas({
               g.mode = "idle";
             }
 
-            if (!wasTap || status !== "playing") return;
+            if (!wasTap || !interactive) return;
             const pt = clientToCanvas(e.currentTarget, e.clientX, e.clientY);
             const worldX = (pt.x - camera.x) / camera.zoom;
             const worldY = (pt.y - camera.y) / camera.zoom;

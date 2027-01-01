@@ -3,6 +3,7 @@ import type {
   ChatNoirConfig,
   ChatNoirState,
   EscapeField,
+  ForgeTool,
   WhatIfPreview,
 } from "../../engine";
 import type { MindPhase } from "../panels/CatMindPanel";
@@ -33,6 +34,8 @@ export interface HexBoardProps {
   hideCat?: boolean;
   /** Changes force-remount SVG cells so color changes skip the CSS fill transition. */
   wallsSnapKey?: number;
+  forgeTool?: ForgeTool;
+  isAutoTrapping?: boolean;
 }
 
 /**
@@ -57,6 +60,8 @@ export function HexBoard({
   catRevealKey = 0,
   hideCat = false,
   wallsSnapKey = 1,
+  forgeTool = "wall",
+  isAutoTrapping = false,
 }: HexBoardProps) {
   if (useCanvas) {
     return (
@@ -71,6 +76,8 @@ export function HexBoard({
         onCellClick={onCellClick}
         catRevealKey={catRevealKey}
         hideCat={hideCat}
+        forgeTool={forgeTool}
+        isAutoTrapping={isAutoTrapping}
       />
     );
   }
@@ -95,6 +102,8 @@ export function HexBoard({
       catRevealKey={catRevealKey}
       hideCat={hideCat}
       wallsSnapKey={wallsSnapKey}
+      forgeTool={forgeTool}
+      isAutoTrapping={isAutoTrapping}
     />
   );
 }

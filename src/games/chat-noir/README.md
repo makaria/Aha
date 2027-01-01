@@ -5,7 +5,7 @@ Trap the black cat on a pointy-top odd-r hex board (`7×7`–`100×100`, default
 ## Gameplay & Modes
 
 - Three difficulty tiers: `easy` (Greedy 1-Cut), `normal` (0-ply 2-Cut), `hard` (Apex Cat with deterministic synchronous node budgets `HARD_APEX_OPTIONS`).
-- Random board, Daily Challenge, replay timeline (`moves + cursor`), and opt-in overlays (What-If preview, Cat's Mind trace, heatmap, escape paths, coordinates, generation animation) — all off by default.
+- Random board, Daily Challenge, Custom Board editor (`mode: "forge"` with wall toggling, cat placement, IndexedDB saved boards library, and shareable links), animated Auto-Trap playback (ActionBar when Hint Button is enabled, plus Lose banner), replay timeline (`moves + cursor`), and opt-in overlays (What-If preview, Cat's Mind trace, heatmap, escape paths, coordinates, generation animation) — all off by default.
 - `hard` boards generate in a module Web Worker (`engine/board/worker.ts`) with a wall-rain reveal animation; Retry / same-seed New Game reuse `state.initialBlocked` via `createChatNoirGameFromBlocked` (no Worker, no animation).
 - Board switches SVG ↔ Canvas via `shouldUseCanvas` (`>400` cells desktop, `>13` per side mobile).
 
@@ -27,9 +27,9 @@ Engine deep dives:
 
 ## State, URL & Share
 
-- `search.ts` params: `r`, `c?`, `d=e|n|h`, `w?` (initial walls), `m?` (user moves), `k?` (cat path, 3 bits/step, `7` = trapped), `s?` (seed metadata / generator fallback), `cat?` (non-centered start), `t?` (replay cursor).
-- URL/share (`buildChatNoirShareUrl`, `stateToSearch`) and history (`storage.ts`) both encode through `engine/state/codec.ts` snapshots.
-- Persistence: `gameId: "chat-noir"`, `configKey: "chat-noir:config"` (localStorage via `createLocalStore`), active session `chat-noir:active-session` + history in IndexedDB.
+- `search.ts` params: `r`, `c?`, `d=e|n|h`, `w?` (initial walls; `"A"` encodes an empty custom wall set), `m?` (user moves), `k?` (cat path, 3 bits/step, `7` = trapped), `s?` (seed metadata / generator fallback; omitted for custom boards with `seed === 0`), `cat?` (non-centered start), `t?` (replay cursor), `f?` (`1` when editing in Forge mode).
+- URL/share (`buildChatNoirShareUrl`, `stateToSearch`) and history (`storage.ts`) both encode through `engine/state/codec.ts` snapshots. Playable custom boards omit `f=1` when sharing so recipients open straight into Play mode.
+- Persistence: `gameId: "chat-noir"`, `configKey: "chat-noir:config"` (localStorage via `createLocalStore`), active session `chat-noir:active-session` + history + saved custom boards `chat-noir:custom-boards` (`idbKeyValueStore`, max 50) in IndexedDB. Auto-Trap games are excluded from history/stats/streak.
 
 ## Fragile Invariants
 

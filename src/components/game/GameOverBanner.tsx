@@ -20,6 +20,7 @@ export interface GameOverBannerProps {
   announcement?: string;
   getSharePayload: () => string | SharePayload;
   secondaryAction?: GameOverBannerAction;
+  extraActions?: GameOverBannerAction[];
   primaryAction: GameOverBannerAction;
 }
 
@@ -38,6 +39,7 @@ export function GameOverBanner({
   announcement,
   getSharePayload,
   secondaryAction,
+  extraActions,
   primaryAction,
 }: GameOverBannerProps) {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
@@ -86,6 +88,16 @@ export function GameOverBanner({
               ✕
             </button>
 
+            {extraActions?.map((action) => (
+              <Button
+                key={action.label}
+                variant="secondary"
+                className="min-h-9 px-2.5 py-1.5 text-xs sm:min-h-0"
+                onClick={action.onClick}
+              >
+                {action.label}
+              </Button>
+            ))}
             {secondaryAction && (
               <Button
                 variant="secondary"

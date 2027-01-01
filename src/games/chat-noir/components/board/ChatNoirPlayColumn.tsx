@@ -7,6 +7,7 @@ import {
   type ChatNoirConfig,
   type ChatNoirState,
   type EscapeField,
+  type ForgeTool,
   type GenerationProgress,
   type HexCoord,
   type WhatIfPreview,
@@ -35,6 +36,10 @@ export interface ChatNoirBoardStageProps {
   catRevealKey?: number;
   /** Hide the cat while the generation animation is playing. */
   hideCat?: boolean;
+  /** Active editing tool when in Forge mode. */
+  forgeTool?: ForgeTool;
+  /** Disable board interaction while Auto-Trap animates. */
+  isAutoTrapping?: boolean;
 }
 
 /**
@@ -58,8 +63,10 @@ export function ChatNoirBoardStage({
   generationKey = 0,
   catRevealKey = 0,
   hideCat = false,
+  forgeTool = "wall",
+  isAutoTrapping = false,
 }: ChatNoirBoardStageProps) {
-  const boardKey = `${state.seed}:${state.cursor}:${state.rows}:${state.cols}`;
+  const boardKey = `${state.mode}:${state.seed}:${state.cursor}:${state.rows}:${state.cols}`;
   const [hover, setHover] = useState<{ key: string; cell: HexCoord } | null>(null);
   const activeHover = hover !== null && hover.key === boardKey ? hover.cell : null;
   const deferredHover = useDeferredValue(activeHover);
@@ -84,7 +91,7 @@ export function ChatNoirBoardStage({
     return { ...state, initialBlocked: empty, blocked: empty };
   }, [wallsHidden, state]);
 
-  const whatIfEnabled = config.showWhatIf && !useCanvas;
+  const whatIfEnabled = config.showWhatIf && !useCanvas && state.mode === "play" && !isAutoTrapping;
   const whatIfPreview = useMemo<WhatIfPreview | null>(() => {
     if (!whatIfEnabled) return null;
     return computeWhatIfPreview(boardState, deferredHover);
@@ -126,6 +133,8 @@ export function ChatNoirBoardStage({
           catRevealKey={catRevealKey}
           hideCat={hideCat}
           wallsSnapKey={wallsHidden ? 0 : 1}
+          forgeTool={forgeTool}
+          isAutoTrapping={isAutoTrapping}
         />
         <RainingWallsOverlay
           isGenerating={isGenerating}

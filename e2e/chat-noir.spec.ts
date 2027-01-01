@@ -509,4 +509,99 @@ test.describe("Chat Noir E2E smoke", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("creates, saves, reloads, and shares a custom board with moved cat", async ({
+    page,
+    context,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("Chat-Noir?r=9&d=n&s=123");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(81);
+
+    // Switch to Edit mode
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Play Board" })).toBeVisible();
+
+    // Move cat to Row 3, Column 3
+    await page.getByRole("button", { name: "Move Cat" }).click();
+    await page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]').click();
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+
+    // Switch to Walls tool and clear all, then place one custom wall at Row 2, Column 2
+    await page.getByRole("button", { name: "Walls", exact: true }).click();
+    await page.getByRole("button", { name: "Clear" }).click();
+    await page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]').click();
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
+    // Save custom board to IndexedDB library
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByLabel("Custom board name").fill("Corner Test");
+    await page.getByRole("button", { name: "Save Board" }).click();
+
+    // Verify Share link omits f=1 and opens in Play mode with exact wall + cat
+    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: /Copy Step Link/ }).click();
+    const shareUrl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(shareUrl).not.toMatch(/[?&]f=1/);
+    expect(shareUrl).toMatch(/[?&]cat=/);
+
+    await page.goto(shareUrl);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
+    // Verify saved board is listed in Boards dialog and can be played
+    await page.getByRole("button", { name: "Open saved custom boards" }).click();
+    const dialog = page.getByRole("dialog", { name: "Custom Boards" });
+    await expect(dialog.getByText(/Corner Test/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Play Corner Test" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("gates Auto-Trap behind Hint setting, animates to win, and excludes from history", async ({
+    page,
+  }) => {
+    const errors = trackRuntimeErrors(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("Chat-Noir?r=7&d=e&s=1");
+    await expect(page.locator('svg [role="gridcell"]')).toHaveCount(49);
+
+    // Hidden by default when Hint Button setting is off
+    await expect(page.getByRole("button", { name: "Auto-Trap" })).toHaveCount(0);
+
+    // Enable Hint Button in Settings
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page.getByRole("switch", { name: /Hint Button/ }).click();
+
+    const autoTrapBtn = page.getByRole("button", { name: "Auto-Trap" });
+    await expect(autoTrapBtn).toBeVisible();
+    await autoTrapBtn.click();
+
+    await expect(page.getByText("Trapped by Auto-Trap (not counted in stats).")).toBeVisible({
+      timeout: 15000,
+    });
+
+    // History stays at 0 because Auto-Trap games are excluded from stats
+    await expect(
+      page.locator('[data-game-slot="top-bar"]').getByRole("button", { name: /^History/ }),
+    ).not.toContainText("(1)");
+
+    expect(errors).toEqual([]);
+  });
 });

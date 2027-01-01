@@ -1,22 +1,31 @@
 import { bestWinValue, createGamePersistence } from "@/lib/gamePersistence";
 import { DEFAULT_GAME_UI_PREFS, type GameUiPreferences } from "@/lib/gameUiPrefs";
+import { idbKeyValueStore, type KeyValueStore } from "@/lib/kvStore";
 import {
   ParseError,
   parseBoolean,
   parseEnum,
+  parseFiniteNumber,
   parseIntegerInRange,
+  parseNonEmptyString,
+  parseNonNegInt,
   parseOptional,
   parseRecord,
+  parseString,
   parseUiPrefs,
   parseWithDefault,
 } from "@/lib/parse";
+import { reportRestoreIssue } from "@/lib/restoreNotice";
 import {
+  countWalls,
   createChatNoirGameFromSnapshot,
   DEFAULT_GRID_SIZE,
   generateStartBlocked,
   MAX_GRID_SIZE,
   MIN_GRID_SIZE,
 } from "./game";
+import { fromIndex, isBorder } from "./hex";
+import { EMPTY_WALLS_TOKEN } from "./serialization";
 import {
   decodeCatMoves,
   decodeUserMoves,
@@ -27,7 +36,7 @@ import {
   getInitialCatIndex,
   getStateCatPath,
 } from "./state";
-import { DIFFICULTIES, type ChatNoirState, type Difficulty } from "./types";
+import { DIFFICULTIES, type ChatNoirState, type Difficulty, type SavedCustomBoard } from "./types";
 
 export interface ChatNoirConfig extends GameUiPreferences {
   difficulty: Difficulty;
@@ -249,12 +258,13 @@ export const chatNoirPersistence = createGamePersistence<
   parseConfig: parseChatNoirConfig,
   parseHistoryPayload: parseChatNoirHistoryPayload,
   toHistoryPayload: (state) => {
-    if (state.status === "playing") return null;
+    if (state.mode === "forge" || state.status === "playing") return null;
     const cells = state.rows * state.cols;
     const moves = state.moves.slice(0, state.cursor);
     const startCat = getInitialCatIndex(state);
     const catPath = getStateCatPath(state).slice(0, moves.length + 1);
-    const walls = encodeWalls(state.initialBlocked);
+    const encodedWalls = encodeWalls(state.initialBlocked);
+    const w = encodedWalls || (state.seed === 0 ? EMPTY_WALLS_TOKEN : undefined);
     return {
       seed: state.seed,
       difficulty: state.difficulty,
@@ -262,13 +272,88 @@ export const chatNoirPersistence = createGamePersistence<
       cols: state.cols,
       outcome: state.status,
       movesCount: state.cursor,
-      ...(walls ? { w: walls } : {}),
+      ...(w !== undefined ? { w } : {}),
       m: encodeUserMoves(moves, cells),
       k: encodeCatMoves(state.cols, catPath),
       cat: startCat,
     };
   },
 });
+
+const CUSTOM_BOARDS_KEY = "chat-noir:custom-boards";
+export const MAX_SAVED_CUSTOM_BOARDS = 50;
+
+/** Strict parser for a saved custom Chat Noir board entry. Throws ParseError if corrupt. */
+export function parseSavedCustomBoard(raw: unknown): SavedCustomBoard {
+  const source = parseRecord(raw, "customBoard");
+  const rows = parseIntegerInRange(source.rows, MIN_GRID_SIZE, MAX_GRID_SIZE, "customBoard.rows");
+  const cols = parseIntegerInRange(source.cols, MIN_GRID_SIZE, MAX_GRID_SIZE, "customBoard.cols");
+  const total = rows * cols;
+  const cat = parseIntegerInRange(source.cat, 0, total - 1, "customBoard.cat");
+  const catCoord = fromIndex(cat, cols);
+  if (isBorder(catCoord.x, catCoord.y, rows, cols)) {
+    throw new ParseError("customBoard.cat", "cat cannot start on border");
+  }
+  const w = parseNonEmptyString(source.w, "customBoard.w");
+  let blocked: Uint8Array;
+  try {
+    blocked = decodeWalls(w, total);
+  } catch (err) {
+    throw new ParseError("customBoard.w", err instanceof Error ? err.message : "invalid walls");
+  }
+  if (blocked[cat] !== 0) {
+    throw new ParseError("customBoard.cat", "cat cannot start on a wall");
+  }
+  const wallCount = parseNonNegInt(source.wallCount, "customBoard.wallCount");
+  if (wallCount !== countWalls(blocked)) {
+    throw new ParseError("customBoard.wallCount", "does not match encoded walls");
+  }
+  const createdAt = parseFiniteNumber(source.createdAt, "customBoard.createdAt");
+  if (createdAt < 0) throw new ParseError("customBoard.createdAt", "must be non-negative");
+  return {
+    id: parseNonEmptyString(source.id, "customBoard.id"),
+    name: parseString(source.name, "customBoard.name"),
+    rows,
+    cols,
+    difficulty: parseEnum(source.difficulty, DIFFICULTIES, "customBoard.difficulty"),
+    cat,
+    w,
+    wallCount,
+    createdAt,
+  };
+}
+
+export async function loadSavedCustomBoards(
+  store: KeyValueStore = idbKeyValueStore,
+): Promise<SavedCustomBoard[]> {
+  const loaded = await store.get<unknown>(CUSTOM_BOARDS_KEY);
+  if (loaded === null) return [];
+  if (!Array.isArray(loaded)) {
+    reportRestoreIssue("forged-boards");
+    return [];
+  }
+  const out: SavedCustomBoard[] = [];
+  let dropped = false;
+  for (const item of loaded) {
+    try {
+      out.push(parseSavedCustomBoard(item));
+    } catch {
+      dropped = true;
+    }
+  }
+  if (dropped) {
+    // Keep the raw stored list untouched for recovery; just exclude invalid entries in memory.
+    reportRestoreIssue("forged-boards");
+  }
+  return out;
+}
+
+export async function persistSavedCustomBoards(
+  boards: SavedCustomBoard[],
+  store: KeyValueStore = idbKeyValueStore,
+): Promise<void> {
+  await store.set(CUSTOM_BOARDS_KEY, boards.slice(0, MAX_SAVED_CUSTOM_BOARDS));
+}
 
 export function computeBestMoves(
   history: readonly ChatNoirHistoryEntry[],
