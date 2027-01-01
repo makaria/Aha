@@ -166,81 +166,7 @@ export function ActionBar({
             </button>
           </div>
 
-          {isForge ? (
-            <>
-              <div
-                role="group"
-                aria-label={t("game.chatNoir.action.toolGroupLabel")}
-                className="inline-flex rounded-lg bg-subtle p-0.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={forgeTool === "wall"}
-                  onClick={() => onSelectForgeTool("wall")}
-                  className={cn(
-                    "min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                    forgeTool === "wall"
-                      ? "bg-surface text-ink shadow-xs"
-                      : "text-ink-muted hover:text-ink",
-                  )}
-                >
-                  {t("game.chatNoir.action.toolWalls")}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={forgeTool === "cat"}
-                  onClick={() => onSelectForgeTool("cat")}
-                  className={cn(
-                    "min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold transition-colors sm:min-h-0",
-                    forgeTool === "cat"
-                      ? "bg-surface text-ink shadow-xs"
-                      : "text-ink-muted hover:text-ink",
-                  )}
-                >
-                  {t("game.chatNoir.action.toolCat")}
-                </button>
-              </div>
-
-              <Button
-                variant="primary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={!playability.playable}
-                title={!playability.playable ? disabledReason : undefined}
-                onClick={onPlayFromForge}
-              >
-                {t("game.chatNoir.action.playBoard")}
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={!playability.playable}
-                title={!playability.playable ? disabledReason : undefined}
-                onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
-              >
-                {justSaved ? t("game.chatNoir.action.saved") : t("game.chatNoir.action.save")}
-              </Button>
-              <Button
-                variant="secondary"
-                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
-                disabled={wallCount === 0}
-                onClick={onClearForge}
-              >
-                {t("game.chatNoir.action.clear")}
-              </Button>
-              <span
-                className={cn(
-                  "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                  playability.playable
-                    ? "border-brand-line bg-brand-soft text-brand-ink"
-                    : "border-warn-line bg-warn-soft text-warn-ink",
-                )}
-              >
-                {playability.playable
-                  ? t("game.chatNoir.action.ready", { walls: wallCount, dist: catDist })
-                  : disabledReason}
-              </span>
-            </>
-          ) : (
+          {!isForge && (
             <>
               <Button
                 variant="secondary"
@@ -310,15 +236,96 @@ export function ActionBar({
         </>
       }
       center={
-        isReviewing ? (
+        isForge ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2 sm:justify-start sm:border-t-0 sm:border-l sm:border-line sm:pt-0 sm:pl-2.5">
+            <div className="flex items-center gap-1.5">
+              <div
+                role="group"
+                aria-label={t("game.chatNoir.action.toolGroupLabel")}
+                className="inline-flex rounded-lg bg-subtle p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={forgeTool === "wall"}
+                  onClick={() => onSelectForgeTool("wall")}
+                  className={cn(
+                    "min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                    forgeTool === "wall"
+                      ? "bg-surface text-ink shadow-xs"
+                      : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {t("game.chatNoir.action.toolWalls")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={forgeTool === "cat"}
+                  onClick={() => onSelectForgeTool("cat")}
+                  className={cn(
+                    "min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold transition-colors sm:min-h-0",
+                    forgeTool === "cat"
+                      ? "bg-surface text-ink shadow-xs"
+                      : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {t("game.chatNoir.action.toolCat")}
+                </button>
+              </div>
+              <Button
+                variant="secondary"
+                className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+                disabled={wallCount === 0}
+                onClick={onClearForge}
+              >
+                {t("game.chatNoir.action.clear")}
+              </Button>
+            </div>
+            <span
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                playability.playable
+                  ? "border-brand-line bg-brand-soft text-brand-ink"
+                  : "border-warn-line bg-warn-soft text-warn-ink",
+              )}
+            >
+              {playability.playable
+                ? t("game.chatNoir.action.ready", { walls: wallCount, dist: catDist })
+                : disabledReason}
+            </span>
+          </div>
+        ) : isReviewing ? (
           <span className="hidden sm:inline">
             {t("game.chatNoir.action.reviewing", { cursor, total: totalMoves })}
           </span>
         ) : null
       }
       right={
-        <>
-          {!isForge && (
+        isForge ? (
+          <>
+            <Button
+              variant="secondary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              disabled={!playability.playable}
+              title={!playability.playable ? disabledReason : undefined}
+              onClick={() => (saveOpen ? setSaveOpen(false) : openSaveForm())}
+            >
+              {justSaved ? t("game.chatNoir.action.saved") : t("game.chatNoir.action.save")}
+            </Button>
+            <Button
+              variant="primary"
+              className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
+              disabled={!playability.playable}
+              title={!playability.playable ? disabledReason : undefined}
+              onClick={onPlayFromForge}
+            >
+              {t("game.chatNoir.action.playBoard")}
+            </Button>
+            <div className="hidden lg:flex">
+              <ShareMenu getShareText={getShareText} />
+            </div>
+          </>
+        ) : (
+          <>
             <Button
               variant="secondary"
               className="min-h-8 px-2.5 py-1 text-xs sm:min-h-0"
@@ -328,11 +335,11 @@ export function ActionBar({
             >
               {justSaved ? t("game.chatNoir.action.saved") : t("game.chatNoir.action.save")}
             </Button>
-          )}
-          <div className="hidden lg:flex">
-            <ShareMenu getShareText={getShareText} />
-          </div>
-        </>
+            <div className="hidden lg:flex">
+              <ShareMenu getShareText={getShareText} />
+            </div>
+          </>
+        )
       }
       footer={
         saveOpen ? (

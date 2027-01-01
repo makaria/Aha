@@ -523,6 +523,33 @@ test.describe("Chat Noir E2E smoke", () => {
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await expect(page.getByRole("button", { name: "Play Board" })).toBeVisible();
 
+    // Verify clean 2-row Edit toolbar on Mobile (375px)
+    await page.setViewportSize({ width: 375, height: 812 });
+    const rowTop = (label: string) =>
+      page
+        .locator('[data-game-slot="action-bar"]')
+        .getByRole("button", { name: label, exact: true })
+        .evaluate((el) => el.getBoundingClientRect().top);
+    const [editTop, saveTop, playBoardTop, wallsTop, moveCatTop, clearTop] = await Promise.all([
+      rowTop("Edit"),
+      rowTop("Save"),
+      rowTop("Play Board"),
+      rowTop("Walls"),
+      rowTop("Move Cat"),
+      rowTop("Clear"),
+    ]);
+    expect(
+      Math.max(editTop, saveTop, playBoardTop) - Math.min(editTop, saveTop, playBoardTop),
+    ).toBeLessThanOrEqual(4);
+    expect(
+      Math.max(wallsTop, moveCatTop, clearTop) - Math.min(wallsTop, moveCatTop, clearTop),
+    ).toBeLessThanOrEqual(4);
+    expect(wallsTop).toBeGreaterThan(playBoardTop + 20);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1280, height: 720 });
+
     // Move cat to Row 3, Column 3
     await page.getByRole("button", { name: "Move Cat" }).click();
     await page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]').click();
