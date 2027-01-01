@@ -71,7 +71,7 @@ function LavaFountainBoardsButton({
     <>
       <Button
         variant="secondary"
-        className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:min-h-0 sm:min-w-0 sm:px-2.5 sm:py-1.5"
+        className="min-h-9 min-w-9 shrink-0 whitespace-nowrap px-2 py-1 text-xs sm:px-2.5 sm:py-1.5"
         onClick={() => setBoardsOpen(true)}
         aria-label={t("game.lavaFountain.boards.buttonAria")}
         title={t("game.lavaFountain.boards.buttonTitle")}
@@ -102,6 +102,8 @@ function LavaFountainBoardsButton({
         onClose={() => setBoardsOpen(false)}
         size="lg"
         mobileOnly={false}
+        fixedHeight
+        flushTop
       >
         <BoardsDialog
           initialTab="trials"

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components";
 import { useInlineDeleteConfirm } from "@/hooks/useInlineDeleteConfirm";
 import { useT } from "@/i18n/react";
@@ -50,6 +50,7 @@ export function BoardsDialog({
 }: BoardsDialogProps) {
   const t = useT();
   const [tab, setTab] = useState<BoardsDialogTab>(initialTab);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const baseId = useId();
   const trialsTabId = `${baseId}-trials-tab`;
   const forgedTabId = `${baseId}-forged-tab`;
@@ -57,81 +58,85 @@ export function BoardsDialog({
   const { confirmDeleteId, setConfirmDeleteId, confirmRef, clearAfterDelete, setTriggerRef } =
     useInlineDeleteConfirm<string>();
 
+  const selectTab = (next: BoardsDialogTab) => {
+    setTab(next);
+    rootRef.current?.closest("[data-sheet-scroll]")?.scrollTo({ top: 0 });
+  };
+
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
       e.preventDefault();
       const next: BoardsDialogTab = tab === "trials" ? "forged" : "trials";
-      setTab(next);
+      selectTab(next);
       document.getElementById(next === "trials" ? trialsTabId : forgedTabId)?.focus();
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
       e.preventDefault();
       const next: BoardsDialogTab = tab === "trials" ? "forged" : "trials";
-      setTab(next);
+      selectTab(next);
       document.getElementById(next === "trials" ? trialsTabId : forgedTabId)?.focus();
     } else if (e.key === "Home") {
       e.preventDefault();
-      setTab("trials");
+      selectTab("trials");
       document.getElementById(trialsTabId)?.focus();
     } else if (e.key === "End") {
       e.preventDefault();
-      setTab("forged");
+      selectTab("forged");
       document.getElementById(forgedTabId)?.focus();
     }
   };
 
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <div
-        role="tablist"
-        aria-label={t("game.lavaFountain.boards.libraryLabel")}
-        className="flex rounded-xl bg-subtle p-1"
-        onKeyDown={handleTabKeyDown}
-      >
-        <button
-          type="button"
-          role="tab"
-          id={trialsTabId}
-          aria-selected={tab === "trials"}
-          aria-controls={panelId}
-          tabIndex={tab === "trials" ? 0 : -1}
-          onClick={() => setTab("trials")}
-          className={cn(
-            "min-h-8 flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-            tab === "trials" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
-          )}
+    <div ref={rootRef} className="flex flex-col text-sm">
+      <div className="sticky top-0 z-10 -mx-5 bg-surface px-5 pt-4 pb-3">
+        <div
+          role="tablist"
+          aria-label={t("game.lavaFountain.boards.libraryLabel")}
+          className="flex rounded-xl bg-subtle p-1"
+          onKeyDown={handleTabKeyDown}
         >
-          {t("game.lavaFountain.boards.trialsTab", { count: CAMPAIGN_LEVELS.length })}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id={forgedTabId}
-          aria-selected={tab === "forged"}
-          aria-controls={panelId}
-          tabIndex={tab === "forged" ? 0 : -1}
-          onClick={() => setTab("forged")}
-          className={cn(
-            "min-h-8 flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
-            tab === "forged" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
-          )}
-        >
-          {t("game.lavaFountain.boards.forgedTab", { count: savedForgedBoards.length })}
-        </button>
+          <button
+            type="button"
+            role="tab"
+            id={trialsTabId}
+            aria-selected={tab === "trials"}
+            aria-controls={panelId}
+            tabIndex={tab === "trials" ? 0 : -1}
+            onClick={() => selectTab("trials")}
+            className={cn(
+              "min-h-8 flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+              tab === "trials" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+            )}
+          >
+            {t("game.lavaFountain.boards.trialsTab", { count: CAMPAIGN_LEVELS.length })}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id={forgedTabId}
+            aria-selected={tab === "forged"}
+            aria-controls={panelId}
+            tabIndex={tab === "forged" ? 0 : -1}
+            onClick={() => selectTab("forged")}
+            className={cn(
+              "min-h-8 flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors",
+              tab === "forged" ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+            )}
+          >
+            {t("game.lavaFountain.boards.forgedTab", { count: savedForgedBoards.length })}
+          </button>
+        </div>
       </div>
 
       <div
         role="tabpanel"
         id={panelId}
         aria-labelledby={tab === "trials" ? trialsTabId : forgedTabId}
-        className="h-[55dvh] min-h-0"
       >
         {tab === "trials" ? (
           <div
             role="region"
             aria-label={t("game.lavaFountain.boards.trialsListLabel")}
-            tabIndex={0}
-            className="flex h-full flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-            style={{ scrollbarGutter: "stable" }}
+            className="flex flex-col gap-2"
           >
             {CAMPAIGN_LEVELS.map((level) => {
               const active = activeCampaignId === level.id;
@@ -175,7 +180,7 @@ export function BoardsDialog({
             })}
           </div>
         ) : (
-          <div className="flex h-full min-h-0 flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs text-ink-muted">
                 {storageAvailable
@@ -205,9 +210,7 @@ export function BoardsDialog({
               <div
                 role="region"
                 aria-label={t("game.lavaFountain.boards.forgedListLabel")}
-                tabIndex={0}
-                className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-                style={{ scrollbarGutter: "stable" }}
+                className="flex flex-col gap-2"
                 onKeyDown={(e) => {
                   if (e.key === "Escape" && confirmDeleteId !== null) {
                     e.preventDefault();

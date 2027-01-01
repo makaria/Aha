@@ -568,6 +568,25 @@ test.describe("Chat Noir E2E smoke", () => {
       page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
     ).toHaveAttribute("aria-label", /Black Cat/);
 
+    // Switching difficulty on a custom board keeps the custom cat and walls intact
+    await page
+      .locator('[data-game-slot="top-bar"]')
+      .getByRole("button", { name: "Settings" })
+      .click();
+    await page
+      .getByRole("group", { name: "Difficulty" })
+      .getByRole("button", { name: "Hard" })
+      .click();
+    await expect(page).toHaveURL(/[?&]d=h/);
+    await expect(page).not.toHaveURL(/[?&]s=/);
+    await expect(page.locator('[data-game-slot="top-bar"]')).toContainText("Hard");
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 3, Column 3,"]'),
+    ).toHaveAttribute("aria-label", /Black Cat/);
+    await expect(
+      page.locator('svg [role="gridcell"][aria-label^="Row 2, Column 2,"]'),
+    ).toHaveAttribute("aria-label", /blocked wall/);
+
     expect(errors).toEqual([]);
   });
 

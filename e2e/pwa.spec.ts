@@ -83,7 +83,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
 
     // Lava Fountain (never visited online in this context) loads & plays offline
     await page.goto("Lava-Fountain");
-    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(25);
+    await expect(page.locator('[role="grid"] [role="gridcell"]')).toHaveCount(9);
     const totem = page.getByTestId("totem-2-2");
     const initialTotemState = await totem.getAttribute("data-state");
     await totem.click();
@@ -687,7 +687,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
         badUrl: "Lava-Fountain?m=bogus",
         cleanPath: /\/Lava-Fountain\/?$/,
         cellSelector: '[role="grid"] [role="gridcell"]',
-        cellCount: 25,
+        cellCount: 9,
       },
       {
         badUrl: "Chat-Noir?r=11&d=n&s=123&w=g",
@@ -705,7 +705,7 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
         badUrl: "Lava-Fountain?m=random&p=5x5&mv=____",
         cleanPath: /\/Lava-Fountain\/?$/,
         cellSelector: '[role="grid"] [role="gridcell"]',
-        cellCount: 25,
+        cellCount: 9,
       },
     ];
 

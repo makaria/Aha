@@ -563,9 +563,42 @@ export function useChatNoirSession({
         commitState({ ...cur, difficulty });
         return;
       }
+      if (cur.seed === 0) {
+        cancelPendingGeneration();
+        resetAutoTrapTracking();
+        setHintCellIdx(null);
+        const startCat = fromIndex(getInitialCatIndex(cur), cur.cols);
+        commitState(
+          createChatNoirGameFromBlocked(
+            cur.rows,
+            cur.cols,
+            difficulty,
+            0,
+            cur.initialBlocked.slice(),
+            [],
+            0,
+            startCat,
+          ),
+        );
+        const newGameKey =
+          difficulty === "easy"
+            ? "game.chatNoir.announce.newGame.easy"
+            : difficulty === "normal"
+              ? "game.chatNoir.announce.newGame.normal"
+              : "game.chatNoir.announce.newGame.hard";
+        setAnnouncement(msg(newGameKey, { rows: cur.rows, cols: cur.cols }));
+        return;
+      }
       startNewGame({ difficulty });
     },
-    [updateConfig, stateRef, commitState, startNewGame],
+    [
+      updateConfig,
+      stateRef,
+      commitState,
+      cancelPendingGeneration,
+      resetAutoTrapTracking,
+      startNewGame,
+    ],
   );
 
   const selectGridSize = useCallback(

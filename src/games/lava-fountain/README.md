@@ -4,7 +4,7 @@ Quell the Shaman's burning totems by flipping a totem and its neighbours (Lights
 
 ## Gameplay & Modes
 
-- Modes: `random`, `daily`, `campaign` (`CAMPAIGN_LEVELS`), and `forge` (custom board editor with saved boards).
+- Modes: `random`, `daily`, `campaign` (`CAMPAIGN_LEVELS`; bare `/Lava-Fountain` and standalone offline HTML default to `I. Ember Spark` / `spark-3x3`), and `forge` (custom board editor with saved boards).
 - Presets `3×3`–`7×7` plus custom `2..16` per side (`16×16` UI cap); topologies `cross` (`+`), `diagonal` (`×`), `burst` (`3×3`), flat or toroidal wrap.
 - Replay timeline (`moves + cursor`, no Undo/Redo buttons), Totem Mind panel (hints/parity), and campaign/forge dialogs.
 - Solver is synchronous (`useMemo`, no Web Worker): structural GF(2) reductions with a 16-entry LRU factorization cache.

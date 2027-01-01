@@ -37,7 +37,7 @@ export function BoardsDialog({
     useInlineDeleteConfirm<string>();
 
   return (
-    <div className="flex h-[55dvh] min-h-0 flex-col gap-3 text-sm">
+    <div className="flex flex-col gap-3 text-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs text-ink-muted">
           {storageAvailable
@@ -65,9 +65,7 @@ export function BoardsDialog({
         <div
           role="region"
           aria-label={t("game.chatNoir.boards.listLabel")}
-          tabIndex={0}
-          className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
-          style={{ scrollbarGutter: "stable" }}
+          className="flex flex-col gap-2"
           onKeyDown={(e) => {
             if (e.key === "Escape" && confirmDeleteId !== null) {
               e.preventDefault();
