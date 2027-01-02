@@ -381,6 +381,203 @@ test.describe("PWA offline, manifests, and opt-in updates", () => {
     }
   });
 
+  test("busts cache with __sw_rev and aborts SW update if precached HTML fails revision verification", async ({
+    browser,
+  }) => {
+    const distDir = path.resolve("dist");
+    const rawBase = process.env.BASE_PATH ?? "/";
+    const normalizedBase = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+    const originalSwText = await fs.readFile(path.join(distDir, "sw.js"), "utf8");
+    const revMatch = /const SW_REVISION = "([^"]+)";/.exec(originalSwText);
+    expect(revMatch).toBeTruthy();
+    const oldRev = revMatch![1];
+    const newRev = `${oldRev}-revcheck`;
+    const bumpedSwText = originalSwText.replace(
+      `const SW_REVISION = "${oldRev}";`,
+      `const SW_REVISION = "${newRev}";`,
+    );
+
+    const manifestMatch = /const PRECACHE_MANIFEST = (\[[\s\S]*?\n\]);/.exec(originalSwText);
+    expect(manifestMatch).toBeTruthy();
+    const precacheManifest = JSON.parse(manifestMatch![1]) as Array<{
+      url: string;
+      revision: string;
+      immutable: boolean;
+    }>;
+    const chatNoirEntry = precacheManifest.find((entry) => entry.url === "./Chat-Noir/index.html");
+    expect(chatNoirEntry).toBeTruthy();
+    const expectedChatNoirRev = chatNoirEntry!.revision;
+    const realChatNoirHtml = await fs.readFile(
+      path.join(distDir, "Chat-Noir", "index.html"),
+      "utf8",
+    );
+
+    let serveUpdatedSw = false;
+    let corruptChatNoirHtml = false;
+    const chatNoirRequests: string[] = [];
+
+    const server = http.createServer(async (req, res) => {
+      const reqUrl = new URL(req.url ?? "/", "http://127.0.0.1");
+      const reqPath = reqUrl.pathname;
+      if (!reqPath.startsWith(normalizedBase)) {
+        res.statusCode = 404;
+        res.end("Not found");
+        return;
+      }
+
+      const relPath = reqPath.slice(normalizedBase.length).replace(/^\/+/, "");
+      if (relPath === "sw.js") {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.end(serveUpdatedSw ? bumpedSwText : originalSwText);
+        return;
+      }
+
+      if (relPath === "Chat-Noir/index.html") {
+        chatNoirRequests.push(req.url ?? "");
+        if (serveUpdatedSw) {
+          const revParam = reqUrl.searchParams.get("__sw_rev");
+          if (corruptChatNoirHtml || revParam !== expectedChatNoirRev) {
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            res.end("<!doctype html><html><body>stale</body></html>");
+            return;
+          }
+          res.statusCode = 200;
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.end(realChatNoirHtml);
+          return;
+        }
+      }
+
+      let filePath = path.resolve(distDir, relPath);
+      if (!filePath.startsWith(distDir)) {
+        res.statusCode = 403;
+        res.end("Forbidden");
+        return;
+      }
+
+      try {
+        const stat = await fs.stat(filePath);
+        if (stat.isDirectory()) {
+          filePath = path.join(filePath, "index.html");
+        }
+      } catch {
+        filePath = path.join(distDir, "index.html");
+      }
+
+      try {
+        const data = await fs.readFile(filePath);
+        const ext = path.extname(filePath);
+        res.statusCode = 200;
+        res.setHeader("Content-Type", MIME_TYPES[ext] ?? "application/octet-stream");
+        res.end(data);
+      } catch {
+        res.statusCode = 404;
+        res.end("Not found");
+      }
+    });
+
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", () => resolve());
+    });
+    const { port } = server.address() as AddressInfo;
+    const serverBaseURL = `http://127.0.0.1:${port}${normalizedBase}`;
+
+    const context = await browser.newContext({ baseURL: serverBaseURL });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(`pageerror: ${err.message}`));
+
+    try {
+      // Phase 1: Install initial valid SW
+      await page.goto("./");
+      await waitForServiceWorkerReady(page);
+
+      // Phase 2: Serve bumped SW + corrupted Chat-Noir/index.html -> install must abort
+      serveUpdatedSw = true;
+      corruptChatNoirHtml = true;
+
+      await page.locator("header").getByRole("button", { name: "Offline" }).click();
+      const offlinePopover = page.locator("header [popover]:popover-open");
+      await offlinePopover.getByRole("button", { name: /Check for Updates/ }).click();
+      await expect(offlinePopover.getByText("Check failed")).toBeVisible({ timeout: 10_000 });
+      await expect(offlinePopover.getByRole("button", { name: /Update Now/ })).toHaveCount(0);
+
+      expect(chatNoirRequests.some((url) => url.includes(`__sw_rev=${expectedChatNoirRev}`))).toBe(
+        true,
+      );
+
+      const abortState = await page.evaluate(async (targetNewRev) => {
+        const keys = await caches.keys();
+        const reg = await navigator.serviceWorker.ready;
+        const activeRev = await new Promise<string | null>((resolve) => {
+          const controller = reg.active;
+          if (!controller) {
+            resolve(null);
+            return;
+          }
+          const channel = new MessageChannel();
+          channel.port1.onmessage = (event) => {
+            resolve((event.data as { revision?: string } | null)?.revision ?? null);
+          };
+          controller.postMessage({ type: "GET_VERSION" }, [channel.port2]);
+        });
+        let hasPoisonedChatNoir = false;
+        const partialCacheName = `aha-precache-${targetNewRev}`;
+        if (keys.includes(partialCacheName)) {
+          const partialCache = await caches.open(partialCacheName);
+          const match = await partialCache.match(new URL("./Chat-Noir/index.html", reg.scope).href);
+          hasPoisonedChatNoir = Boolean(match);
+        }
+        return {
+          keys,
+          hasWaiting: Boolean(reg.waiting),
+          activeRev,
+          hasPoisonedChatNoir,
+        };
+      }, newRev);
+      expect(abortState.keys).toContain(`aha-precache-${oldRev}`);
+      expect(abortState.hasWaiting).toBe(false);
+      expect(abortState.activeRev).toBe(oldRev);
+      expect(abortState.hasPoisonedChatNoir).toBe(false);
+
+      await page.goto("Chat-Noir");
+      await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+      await expect(page.locator("body")).not.toContainText("stale");
+
+      // Phase 3: Bare URL still returns stale HTML, but ?__sw_rev=<rev> returns real HTML
+      corruptChatNoirHtml = false;
+      const recoveryErrors = trackRuntimeErrors(page);
+
+      await page.goto("./");
+      await waitForServiceWorkerReady(page);
+      await page.locator("header").getByRole("button", { name: "Offline" }).click();
+      const recoveryPopover = page.locator("header [popover]:popover-open");
+      await recoveryPopover.getByRole("button", { name: /Check for Updates/ }).click();
+
+      const updateNowBtn = recoveryPopover.getByRole("button", { name: /Update Now/ });
+      await expect(updateNowBtn).toBeVisible({ timeout: 10_000 });
+      await Promise.all([page.waitForEvent("load"), updateNowBtn.click()]);
+      await waitForServiceWorkerReady(page);
+
+      const cacheKeysAfterUpdate = await page.evaluate(async () => caches.keys());
+      expect(cacheKeysAfterUpdate).toContain(`aha-precache-${newRev}`);
+      expect(cacheKeysAfterUpdate).not.toContain(`aha-precache-${oldRev}`);
+
+      await context.setOffline(true);
+      await page.goto("Chat-Noir");
+      await expect(page.locator('svg [role="gridcell"]')).toHaveCount(121);
+
+      expect(pageErrors).toEqual([]);
+      expect(recoveryErrors).toEqual([]);
+    } finally {
+      await context.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   test("renders OfflineMenu and update prompt with zero horizontal overflow on Mobile & iPad", async ({
     browser,
     baseURL,
