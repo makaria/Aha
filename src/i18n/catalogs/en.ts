@@ -375,6 +375,10 @@ export const en = {
     "Use arrow keys to move, Home/End for row ends, Page Up/Page Down to jump five rows, and Enter or Space to place a wall. Each move announces where the wall went, which direction Neko hopped, and Neko's new distance from the edge.",
   "game.chatNoir.guide.screenReader.optional":
     "Hint, Next-Move Preview, and Cat's Mind are optional helpers and are off by default; the game is fully playable from cell states and coordinates alone.",
+  "game.chatNoir.guide.original.heading": "Original Flash Game",
+  "game.chatNoir.guide.original.lead": "Based on the classic Flash game by GameDesign:",
+  "game.chatNoir.guide.original.linkLabel": "Chat Noir (gamedesign.jp)",
+  "game.chatNoir.guide.original.opensNewTab": "opens in a new tab",
 
   "game.chatNoir.mind.phase1": "1. Measure Exits",
   "game.chatNoir.mind.phase2": "2. Compare Moves",

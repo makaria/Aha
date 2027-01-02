@@ -161,6 +161,14 @@ test.describe("Chat Noir E2E smoke", () => {
     const modal = page.locator("dialog:modal");
     await expect(modal).toBeVisible();
     await expect(modal).toHaveAttribute("closedby", "any");
+    const originalLink = modal.getByRole("link", { name: /Chat Noir \(gamedesign\.jp\)/i });
+    await expect(originalLink).toBeVisible();
+    await expect(originalLink).toHaveAttribute(
+      "href",
+      "https://www.gamedesign.jp/flash/chatnoir/chatnoir.html",
+    );
+    await expect(originalLink).toHaveAttribute("target", "_blank");
+    await expect(originalLink).toHaveAttribute("rel", "noopener noreferrer");
     await page.keyboard.press("Escape");
     await expect(modal).toHaveCount(0);
 

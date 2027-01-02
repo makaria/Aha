@@ -362,6 +362,10 @@ export const zhTW = {
     "用方向鍵移動，Home/End 跳到行首或行尾，Page Up/Page Down 跳 5 行，Enter或空格放置牆。每次落牆後會朗讀牆的位置、黑貓跳的方向，以及新的距邊緣步數。",
   "game.chatNoir.guide.screenReader.optional":
     "提示、下一步預演和黑貓思路都是可選輔助功能，預設關閉；只看格子狀態和座標也能完整遊玩。",
+  "game.chatNoir.guide.original.heading": "原版 Flash 遊戲",
+  "game.chatNoir.guide.original.lead": "改編自 GameDesign 推出的經典原版 Flash 遊戲：",
+  "game.chatNoir.guide.original.linkLabel": "Chat Noir (gamedesign.jp)",
+  "game.chatNoir.guide.original.opensNewTab": "在新分頁開啟",
 
   "game.chatNoir.mind.phase1": "1. 算出口距離",
   "game.chatNoir.mind.phase2": "2. 比較落點",
