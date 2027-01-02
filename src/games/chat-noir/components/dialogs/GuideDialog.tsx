@@ -79,6 +79,23 @@ export function GuideDialog() {
           <li>{t("game.chatNoir.guide.screenReader.optional")}</li>
         </ul>
       </section>
+
+      <section className="border-t border-line pt-3">
+        <h3 className="font-semibold text-ink">{t("game.chatNoir.guide.original.heading")}</h3>
+        <p className="mt-1">
+          {t("game.chatNoir.guide.original.lead")}{" "}
+          <a
+            href="https://www.gamedesign.jp/flash/chatnoir/chatnoir.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-sm font-medium text-brand-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {t("game.chatNoir.guide.original.linkLabel")}
+            <span aria-hidden="true"> ↗</span>
+            <span className="sr-only"> ({t("game.chatNoir.guide.original.opensNewTab")})</span>
+          </a>
+        </p>
+      </section>
     </div>
   );
 }
